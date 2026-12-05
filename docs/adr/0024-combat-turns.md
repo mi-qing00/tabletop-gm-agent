@@ -27,8 +27,9 @@ deterministic.
 - An action file may set `grants_move: true` (dash: the action adds the actor's speed again) or
   `ends_turn: true` (end_turn).
 - The turn ends when the actor uses an action with `ends_turn`, or has no action and no movement
-  left. Any other action in a finished turn is refused with `not_your_turn`; a second action in
-  the same turn is refused with `no_action_left`.
+  left. Any other action in a finished turn is refused with `not_your_turn`. Within the turn, a
+  second action is refused with `no_action_left` and a move with no feet left with
+  `no_movement_left`.
 
 **Hostile actions.** An action in the `hostile` category is checked against the target's policy
 first (ADR 0012, ADR 0026); a forbidden one is refused and changes nothing, so it cannot start
