@@ -1,17 +1,21 @@
-"""Example primitive: lower an entity's hp, never below zero."""
+"""Lower an entity's hp, never below zero; at zero it is defeated."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from tabletop_gm.core.context import Context
+from tabletop_gm.core.entity import DEFEATED, Tag
 from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.state import UnknownEntity
 from tabletop_gm.effects.base import (
     Applied,
     Effect,
     EffectResult,
     Refusal,
     effect,
+    lookup,
 )
+from tabletop_gm.effects.context import EffectContext
+
+HP = "hp"
+"""The attribute holding current hit points."""
 
 
 class DamageParams(BaseModel):
@@ -34,8 +38,10 @@ class Damage(Effect[DamageParams]):
 
     Params = DamageParams
 
-    def validate(self, ctx: Context, params: DamageParams) -> Refusal | None:
-        """Refuses unknown targets and targets without hp.
+    def validate(
+        self, ctx: EffectContext, params: DamageParams
+    ) -> Refusal | None:
+        """Refuses unknown, undamageable and already defeated targets.
 
         Args:
             ctx: The turn's context.
@@ -44,20 +50,24 @@ class Damage(Effect[DamageParams]):
         Returns:
             A refusal, or None if the target can be hurt.
         """
-        try:
-            target = ctx.state.get(params.target)
-        except UnknownEntity:
-            return Refusal(
-                reason="unknown_target", message=f"there is no {params.target}"
-            )
-        if "hp" not in target.attributes:
+        target = lookup(ctx, params.target)
+        if isinstance(target, Refusal):
+            return target
+        if HP not in target.attributes:
             return Refusal(
                 reason="not_damageable", message=f"{target.name} cannot be hurt"
             )
+        if target.has_tag(DEFEATED):
+            # Design: hostile actions against a defeated entity are refused
+            # (ADR 0021).
+            return Refusal(
+                reason="already_defeated",
+                message=f"{target.name} is already defeated",
+            )
         return None
 
-    def apply(self, ctx: Context, params: DamageParams) -> Applied:
-        """Lowers the target's hp.
+    def apply(self, ctx: EffectContext, params: DamageParams) -> Applied:
+        """Lowers the target's hp, adding `defeated` when it reaches zero.
 
         Args:
             ctx: The turn's context.
@@ -68,8 +78,13 @@ class Damage(Effect[DamageParams]):
             it was defeated.
         """
         target = ctx.state.get(params.target)
-        before = target.number("hp")
+        before = target.number(HP)
         after = max(0, before - params.amount)
+        hurt = target.with_attributes(hp=after)
+        if after == 0:
+            # Design: at 0 hp an entity is defeated and stays in place
+            # (ADR 0021).
+            hurt = hurt.with_tags(*hurt.tags, Tag(name=DEFEATED))
         result = EffectResult(
             effect=self.name,
             data={
@@ -79,5 +94,4 @@ class Damage(Effect[DamageParams]):
                 "defeated": after == 0,
             },
         )
-        hurt = target.with_attributes(hp=after)
         return Applied(changed=(hurt,), result=result)

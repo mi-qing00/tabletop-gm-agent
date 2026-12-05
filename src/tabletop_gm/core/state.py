@@ -182,6 +182,34 @@ class GameState(BaseModel):
         self._ensure_same_location(first, second)
         self.bands[pair_key(first, second)] = band
 
+    def clear_band(self, first: str, second: str) -> None:
+        """Forgets the band between two entities, so they are `far` again.
+
+        Unlike `set_band`, this works whatever their locations: it is how a
+        band is dropped when one of them leaves.
+
+        Args:
+            first: Id of one entity.
+            second: Id of the other entity.
+        """
+        self.bands.pop(pair_key(first, second), None)
+
+    def banded_with(self, entity_id: str) -> list[str]:
+        """Returns the ids that have a stored band with an entity.
+
+        Args:
+            entity_id: The entity.
+
+        Returns:
+            The other entity of every stored pair it is in, sorted.
+        """
+        others: list[str] = []
+        for key in self.bands:
+            first, second = key.split(_PAIR_SEPARATOR)
+            if entity_id in (first, second):
+                others.append(second if first == entity_id else first)
+        return sorted(others)
+
     def _ensure_same_location(self, first: str, second: str) -> None:
         here, there = self.location_of(first), self.location_of(second)
         if here is None or here != there:

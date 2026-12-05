@@ -25,6 +25,8 @@ Attribute = int | str | bool
 
 LOCATION = "location"
 """The relation naming the location an entity is in."""
+DEFEATED = "defeated"
+"""The tag of an entity at 0 hp: it cannot act (ADR 0021)."""
 WIELDING = "wielding"
 """The relation naming the item a character fights with (ADR 0021)."""
 
@@ -203,6 +205,30 @@ class Entity(BaseModel):
         """
         merged = freeze({**self.attributes, **changes})
         return self.model_copy(update={"attributes": merged})
+
+    def with_relations(self, **changes: str | None) -> Self:
+        """Returns a copy with some relations set or removed.
+
+        Args:
+            **changes: Relations to set; a value of None removes it.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        merged = {**self.relations, **changes}
+        kept = {name: to for name, to in merged.items() if to is not None}
+        return self.model_copy(update={"relations": freeze(kept)})
+
+    def with_inventory(self, *items: str) -> Self:
+        """Returns a copy whose inventory is exactly `items`.
+
+        Args:
+            *items: Item ids, in order.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        return self.model_copy(update={"inventory": tuple(items)})
 
     def with_tags(self, *tags: Tag) -> Self:
         """Returns a copy whose tags are exactly `tags`.
