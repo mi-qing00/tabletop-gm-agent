@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from tabletop_gm.behaviours import BEHAVIOURS, Choice
 from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import DEFEATED, LOCATION, WIELDING, Tag
@@ -304,3 +305,34 @@ def test_an_unknown_behaviour_fails_when_the_engine_is_built():
 
     with pytest.raises(ValueError, match="behaviour 'flappy'"):
         Engine(RULESET, bad)
+
+
+def test_a_refused_creature_action_is_returned_and_the_turn_ends(
+    monkeypatch,
+):
+    # A behaviour that always attacks, even from far away.
+    def reckless(state, creature):
+        return Choice(action="attack", args={"target": "pc.hero"})
+
+    monkeypatch.setitem(BEHAVIOURS._items, "aggressive", reckless)
+    state = hero_first(Band.FAR)
+    ended = ENGINE.act(state, "pc.hero", "end_turn", {}, Dice(seed=1))
+
+    refused, turn_ended = ENGINE.next_turn(ended.state, Dice(seed=1))
+
+    assert refused.refusal.reason == "not_engaged"
+    assert refused.decided_by == "aggressive"
+    assert refused.state is ended.state
+    assert refused.events == []
+    assert turn_ended.refusal is None
+    assert [e.kind for e in turn_ended.events] == ["turn.end", "combat.turn"]
+    assert turn_ended.combat.current == "pc.hero"
+
+
+def test_a_creature_action_records_its_behaviour():
+    state = hero_first(Band.NEAR)
+    ended = ENGINE.act(state, "pc.hero", "end_turn", {}, Dice(seed=1))
+
+    results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
+
+    assert [r.decided_by for r in results] == ["aggressive", "aggressive"]

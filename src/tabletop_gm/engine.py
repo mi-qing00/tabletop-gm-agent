@@ -92,6 +92,7 @@ class TurnOutcome(BaseModel):
         outcomes: One record per resolution, in order (ADR 0026).
         refusal: Why nothing happened, if it was refused.
         combat: Whose turn it is and what they may still do, in combat.
+        decided_by: The behaviour that chose the action, on creature turns.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -101,6 +102,7 @@ class TurnOutcome(BaseModel):
     outcomes: list[Outcome] = Field(default_factory=list[Outcome])
     refusal: Refusal | None = None
     combat: CombatView | None = None
+    decided_by: str | None = None
 
 
 def _refuse(state: GameState, reason: str, message: str) -> TurnOutcome:
@@ -291,16 +293,18 @@ class Engine:
 
         Each creature's behaviour picks its actions one at a time; they run
         through `act`. Its turn ends when the behaviour picks nothing, picks
-        something its turn can't pay for, or is refused (ADR 0025).
+        something its turn can't pay for, or is refused. A refusal is
+        returned, not dropped, with the behaviour that chose the action
+        (ADR 0025).
 
         Args:
             state: The state before.
             dice: The dice for these turns.
 
         Returns:
-            One `TurnOutcome` per action and per ended turn, in order; the
-            last one's state is the newest. Empty if it is a player's turn
-            or there is no fight.
+            One `TurnOutcome` per action, per refused action and per ended
+            turn, in order; the last one's state is the newest. Empty if it
+            is a player's turn or there is no fight.
         """
         results: list[TurnOutcome] = []
         for _ in range(_MAX_STEPS):
@@ -310,9 +314,9 @@ class Engine:
             creature = state.get(combat.current)
             if creature.controller == Controller.PLAYER:
                 break
-            result = self._creature_step(state, combat, creature.id, dice)
-            results.append(result)
-            state = result.state
+            step = self._creature_step(state, combat, creature.id, dice)
+            results += step
+            state = step[-1].state
         return results
 
     def _players_can_act(self, state: GameState, combat: Combat) -> bool:
@@ -324,23 +328,35 @@ class Engine:
 
     def _creature_step(
         self, state: GameState, combat: Combat, creature: str, dice: Dice
-    ) -> TurnOutcome:
+    ) -> list[TurnOutcome]:
         name = state.get(creature).behaviour
         choice = BEHAVIOURS.get(name)(state, creature) if name else None
-        if choice is not None and choice.action in self.ruleset.actions:
-            cost = self.ruleset.actions[choice.action].action.cost
-            if combat.used.refusal(cost) is None:
-                result = self.act(
-                    state,
-                    creature,
-                    choice.action,
-                    choice.args,
-                    dice,
-                    decided_by=name,
-                )
-                if result.refusal is None:
-                    return result
-        return self._end_creature_turn(state, creature, dice)
+        if choice is None or self._out_of_budget(combat, choice.action):
+            return [self._end_creature_turn(state, creature, dice)]
+        result = self.act(
+            state,
+            creature,
+            choice.action,
+            choice.args,
+            dice,
+            decided_by=name,
+        ).model_copy(update={"decided_by": name})
+        if result.refusal is None:
+            return [result]
+        # Design: the refusal is returned so a behaviour that keeps choosing
+        # illegal actions shows up, and the turn still ends (ADR 0025).
+        return [result, self._end_creature_turn(state, creature, dice)]
+
+    def _out_of_budget(self, combat: Combat, action: str) -> bool:
+        """Whether the turn has nothing left to pay for an action with.
+
+        Running out of movement or the action is how a creature's turn
+        normally ends, so it is not reported as a refusal.
+        """
+        loaded = self.ruleset.actions.get(action)
+        if loaded is None:
+            return False
+        return combat.used.refusal(loaded.action.cost) is not None
 
     def _end_creature_turn(
         self, state: GameState, creature: str, dice: Dice
