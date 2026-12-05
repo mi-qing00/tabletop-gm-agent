@@ -1,0 +1,312 @@
+"""Paths over a scene's squares (ADR 0029).
+
+Design: models choose intents ("toward the goblin"), never squares, so the
+engine turns an intent into a path with A* over 5-ft squares. The rules are
+the D&D 5e defaults:
+
+- eight directions; every step costs 5 ft, or 10 ft into difficult terrain;
+- walls and blocking features can't be entered, and a diagonal step may not
+  cut the corner of one;
+- a mover passes through creatures not hostile to it, never hostile ones,
+  and may not end on an occupied square;
+- ties go to the neighbour found first, north then clockwise, so the same
+  state always gives the same path.
+"""
+
+import heapq
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
+
+from tabletop_gm.core.entity import LOCATION, Controller, Entity, Kind
+from tabletop_gm.core.space.distance import feet_between
+from tabletop_gm.core.space.geometry import SQUARE, Point, neighbours
+from tabletop_gm.core.space.scene import Scene
+from tabletop_gm.core.state import GameState
+
+# The attitude that makes a GM creature an enemy of the players. Named here
+# because core may not import the ruleset (ADR 0007, ADR 0012).
+_ATTITUDE = "attitude"
+_HOSTILE = "hostile"
+
+
+@dataclass(frozen=True)
+class Path:
+    """A way from one square to another.
+
+    Attributes:
+        squares: The squares stepped into, in order; the start is not
+            included, so an empty path means staying put.
+        costs: The feet each step cost.
+    """
+
+    squares: tuple[Point, ...]
+    costs: tuple[int, ...]
+
+    @property
+    def feet(self) -> int:
+        """The feet the whole path costs."""
+        return sum(self.costs)
+
+    @property
+    def end(self) -> Point | None:
+        """The last square, or None for an empty path."""
+        return self.squares[-1] if self.squares else None
+
+
+def hostile_to(a: Entity, b: Entity) -> bool:
+    """Whether two creatures are enemies, for movement.
+
+    A player and a GM creature whose attitude is `hostile` are hostile to
+    each other; every other pair may pass through each other (ADR 0029).
+
+    Args:
+        a: One character.
+        b: Another.
+
+    Returns:
+        True if one is player-controlled and the other is a hostile GM
+        creature.
+    """
+
+    def enemy_of_players(entity: Entity) -> bool:
+        return (
+            entity.controller != Controller.PLAYER
+            and entity.attributes.get(_ATTITUDE) == _HOSTILE
+        )
+
+    a_player = a.controller == Controller.PLAYER
+    b_player = b.controller == Controller.PLAYER
+    return (a_player and enemy_of_players(b)) or (
+        b_player and enemy_of_players(a)
+    )
+
+
+@dataclass(frozen=True)
+class Occupancy:
+    """Who stands where, as one mover sees it.
+
+    Attributes:
+        occupied: Squares another creature stands on; not an end square.
+        impassable: Squares a creature hostile to the mover stands on.
+    """
+
+    occupied: frozenset[Point]
+    impassable: frozenset[Point]
+
+    @classmethod
+    def of(cls, state: GameState, location: str, mover: str) -> "Occupancy":
+        """Finds the other creatures in a scene.
+
+        Args:
+            state: The state to read.
+            location: The scene.
+            mover: Who is moving; their own square is free.
+
+        Returns:
+            The occupied and impassable squares.
+        """
+        me = state.get(mover)
+        others = [
+            e
+            for e in state.entities.values()
+            if e.kind == Kind.CHARACTER
+            and e.id != mover
+            and e.position is not None
+            and e.relations.get(LOCATION) == location
+        ]
+        return cls(
+            occupied=frozenset(e.position for e in others if e.position),
+            impassable=frozenset(
+                e.position for e in others if e.position and hostile_to(me, e)
+            ),
+        )
+
+
+def _can_step(
+    scene: Scene, start: Point, end: Point, occupancy: Occupancy
+) -> bool:
+    if scene.blocks_movement(end) or end in occupancy.impassable:
+        return False
+    if start[0] == end[0] or start[1] == end[1]:
+        return True
+    # Design: a diagonal step may not cut the corner of a wall or blocking
+    # feature (ADR 0029).
+    return not scene.blocks_movement(
+        (end[0], start[1])
+    ) and not scene.blocks_movement((start[0], end[1]))
+
+
+def _steps(
+    scene: Scene, square: Point, occupancy: Occupancy
+) -> Iterable[tuple[Point, int]]:
+    for step in neighbours(square):
+        if _can_step(scene, square, step, occupancy):
+            yield step, scene.cost(step)
+
+
+def _rebuild(
+    came_from: dict[Point, tuple[Point, int]], end: Point
+) -> Path:
+    squares: list[Point] = []
+    costs: list[int] = []
+    square = end
+    while square in came_from:
+        previous, cost = came_from[square]
+        squares.append(square)
+        costs.append(cost)
+        square = previous
+    return Path(squares=tuple(reversed(squares)), costs=tuple(reversed(costs)))
+
+
+def find_path(
+    scene: Scene,
+    start: Point,
+    goal_squares: Collection[Point],
+    mover: str,
+    state: GameState,
+) -> Path | None:
+    """Finds the cheapest path from a square to any of several (A*).
+
+    Args:
+        scene: The scene's grid.
+        start: Where the mover stands.
+        goal_squares: Where it may end, e.g. every square within reach of
+            a target; occupied and blocked ones are skipped.
+        mover: Who moves, for who it may pass through.
+        state: The state, for the other creatures.
+
+    Returns:
+        The cheapest path, ties broken by neighbour order; an empty path if
+        the start is a goal; None if no goal can be reached.
+    """
+    occupancy = Occupancy.of(state, scene.location, mover)
+    goals = {
+        g
+        for g in goal_squares
+        if g == start
+        or not (scene.blocks_movement(g) or g in occupancy.occupied)
+    }
+    if not goals:
+        return None
+
+    def estimate(square: Point) -> int:
+        # Admissible: every step costs at least one square.
+        return min(feet_between(square, goal) for goal in goals)
+
+    best = {start: 0}
+    came_from: dict[Point, tuple[Point, int]] = {}
+    order = 0  # the push order breaks ties, so the search is stable
+    frontier = [(estimate(start), order, start)]
+    closed: set[Point] = set()
+    while frontier:
+        _, _, square = heapq.heappop(frontier)
+        if square in closed:
+            continue
+        if square in goals:
+            return _rebuild(came_from, square)
+        closed.add(square)
+        for step, cost in _steps(scene, square, occupancy):
+            spent = best[square] + cost
+            if step in closed or spent >= best.get(step, spent + 1):
+                continue
+            best[step] = spent
+            came_from[step] = (square, cost)
+            order += 1
+            heapq.heappush(frontier, (spent + estimate(step), order, step))
+    return None
+
+
+def squares_within(
+    scene: Scene, target: Collection[Point], reach: int
+) -> frozenset[Point]:
+    """Returns the floor squares within reach of a target.
+
+    Args:
+        scene: The scene's grid.
+        target: The squares the target occupies.
+        reach: In feet, e.g. 5 for an ordinary weapon.
+
+    Returns:
+        Every enterable square no farther than `reach` from any target
+        square, the target's own squares excluded.
+    """
+    found: set[Point] = set()
+    for tx, ty in target:
+        for dx in range(-reach, reach + SQUARE, SQUARE):
+            for dy in range(-reach, reach + SQUARE, SQUARE):
+                square = (tx + dx, ty + dy)
+                if not scene.blocks_movement(square):
+                    found.add(square)
+    return frozenset(found - set(target))
+
+
+def farthest_reachable(
+    scene: Scene,
+    start: Point,
+    away_from: Collection[Point],
+    budget: int | None,
+    mover: str,
+    state: GameState,
+) -> Path:
+    """Finds the path to the reachable square farthest from something.
+
+    Args:
+        scene: The scene's grid.
+        start: Where the mover stands.
+        away_from: The squares to get away from.
+        budget: The most feet to spend; None for no limit.
+        mover: Who moves, for who it may pass through.
+        state: The state, for the other creatures.
+
+    Returns:
+        The path to the farthest square the mover may end on, ties going
+        to the cheaper path and then to the square found first. An empty
+        path if no square is farther than the start.
+    """
+    occupancy = Occupancy.of(state, scene.location, mover)
+
+    def gap(square: Point) -> int:
+        return min(feet_between(square, there) for there in away_from)
+
+    best = {start: 0}
+    came_from: dict[Point, tuple[Point, int]] = {}
+    order = 0
+    frontier = [(0, order, start)]
+    closed: list[Point] = []
+    seen: set[Point] = set()
+    while frontier:
+        spent, _, square = heapq.heappop(frontier)
+        if square in seen:
+            continue
+        seen.add(square)
+        closed.append(square)
+        for step, cost in _steps(scene, square, occupancy):
+            total = spent + cost
+            if budget is not None and total > budget:
+                continue
+            if step in seen or total >= best.get(step, total + 1):
+                continue
+            best[step] = total
+            came_from[step] = (square, cost)
+            order += 1
+            heapq.heappush(frontier, (total, order, step))
+    endable = [s for s in closed if s == start or s not in occupancy.occupied]
+    # `closed` is in search order, and max keeps the first of equals.
+    target = max(endable, key=lambda s: (gap(s), -best[s]))
+    if gap(target) <= gap(start):
+        return Path(squares=(), costs=())
+    return _rebuild(came_from, target)
+
+
+def exit_square(location: Entity, direction: str) -> Point | None:
+    """Returns the square of a scene's exit.
+
+    Args:
+        location: The scene.
+        direction: The exit's direction, e.g. "east".
+
+    Returns:
+        Its `at`, or None if there is no such exit or it has no square.
+    """
+    way = location.exits.get(direction)
+    return None if way is None else way.at
