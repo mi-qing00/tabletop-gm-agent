@@ -9,6 +9,7 @@ def test_registering_a_name_twice_fails():
         pass
 
     with pytest.raises(ValueError, match="registered twice"):
+
         @effect("damage")
         class Again(Effect[P]):
             Params = P

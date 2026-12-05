@@ -1,11 +1,13 @@
-"""The determinism contract: only core/dice.py may use randomness or the clock."""
+"""Determinism: only core/dice.py may use randomness or the clock."""
 
 import re
 
 from tests.conftest import ROOT
 
 FORBIDDEN = re.compile(
-    r"^\s*(import random|from random import|import time|from datetime import|import datetime)", re.M
+    r"^\s*(import random|from random import|import time"
+    r"|from datetime import|import datetime)",
+    re.M,
 )
 
 

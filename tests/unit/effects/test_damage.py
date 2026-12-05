@@ -13,7 +13,12 @@ def hit(target: str, amount: int) -> dict:
 def test_damage_lowers_hp_and_reports_it(state):
     tx = TurnTransaction(state, Dice(seed=1))
     [result] = run(hit("npc.goblin", 5), tx.context)
-    assert result.data == {"target": "npc.goblin", "hp_before": 7, "hp_after": 2, "defeated": False}
+    assert result.data == {
+        "target": "npc.goblin",
+        "hp_before": 7,
+        "hp_after": 2,
+        "defeated": False,
+    }
     assert tx.context.events[0].kind == "effect.damage"
 
 
@@ -28,12 +33,21 @@ def test_damage_is_hostile_for_policy_checks():
     assert "hostile" in REGISTRY["damage"].categories
 
 
-@pytest.mark.parametrize(("tree", "reason"), [
-    (hit("npc.nobody", 1), "unknown_target"),
-    (hit("feat.gate", 1), "not_damageable"),
-    ({"effect": "damage", "params": {"target": "npc.goblin", "amount": -1}}, "bad_params"),
-    ({"effect": "explode", "params": {}}, "unknown_effect"),
-])
+@pytest.mark.parametrize(
+    ("tree", "reason"),
+    [
+        (hit("npc.nobody", 1), "unknown_target"),
+        (hit("feat.gate", 1), "not_damageable"),
+        (
+            {
+                "effect": "damage",
+                "params": {"target": "npc.goblin", "amount": -1},
+            },
+            "bad_params",
+        ),
+        ({"effect": "explode", "params": {}}, "unknown_effect"),
+    ],
+)
 def test_refusals_name_their_reason(state, tree, reason):
     tx = TurnTransaction(state, Dice(seed=1))
     with pytest.raises(TreeRefused) as refused:
@@ -44,5 +58,10 @@ def test_refusals_name_their_reason(state, tree, reason):
 def test_a_refused_step_in_a_sequence_leaves_nothing_behind(state):
     tx = TurnTransaction(state, Dice(seed=1))
     with pytest.raises(TreeRefused):
-        run({"sequence": [hit("npc.goblin", 3), hit("npc.nobody", 1)]}, tx.context)
-    assert tx.rollback().get("npc.goblin").number("hp") == 7, "the first hit is undone with the turn"
+        run(
+            {"sequence": [hit("npc.goblin", 3), hit("npc.nobody", 1)]},
+            tx.context,
+        )
+    assert tx.rollback().get("npc.goblin").number("hp") == 7, (
+        "the first hit is undone with the turn"
+    )

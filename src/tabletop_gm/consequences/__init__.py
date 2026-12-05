@@ -1,6 +1,7 @@
-"""Consequences: the fixed menu the adjudicator chooses from (harm, shift_attitude, escalate, ...).
+"""Consequences: the fixed menu the adjudicator chooses from.
 
-Each builds an effect tree with magnitudes from data. Registered with `@consequence`. Empty until milestone 3.
+Examples: harm, shift_attitude, escalate. Each builds an effect tree with
+magnitudes from data. Registered with `@consequence`. Empty until milestone 3.
 """
 
 from collections.abc import Callable
@@ -10,10 +11,23 @@ from tabletop_gm.core.context import Context
 
 
 class Consequence:
+    """A consequence the adjudicator may choose for a success or a failure."""
+
     name: ClassVar[str]
 
     def build(self, ctx: Context, choice: dict[str, Any]) -> dict[str, Any]:
-        """Return an effect tree for this consequence; sizes come from entity data and the ruleset."""
+        """Builds the effect tree for this consequence.
+
+        Args:
+            ctx: The turn's context.
+            choice: The adjudicator's labelled choice.
+
+        Returns:
+            An effect tree whose sizes come from entity data and the ruleset.
+
+        Raises:
+            NotImplementedError: Subclasses must override this.
+        """
         raise NotImplementedError
 
 
@@ -21,6 +35,15 @@ REGISTRY: dict[str, Consequence] = {}
 
 
 def consequence[C: Consequence](name: str) -> Callable[[type[C]], type[C]]:
+    """Returns a class decorator that registers a consequence under `name`.
+
+    Args:
+        name: The label the adjudicator uses for this consequence.
+
+    Returns:
+        The decorator.
+    """
+
     def register(cls: type[C]) -> type[C]:
         if name in REGISTRY:
             raise ValueError(f"consequence {name!r} is registered twice")

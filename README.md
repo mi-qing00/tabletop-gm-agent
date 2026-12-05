@@ -79,8 +79,13 @@ CI runs all of these on every push and pull request.
 @effect("heal")
 class Heal(Effect[HealParams]):
     Params = HealParams
-    def validate(self, ctx, params): ...   # may it run here? return a Refusal or None
-    def apply(self, ctx, params): ...      # change ctx.state, return an EffectResult
+
+    def validate(
+        self, ctx, params
+    ): ...  # may it run here? return a Refusal or None
+    def apply(
+        self, ctx, params
+    ): ...  # change ctx.state, return an EffectResult
 ```
 
 Import it in `effects/__init__.py` and add `tests/unit/effects/test_heal.py`. Its parameter

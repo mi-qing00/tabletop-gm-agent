@@ -1,1 +1,4 @@
-"""Tabletop GM agent: the model classifies and narrates; the engine owns rules and state."""
+"""Tabletop GM agent.
+
+The model classifies and narrates; the engine owns the rules and the state.
+"""
