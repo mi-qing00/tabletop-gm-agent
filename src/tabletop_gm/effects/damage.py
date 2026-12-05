@@ -5,7 +5,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from tabletop_gm.core.context import Context
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.state import UnknownEntity
-from tabletop_gm.effects.base import Effect, EffectResult, Refusal, effect
+from tabletop_gm.effects.base import (
+    Applied,
+    Effect,
+    EffectResult,
+    Refusal,
+    effect,
+)
 
 
 class DamageParams(BaseModel):
@@ -50,7 +56,7 @@ class Damage(Effect[DamageParams]):
             )
         return None
 
-    def apply(self, ctx: Context, params: DamageParams) -> EffectResult:
+    def apply(self, ctx: Context, params: DamageParams) -> Applied:
         """Lowers the target's hp.
 
         Args:
@@ -58,13 +64,13 @@ class Damage(Effect[DamageParams]):
             params: Validated parameters.
 
         Returns:
-            Hp before and after, and whether the target was defeated.
+            The hurt copy of the target, with hp before and after and whether
+            it was defeated.
         """
         target = ctx.state.get(params.target)
         before = target.number("hp")
         after = max(0, before - params.amount)
-        target.attributes["hp"] = after
-        return EffectResult(
+        result = EffectResult(
             effect=self.name,
             data={
                 "target": target.id,
@@ -73,3 +79,5 @@ class Damage(Effect[DamageParams]):
                 "defeated": after == 0,
             },
         )
+        hurt = target.with_attributes(hp=after)
+        return Applied(changed=(hurt,), result=result)

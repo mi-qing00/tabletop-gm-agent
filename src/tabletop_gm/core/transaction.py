@@ -45,6 +45,7 @@ class TurnTransaction:
             versions: Versions to stamp on this turn's events.
         """
         self._original = state
+        # Entities are frozen, so the deep copy shares them (ADR 0014).
         working = state.model_copy(deep=True)
         working.turn = state.turn + 1
         self.context = Context(

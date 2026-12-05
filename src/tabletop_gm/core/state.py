@@ -46,3 +46,19 @@ class GameState(BaseModel):
         if entity.id in self.entities:
             raise ValueError(f"entity {entity.id} already exists")
         self.entities[entity.id] = entity
+
+    def replace(self, entity: Entity) -> None:
+        """Swaps in a changed copy of an existing entity.
+
+        Design: effects return copies and the interpreter swaps them into the
+        turn's working state with this method (ADR 0014).
+
+        Args:
+            entity: The new version; its id must already be in the state.
+
+        Raises:
+            UnknownEntity: If no entity has this id.
+        """
+        if entity.id not in self.entities:
+            raise UnknownEntity(entity.id)
+        self.entities[entity.id] = entity

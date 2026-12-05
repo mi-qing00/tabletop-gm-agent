@@ -5,13 +5,62 @@ data only. All behaviour lives in effects, so each rule exists in one place
 (ADR 0009).
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
+from types import MappingProxyType
+from typing import Annotated, Any, Never, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+)
 
 from tabletop_gm.core.ids import EntityRef
 
 Attribute = int | str | bool
+
+
+def freeze[K, V](mapping: Mapping[K, V]) -> Mapping[K, V]:
+    """Returns a read-only copy of a mapping.
+
+    Args:
+        mapping: Any mapping.
+
+    Returns:
+        A read-only view of a private copy, so the original can't change it.
+    """
+    return MappingProxyType(dict(mapping))
+
+
+# Shared by every entity without attributes, relations or policies.
+_EMPTY: Mapping[str, Never] = MappingProxyType({})
+
+
+def _no_entries() -> Mapping[str, Never]:
+    # A factory, because Pydantic deep-copies plain defaults.
+    return _EMPTY
+
+
+# Design: entity collections are read-only so state changes only through
+# effects that return copies (ADR 0014). Serialised as plain dicts.
+Attributes = Annotated[
+    Mapping[str, Attribute],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, Attribute]),
+]
+Relations = Annotated[
+    Mapping[str, EntityRef],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, str]),
+]
+Policies = Annotated[
+    Mapping[str, str],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, str]),
+]
 
 
 class Kind(StrEnum):
@@ -49,7 +98,7 @@ class Tag(BaseModel):
         until_turn: The last turn it lasts, if limited.
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     source: EntityRef | None = None
@@ -72,22 +121,55 @@ class Entity(BaseModel):
         provenance: Authored or generated.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: EntityRef
     kind: Kind
     name: str
     controller: Controller | None = None
-    attributes: dict[str, Attribute] = Field(
-        default_factory=dict[str, Attribute]
-    )
-    tags: list[Tag] = Field(default_factory=list[Tag])
-    notes: list[str] = Field(default_factory=list[str])
-    relations: dict[str, EntityRef] = Field(
-        default_factory=dict[str, EntityRef]
-    )
-    policies: dict[str, str] = Field(default_factory=dict[str, str])
+    attributes: Attributes = Field(default_factory=_no_entries)
+    tags: tuple[Tag, ...] = ()
+    notes: tuple[str, ...] = ()
+    relations: Relations = Field(default_factory=_no_entries)
+    policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
+
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
+        """Returns this entity itself.
+
+        Design: an immutable entity can be shared, so copying a state shares
+        its entities instead of copying them (ADR 0014).
+
+        Args:
+            memo: Unused; part of the deepcopy protocol.
+
+        Returns:
+            This entity.
+        """
+        return self
+
+    def with_attributes(self, **changes: Attribute) -> Self:
+        """Returns a copy with some attributes set.
+
+        Args:
+            **changes: Attributes to set or replace.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        merged = freeze({**self.attributes, **changes})
+        return self.model_copy(update={"attributes": merged})
+
+    def with_tags(self, *tags: Tag) -> Self:
+        """Returns a copy whose tags are exactly `tags`.
+
+        Args:
+            *tags: The new tags, in order.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        return self.model_copy(update={"tags": tuple(tags)})
 
     def number(self, attribute: str, default: int = 0) -> int:
         """Returns an integer attribute such as hp, str or ac.

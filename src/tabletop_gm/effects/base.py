@@ -12,6 +12,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.context import Context
+from tabletop_gm.core.entity import Entity
 from tabletop_gm.core.registry import Registry
 
 
@@ -46,6 +47,20 @@ class EffectResult(BaseModel):
     data: dict[str, Any]
 
 
+class Applied(BaseModel):
+    """What applying an effect produced.
+
+    Attributes:
+        changed: Changed copies of entities, for the interpreter to swap in.
+        result: The record narrators and checkers read.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    changed: tuple[Entity, ...] = ()
+    result: EffectResult
+
+
 class Effect[P: BaseModel]:
     """Base class of every effect primitive.
 
@@ -71,15 +86,18 @@ class Effect[P: BaseModel]:
         """
         return None
 
-    def apply(self, ctx: Context, params: P) -> EffectResult:
-        """Applies the effect to the working state.
+    def apply(self, ctx: Context, params: P) -> Applied:
+        """Works out the effect without changing the state.
+
+        Design: effects return changed copies; the interpreter swaps them in
+        (ADR 0014).
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn's context; read only.
             params: Validated parameters.
 
         Returns:
-            What changed.
+            The changed entities and the result record.
 
         Raises:
             NotImplementedError: Subclasses must override this.

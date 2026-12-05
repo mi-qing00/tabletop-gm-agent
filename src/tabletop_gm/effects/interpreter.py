@@ -77,6 +77,8 @@ def _run_leaf(node: dict[str, Any], ctx: Context) -> EffectResult:
     refusal = handler.validate(ctx, params)
     if refusal is not None:
         raise TreeRefused(refusal, node)
-    result = handler.apply(ctx, params)
-    ctx.record(f"effect.{handler.name}", result.data)
-    return result
+    applied = handler.apply(ctx, params)
+    for entity in applied.changed:
+        ctx.state.replace(entity)
+    ctx.record(f"effect.{handler.name}", applied.result.data)
+    return applied.result

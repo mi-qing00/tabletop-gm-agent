@@ -65,3 +65,15 @@ def test_a_refused_step_in_a_sequence_leaves_nothing_behind(state):
     assert tx.rollback().get("npc.goblin").number("hp") == 7, (
         "the first hit is undone with the turn"
     )
+
+
+def test_damage_leaves_the_original_entity_unchanged(state):
+    original = state.get("npc.goblin")
+    tx = TurnTransaction(state, Dice(seed=1))
+
+    run(hit("npc.goblin", 5), tx.context)
+
+    assert original.number("hp") == 7
+    working = tx.context.state.get("npc.goblin")
+    assert working is not original
+    assert working.number("hp") == 2
