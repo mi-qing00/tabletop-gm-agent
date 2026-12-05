@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, cast
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.core.outcome import Total, WorkingLine
+from tabletop_gm.core.resolution import Total, WorkingLine
 from tabletop_gm.ruleset.stats import (
     ability_mod,
     proficiency_bonus,

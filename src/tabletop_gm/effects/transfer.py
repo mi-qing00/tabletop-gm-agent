@@ -49,7 +49,7 @@ class Transfer(Effect[TransferParams]):
         """Checks the item can reach the receiver from where it is.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -99,7 +99,7 @@ class Transfer(Effect[TransferParams]):
         """Takes the item from where it is and puts it with the receiver.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:

@@ -7,7 +7,7 @@ magnitudes from data. Registered with `@consequence`. Empty until milestone 3.
 from collections.abc import Callable
 from typing import Any, ClassVar
 
-from tabletop_gm.core.context import Context
+from tabletop_gm.core.context import TurnContext
 from tabletop_gm.core.registry import Registry
 
 
@@ -16,11 +16,11 @@ class Consequence:
 
     name: ClassVar[str]
 
-    def build(self, ctx: Context, choice: dict[str, Any]) -> dict[str, Any]:
+    def build(self, ctx: TurnContext, choice: dict[str, Any]) -> dict[str, Any]:
         """Builds the effect tree for this consequence.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             choice: The adjudicator's labelled choice.
 
         Returns:

@@ -3,7 +3,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.outcome import Outcome, Verdict
+from tabletop_gm.core.resolution import Resolution, Verdict
 from tabletop_gm.effects.base import Refusal, lookup
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.resolution import Resolved
@@ -36,7 +36,7 @@ class Automatic(Procedure[AutomaticParams]):
         """Succeeds.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -48,10 +48,10 @@ class Automatic(Procedure[AutomaticParams]):
                 if isinstance(found, Refusal):
                     return found
         return Resolved(
-            outcome=Outcome(
+            resolution=Resolution(
                 procedure=self.name,
                 actor=params.actor,
                 target=params.target,
-                outcome=Verdict.SUCCESS,
+                verdict=Verdict.SUCCESS,
             )
         )

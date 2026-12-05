@@ -53,7 +53,7 @@ class TagDef(BaseModel):
 
     Attributes:
         description: Shown to agents.
-        categories: Labels such as "hostile".
+        categories: Labels such as "harmful".
         grants_policy: Policies every entity with this tag gets.
         check_modifier: A circumstance applied by procedures.
     """

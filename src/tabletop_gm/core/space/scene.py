@@ -9,8 +9,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from tabletop_gm.core.conditions import evaluate
 from tabletop_gm.core.entity import LOCATION, Entity, Kind
+from tabletop_gm.core.requirements import evaluate
 from tabletop_gm.core.space.geometry import (
     SQUARE,
     Cover,
@@ -124,7 +124,7 @@ class Scene:
             The scene.
 
         Raises:
-            UnknownEntity: If the location or a condition's entity is
+            UnknownEntity: If the location or a requirement's entity is
                 missing.
         """
         ground = _ground(state.get(location))

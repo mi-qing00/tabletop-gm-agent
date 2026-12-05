@@ -140,7 +140,7 @@ def test_the_closed_gate_blocks_the_way_east_until_opened():
     assert refusal.reason == "exit_blocked"
     assert refusal.details["blocked_by"] == "feat.gate"
     assert refusal.details["failed"]["kind"] == "attribute"
-    assert refusal.details["failed"]["condition"] == GATE_OPEN
+    assert refusal.details["failed"]["requirement"] == GATE_OPEN
 
     apply(ctx, "set_attribute", entity="feat.gate", name="open", value=True)
     apply(ctx, "move", mover="pc.hero", through="east")

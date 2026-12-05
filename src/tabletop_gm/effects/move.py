@@ -4,9 +4,9 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from tabletop_gm.core.conditions import evaluate
 from tabletop_gm.core.entity import LOCATION, Entity, Exit
 from tabletop_gm.core.ids import EntityRef
+from tabletop_gm.core.requirements import evaluate
 from tabletop_gm.core.state import Band, DifferentLocations
 from tabletop_gm.effects.base import (
     Applied,
@@ -64,7 +64,7 @@ class Move(Effect[MoveParams]):
         """Checks the target is here and not engaged, or the exit is open.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -134,7 +134,7 @@ class Move(Effect[MoveParams]):
         """Moves the mover.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:

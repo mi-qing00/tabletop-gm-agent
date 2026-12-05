@@ -32,7 +32,7 @@ class DamageParams(BaseModel):
     amount: int = Field(ge=0)
 
 
-@effect("damage", categories=frozenset({"hostile"}))
+@effect("damage", categories=frozenset({"harmful"}))
 class Damage(Effect[DamageParams]):
     """Lowers the target's hp, never below zero."""
 
@@ -44,7 +44,7 @@ class Damage(Effect[DamageParams]):
         """Refuses unknown, undamageable and already defeated targets.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -58,7 +58,7 @@ class Damage(Effect[DamageParams]):
                 reason="not_damageable", message=f"{target.name} cannot be hurt"
             )
         if target.has_tag(DEFEATED):
-            # Design: hostile actions against a defeated entity are refused
+            # Design: harmful actions against a defeated entity are refused
             # (ADR 0021).
             return Refusal(
                 reason="already_defeated",
@@ -70,7 +70,7 @@ class Damage(Effect[DamageParams]):
         """Lowers the target's hp, adding `defeated` when it reaches zero.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:

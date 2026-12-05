@@ -22,11 +22,11 @@ class Versions(BaseModel):
 
 
 class Event(BaseModel):
-    """One thing that happened in a turn.
+    """One thing that happened in a step.
 
     Attributes:
-        id: Unique id, for example "t3.e0".
-        turn: The turn the event happened in.
+        id: Unique id: step and index, for example "s3.e0".
+        step: The step the event happened in.
         kind: For example "effect.damage", "ruling", "narration".
         data: The structured payload.
         caused_by: Id of the event this one follows from.
@@ -37,7 +37,7 @@ class Event(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str
-    turn: int
+    step: int
     kind: str
     # Any: payloads differ by event kind and are only ever serialised.
     data: dict[str, Any] = Field(default_factory=dict[str, Any])

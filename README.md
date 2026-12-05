@@ -5,10 +5,10 @@ decides whether it is possible, which roll applies and what follows. The model o
 and narrates**. A deterministic engine **owns the rules and the state**.
 
 > Status: the engine works (milestone 2). Given an actor and an authored action, `Engine.act`
-> resolves it completely (rolls, rules, state changes, outcome labels) with no model involved,
+> resolves it completely (rolls, rules, state changes, resolution labels) with no model involved,
 > and `Engine.next_turn` plays scripted creature turns in combat. A scenario test plays the whole
 > v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
-> turn pipeline come next (see the milestones below).
+> pipeline come next (see the milestones below).
 
 ## Design in one picture
 
@@ -41,7 +41,7 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 src/tabletop_gm/
   core/           frozen entities (exits, inventories), state (range bands, combat),
                   conditions, ids and IdFactory, dice and dice notation, events, context,
-                  outcome records, per-turn transaction, the Registry class
+                  resolution records, per-turn transaction, the Registry class
   ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
                   translation layer (labels <-> numbers), formulas, stats, authored
                   actions and bindings, linter rules
@@ -55,7 +55,7 @@ src/tabletop_gm/
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
   context/        compact label-only views for each role
-  turn/           the turn pipeline
+  pipeline/       the per-message pipeline (M4)
   observe/        event log storage, decision records, trace viewer
 content/
   rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their

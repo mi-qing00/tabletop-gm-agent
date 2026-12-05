@@ -65,7 +65,7 @@ root_package = "tabletop_gm"
 name = "Engine layers point one way"
 type = "layers"
 layers = [
-    "tabletop_gm.turn",
+    "tabletop_gm.pipeline",
     "tabletop_gm.engine",
     "tabletop_gm.behaviours",
     "tabletop_gm.procedures | tabletop_gm.consequences | tabletop_gm.validate",

@@ -16,7 +16,7 @@
     },
     "ActorHasSpec": {
       "additionalProperties": false,
-      "description": "The body of an `actor_has` condition.\n\nAttributes:\n    item: The item the actor must carry.",
+      "description": "The body of an `actor_has` requirement.\n\nAttributes:\n    item: The item the actor must carry.",
       "properties": {
         "item": {
           "title": "Item",
@@ -45,7 +45,7 @@
     },
     "ActorIsSpec": {
       "additionalProperties": false,
-      "description": "The body of an `actor_is` condition.\n\nAttributes:\n    entity: The only entity that qualifies.",
+      "description": "The body of an `actor_is` requirement.\n\nAttributes:\n    entity: The only entity that qualifies.",
       "properties": {
         "entity": {
           "title": "Entity",
@@ -84,7 +84,7 @@
                 "$ref": "#/$defs/AnyOf"
               },
               {
-                "$ref": "#/$defs/NotCondition"
+                "$ref": "#/$defs/NotRequirement"
               }
             ]
           },
@@ -125,7 +125,7 @@
                 "$ref": "#/$defs/AnyOf"
               },
               {
-                "$ref": "#/$defs/NotCondition"
+                "$ref": "#/$defs/NotRequirement"
               }
             ]
           },
@@ -156,7 +156,7 @@
     },
     "AttributeSpec": {
       "additionalProperties": false,
-      "description": "The body of an `attribute` condition.\n\nAttributes:\n    entity: Whose attribute.\n    name: The attribute's name.\n    equals: The value it must have.",
+      "description": "The body of an `attribute` requirement.\n\nAttributes:\n    entity: Whose attribute.\n    name: The attribute's name.\n    equals: The value it must have.",
       "properties": {
         "entity": {
           "anyOf": [
@@ -226,7 +226,7 @@
     },
     "Exit": {
       "additionalProperties": false,
-      "description": "A way out of a location.\n\nDesign: exits are objects with a shared condition, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.\n    at: In a scene, the square on the edge of its area where the exit\n        is (ADR 0028).",
+      "description": "A way out of a location.\n\nDesign: exits are objects with a shared requirement, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.\n    at: In a scene, the square on the edge of its area where the exit\n        is (ADR 0028).",
       "properties": {
         "at": {
           "anyOf": [
@@ -285,7 +285,7 @@
                   "$ref": "#/$defs/AnyOf"
                 },
                 {
-                  "$ref": "#/$defs/NotCondition"
+                  "$ref": "#/$defs/NotRequirement"
                 }
               ]
             },
@@ -323,7 +323,7 @@
     },
     "HasTagSpec": {
       "additionalProperties": false,
-      "description": "The body of a `has_tag` condition.\n\nAttributes:\n    entity: Who must carry the tag.\n    tag: The tag's name.",
+      "description": "The body of a `has_tag` requirement.\n\nAttributes:\n    entity: Who must carry the tag.\n    tag: The tag's name.",
       "properties": {
         "entity": {
           "anyOf": [
@@ -360,7 +360,7 @@
       "title": "Kind",
       "type": "string"
     },
-    "NotCondition": {
+    "NotRequirement": {
       "additionalProperties": false,
       "description": "Holds when its part does not.",
       "properties": {
@@ -385,7 +385,7 @@
               "$ref": "#/$defs/AnyOf"
             },
             {
-              "$ref": "#/$defs/NotCondition"
+              "$ref": "#/$defs/NotRequirement"
             }
           ],
           "title": "Not"
@@ -394,7 +394,7 @@
       "required": [
         "not"
       ],
-      "title": "NotCondition",
+      "title": "NotRequirement",
       "type": "object"
     },
     "Provenance": {
@@ -408,7 +408,7 @@
     },
     "Tag": {
       "additionalProperties": false,
-      "description": "A named effect on an entity, e.g. charmed by the player until turn 14.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_turn: The last turn it lasts, if limited.",
+      "description": "A named effect on an entity, e.g. charmed by the player until round 3.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_round: The last combat round it lasts, if limited; it\n        ends when that round ends (ADR 0030).",
       "properties": {
         "name": {
           "title": "Name",
@@ -426,7 +426,7 @@
           "default": null,
           "title": "Source"
         },
-        "until_turn": {
+        "until_round": {
           "anyOf": [
             {
               "type": "integer"
@@ -436,7 +436,7 @@
             }
           ],
           "default": null,
-          "title": "Until Turn"
+          "title": "Until Round"
         }
       },
       "required": [
@@ -573,7 +573,7 @@
               "$ref": "#/$defs/AnyOf"
             },
             {
-              "$ref": "#/$defs/NotCondition"
+              "$ref": "#/$defs/NotRequirement"
             }
           ]
         },

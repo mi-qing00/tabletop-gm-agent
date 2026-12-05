@@ -1,6 +1,6 @@
 """When combat starts and ends, and who takes part (ADR 0024).
 
-The engine applies these rules inside the turn's transaction after every
+The engine applies these rules inside the step's transaction after every
 action.
 """
 
@@ -10,21 +10,21 @@ from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.entity import DEFEATED, Controller, Entity, Kind
 from tabletop_gm.core.events import Event
 from tabletop_gm.core.state import Band, GameState
-from tabletop_gm.effects.base import EFFECTS, TARGET
-from tabletop_gm.effects.base import HOSTILE as BASE_HOSTILE
+from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
 from tabletop_gm.procedures.base import PROCEDURES
 from tabletop_gm.procedures.initiative import roll_initiative
 from tabletop_gm.ruleset.content import ATTITUDE
 
-# Design: the hostile category and the attitude of a creature that fights
-# the players share one name (ADR 0012, ADR 0024).
-HOSTILE = BASE_HOSTILE
+HOSTILE = "hostile"
+"""The attitude of a creature that fights the players (ADR 0012)."""
 COMBAT_START = "combat.start"
 COMBAT_END = "combat.end"
+TAG_EXPIRED = "combat.tag_expired"
+"""The kind of event recording that a timed tag ran out at a round's end."""
 TURNED_HOSTILE = "combat.turned_hostile"
-"""The kind of event recording that a hostile action turned its target."""
+"""The kind of event recording that a harmful action turned its target."""
 # A hostile creature this close to a participant takes part in a fight.
 # TODO(qing): M2.5 - replace with 30 ft and sight (ADR 0024, ADR 0029).
 _CLOSE = (Band.NEAR, Band.ENGAGED)
@@ -75,31 +75,31 @@ def _in(state: GameState, location: str | None) -> list[Entity]:
     ]
 
 
-def _is_hostile_event(event: Event) -> bool:
+def _is_harmful_event(event: Event) -> bool:
     if event.kind.startswith(EFFECT_PREFIX):
         name = event.kind.removeprefix(EFFECT_PREFIX)
-        return name in EFFECTS and HOSTILE in EFFECTS.get(name).categories
+        return name in EFFECTS and HARMFUL in EFFECTS.get(name).categories
     if event.kind == RESOLUTION:
         name = str(event.data.get("procedure", ""))
-        return name in PROCEDURES and HOSTILE in PROCEDURES.get(name).categories
+        return name in PROCEDURES and HARMFUL in PROCEDURES.get(name).categories
     return False
 
 
-def was_hostile(events: Iterable[Event]) -> bool:
-    """Whether any event is a hostile effect or procedure.
+def was_harmful(events: Iterable[Event]) -> bool:
+    """Whether any event is a harmful effect or procedure.
 
     Args:
         events: Events of one action.
 
     Returns:
-        True if an effect or a resolved procedure in the `hostile` category
+        True if an effect or a resolved procedure in the `harmful` category
         ran, hit or miss.
     """
-    return any(_is_hostile_event(event) for event in events)
+    return any(_is_harmful_event(event) for event in events)
 
 
-def hostile_targets_in(events: Iterable[Event]) -> list[str]:
-    """Returns who the hostile effects and procedures among events targeted.
+def harmful_targets_in(events: Iterable[Event]) -> list[str]:
+    """Returns who the harmful effects and procedures among events targeted.
 
     Args:
         events: Events of one action.
@@ -111,7 +111,7 @@ def hostile_targets_in(events: Iterable[Event]) -> list[str]:
     for event in events:
         target = event.data.get(TARGET)
         if (
-            _is_hostile_event(event)
+            _is_harmful_event(event)
             and isinstance(target, str)
             and target not in found
         ):
@@ -120,17 +120,17 @@ def hostile_targets_in(events: Iterable[Event]) -> list[str]:
 
 
 def turn_hostile(ctx: EffectContext, events: Iterable[Event]) -> list[str]:
-    """Makes each creature a hostile action targeted hostile (ADR 0024).
+    """Makes each creature a harmful action targeted hostile (ADR 0024).
 
     Args:
-        ctx: The turn's context, after the action ran.
+        ctx: The turn context, after the action ran.
         events: The action's events.
 
     Returns:
         The ids of the creatures whose attitude changed.
     """
     turned: list[str] = []
-    for target in hostile_targets_in(events):
+    for target in harmful_targets_in(events):
         if target not in ctx.state.entities:
             continue
         entity = ctx.state.get(target)
@@ -177,19 +177,19 @@ def participants(state: GameState, location: str) -> list[str]:
     return [e.id for e in here if e.id in joined]
 
 
-def fight_location(state: GameState, actor: str, hostile: bool) -> str | None:
+def fight_location(state: GameState, actor: str, harmful: bool) -> str | None:
     """Returns where a fight should start, if anywhere.
 
     Args:
         state: The state after the action.
         actor: Who acted.
-        hostile: Whether the action was hostile.
+        harmful: Whether the action was harmful.
 
     Returns:
-        The actor's location after a hostile action; else the location of a
+        The actor's location after a harmful action; else the location of a
         player with a hostile creature near or engaged; else None.
     """
-    if hostile and state.location_of(actor) is not None:
+    if harmful and state.location_of(actor) is not None:
         return state.location_of(actor)
     for player in _players(state):
         if not can_act(player):
@@ -227,7 +227,7 @@ def start_combat(ctx: EffectContext, location: str) -> Combat:
     """Starts a fight: rolls initiative for everyone taking part.
 
     Args:
-        ctx: The turn's context; the combat is stored in its state.
+        ctx: The turn context; the combat is stored in its state.
         location: Where the fight is.
 
     Returns:
@@ -244,7 +244,7 @@ def end_combat(ctx: EffectContext) -> None:
     """Ends the fight in progress.
 
     Args:
-        ctx: The turn's context.
+        ctx: The turn context.
     """
     combat = ctx.state.combat
     ctx.state.combat = None
@@ -256,29 +256,64 @@ def apply_combat_rules(
 ) -> None:
     """Applies the combat rules after an action (ADR 0024).
 
-    Creatures a hostile action targeted turn hostile first; then combat
+    Creatures a harmful action targeted turn hostile first; then combat
     starts or ends.
 
     Args:
-        ctx: The turn's context, after the action ran.
+        ctx: The turn context, after the action ran.
         actor: Who acted.
-        events: The action's events, to tell whether it was hostile.
+        events: The action's events, to tell whether it was harmful.
     """
     turn_hostile(ctx, events)
     combat = ctx.state.combat
     if combat is None:
-        location = fight_location(ctx.state, actor, was_hostile(events))
+        location = fight_location(ctx.state, actor, was_harmful(events))
         if location is not None:
             start_combat(ctx, location)
     elif fight_is_over(ctx.state, combat):
         end_combat(ctx)
 
 
+def expire_tags(ctx: EffectContext, ended: int) -> list[str]:
+    """Removes the timed tags whose last round has ended (ADR 0030).
+
+    Args:
+        ctx: The turn context.
+        ended: The round that just ended.
+
+    Returns:
+        The ids of the entities that lost a tag.
+    """
+    touched: list[str] = []
+    for entity in list(ctx.state.entities.values()):
+        expired = [
+            t
+            for t in entity.tags
+            if t.until_round is not None and t.until_round <= ended
+        ]
+        if not expired:
+            continue
+        kept = [t for t in entity.tags if t not in expired]
+        # Design: written directly, like the combat state: the round's end
+        # is a combat rule, not an action that could be refused (ADR 0024).
+        ctx.state.replace(entity.with_tags(*kept))
+        for tag in expired:
+            ctx.record(
+                TAG_EXPIRED,
+                {"entity": entity.id, "tag": tag.name, "round": ended},
+            )
+        touched.append(entity.id)
+    return touched
+
+
 def next_turn(ctx: EffectContext) -> Combat | None:
     """Begins the next combatant's turn.
 
+    When the order wraps, the round that ended takes its timed tags with
+    it.
+
     Args:
-        ctx: The turn's context; its combat is advanced in place.
+        ctx: The turn context; its combat is advanced in place.
 
     Returns:
         The advanced combat, or None if there is no fight.
@@ -287,6 +322,8 @@ def next_turn(ctx: EffectContext) -> Combat | None:
     if combat is None:
         return None
     advanced = combat.advance(lambda e: can_act(ctx.state.get(e)))
+    if advanced.round > combat.round:
+        expire_tags(ctx, ended=advanced.round - 1)
     ctx.state.combat = advanced
     ctx.record(
         "combat.turn",

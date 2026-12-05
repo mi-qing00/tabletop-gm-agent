@@ -1,8 +1,8 @@
 """The engine: the one way an action runs (ADR 0026).
 
 Given an actor and an authored action, the engine resolves it completely
-(rolls, rules, state changes, outcome labels) with no model involved. The
-turn pipeline (M4), tests and replays all drive it through `Engine.act` and
+(rolls, rules, state changes, resolution labels) with no model involved. The
+pipeline (M4), tests and replays all drive it through `Engine.act` and
 `Engine.next_turn`.
 """
 
@@ -15,13 +15,13 @@ from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Controller
 from tabletop_gm.core.events import Event, Versions
-from tabletop_gm.core.outcome import Outcome
+from tabletop_gm.core.resolution import Resolution
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.core.transaction import TurnTransaction
 from tabletop_gm.effects.actions import instantiate
-from tabletop_gm.effects.base import EFFECTS, TARGET, Refusal
+from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET, Refusal
 from tabletop_gm.effects.context import EffectContext
-from tabletop_gm.effects.interpreter import TreeRefused, outcomes_in, run
+from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
 from tabletop_gm.effects.tree import (
     BadTree,
     Leaf,
@@ -32,7 +32,6 @@ from tabletop_gm.effects.tree import (
 )
 from tabletop_gm.procedures.base import PROCEDURES, ProcedureTable
 from tabletop_gm.procedures.combat import (
-    HOSTILE,
     apply_combat_rules,
     can_act,
     next_turn,
@@ -95,13 +94,13 @@ class CombatView(BaseModel):
         )
 
 
-class TurnOutcome(BaseModel):
+class ActionResult(BaseModel):
     """What one call into the engine did.
 
     Attributes:
         state: The state after; the very object passed in on a refusal.
         events: The events recorded; none on a refusal.
-        outcomes: One record per resolution, in order (ADR 0026).
+        resolutions: One record per resolution, in order (ADR 0026).
         refusal: Why nothing happened, if it was refused.
         combat: Whose turn it is and what they may still do, in combat.
         decided_by: The behaviour that chose the action, on creature turns.
@@ -111,14 +110,14 @@ class TurnOutcome(BaseModel):
 
     state: GameState
     events: list[Event] = Field(default_factory=list[Event])
-    outcomes: list[Outcome] = Field(default_factory=list[Outcome])
+    resolutions: list[Resolution] = Field(default_factory=list[Resolution])
     refusal: Refusal | None = None
     combat: CombatView | None = None
     decided_by: str | None = None
 
 
-def _refuse(state: GameState, reason: str, message: str) -> TurnOutcome:
-    return TurnOutcome(
+def _refuse(state: GameState, reason: str, message: str) -> ActionResult:
+    return ActionResult(
         state=state,
         refusal=Refusal(reason=reason, message=message),
         combat=CombatView.of(state.combat),
@@ -173,7 +172,7 @@ class Engine:
         dice: Dice,
         *,
         decided_by: str | None = None,
-    ) -> TurnOutcome:
+    ) -> ActionResult:
         """Runs one authored action, whole or not at all.
 
         Instantiates the action, checks its cost against the combat turn,
@@ -191,7 +190,7 @@ class Engine:
                 (ADR 0025).
 
         Returns:
-            The new state, events and outcomes; or, on a refusal, the
+            The new state, events and resolutions; or, on a refusal, the
             original state object, no events and the refusal.
         """
         loaded = self.ruleset.actions.get(action)
@@ -225,7 +224,7 @@ class Engine:
             return _refuse(state, failed.reason, str(failed))
         refusal = self._policy(state, actor, authored, tree)
         if refusal is not None:
-            return TurnOutcome(
+            return ActionResult(
                 state=state, refusal=refusal, combat=CombatView.of(combat)
             )
         return self._run(
@@ -237,7 +236,7 @@ class Engine:
     ) -> Refusal | None:
         """Decides whether policy allows the action, before anything runs.
 
-        Each target of a hostile effect or procedure in the tree is checked
+        Each target of a harmful effect or procedure in the tree is checked
         with `policy_for`; a forbidden one refuses the whole action, so it
         changes nothing and cannot start combat (ADR 0012, ADR 0026).
 
@@ -251,18 +250,18 @@ class Engine:
             A `not_allowed` refusal, or None if the action may run.
         """
         # TODO(qing): M3 - replace with the validator (ADR 0012).
-        for target in hostile_targets(tree):
+        for target in harmful_targets(tree):
             if target not in state.entities:
                 continue  # the effect or procedure refuses unknown targets
             entity = state.get(target)
-            value = policy_for(entity, HOSTILE, self.ruleset, self.world)
+            value = policy_for(entity, HARMFUL, self.ruleset, self.world)
             if value == FORBID:
                 return Refusal(
                     reason=NOT_ALLOWED,
                     message=f"{action.name} against {entity.name} is not "
                     "allowed",
-                    constraint=f"policy {HOSTILE}: {FORBID}",
-                    details={"target": target, "policy": HOSTILE},
+                    constraint=f"policy {HARMFUL}: {FORBID}",
+                    details={"target": target, "policy": HARMFUL},
                 )
         return None
 
@@ -275,7 +274,7 @@ class Engine:
         dice: Dice,
         decided_by: str | None,
         in_turn: bool,
-    ) -> TurnOutcome:
+    ) -> ActionResult:
         tx = TurnTransaction(state, dice, self.versions)
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         actor = args[ACTOR]
@@ -295,7 +294,7 @@ class Engine:
             run(tree, ctx)
         except TreeRefused as refused:
             original = tx.rollback()
-            return TurnOutcome(
+            return ActionResult(
                 state=original,
                 refusal=refused.refusal,
                 combat=CombatView.of(original.combat),
@@ -309,16 +308,16 @@ class Engine:
             if used.done or action.ends_turn:
                 next_turn(ctx)
         apply_combat_rules(ctx, actor, list(ctx.events))
-        outcomes = outcomes_in(ctx)
+        resolutions = resolutions_in(ctx)
         committed = tx.commit()
-        return TurnOutcome(
+        return ActionResult(
             state=committed.state,
             events=committed.events,
-            outcomes=outcomes,
+            resolutions=resolutions,
             combat=CombatView.of(committed.state.combat),
         )
 
-    def next_turn(self, state: GameState, dice: Dice) -> list[TurnOutcome]:
+    def next_turn(self, state: GameState, dice: Dice) -> list[ActionResult]:
         """Runs creature turns until a player is up or combat ends.
 
         Each creature's behaviour picks its actions one at a time; they run
@@ -332,11 +331,11 @@ class Engine:
             dice: The dice for these turns.
 
         Returns:
-            One `TurnOutcome` per action, per refused action and per ended
+            One `ActionResult` per action, per refused action and per ended
             turn, in order; the last one's state is the newest. Empty if it
             is a player's turn or there is no fight.
         """
-        results: list[TurnOutcome] = []
+        results: list[ActionResult] = []
         for _ in range(_MAX_STEPS):
             combat = state.combat
             if combat is None or not self._players_can_act(state, combat):
@@ -358,7 +357,7 @@ class Engine:
 
     def _creature_step(
         self, state: GameState, combat: Combat, creature: str, dice: Dice
-    ) -> list[TurnOutcome]:
+    ) -> list[ActionResult]:
         name = state.get(creature).behaviour
         choice = BEHAVIOURS.get(name)(state, creature) if name else None
         if choice is None or self._out_of_budget(combat, choice.action):
@@ -390,21 +389,21 @@ class Engine:
 
     def _end_creature_turn(
         self, state: GameState, creature: str, dice: Dice
-    ) -> TurnOutcome:
+    ) -> ActionResult:
         tx = TurnTransaction(state, dice, self.versions)
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         ctx.record(TURN_END, {"actor": creature})
         next_turn(ctx)
         committed = tx.commit()
-        return TurnOutcome(
+        return ActionResult(
             state=committed.state,
             events=committed.events,
             combat=CombatView.of(committed.state.combat),
         )
 
 
-def hostile_targets(tree: Node) -> list[str]:
-    """Returns the target of every hostile effect or procedure in a tree.
+def harmful_targets(tree: Node) -> list[str]:
+    """Returns the target of every harmful effect or procedure in a tree.
 
     Both branches of a resolution are included: the stakes are fixed before
     the roll, so a forbidden target is refused whichever way it goes.
@@ -418,15 +417,15 @@ def hostile_targets(tree: Node) -> list[str]:
     found: list[str] = []
     for node in _nodes(tree):
         if isinstance(node, Leaf):
-            hostile = node.effect in EFFECTS and (
-                HOSTILE in EFFECTS.get(node.effect).categories
+            harmful = node.effect in EFFECTS and (
+                HARMFUL in EFFECTS.get(node.effect).categories
             )
         else:
-            hostile = node.procedure in PROCEDURES and (
-                HOSTILE in PROCEDURES.get(node.procedure).categories
+            harmful = node.procedure in PROCEDURES and (
+                HARMFUL in PROCEDURES.get(node.procedure).categories
             )
         target = node.params.get(TARGET)
-        if hostile and isinstance(target, str) and target not in found:
+        if harmful and isinstance(target, str) and target not in found:
             found.append(target)
     return found
 

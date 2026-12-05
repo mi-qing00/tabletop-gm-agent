@@ -16,23 +16,23 @@ def test_set_tag_adds_a_defined_tag():
         entity="npc.odo",
         tag="charmed",
         source="npc.odo",
-        until_turn=4,
+        until_round=4,
     )
 
     [tag] = ctx.state.get("npc.odo").tags
-    assert (tag.name, tag.source, tag.until_turn) == ("charmed", "npc.odo", 4)
+    assert (tag.name, tag.source, tag.until_round) == ("charmed", "npc.odo", 4)
 
 
 def test_set_tag_replaces_a_tag_of_the_same_name():
     ctx = context(
         make_state(
-            entity("npc.odo", tags=[{"name": "charmed", "until_turn": 2}])
+            entity("npc.odo", tags=[{"name": "charmed", "until_round": 2}])
         )
     )
 
-    apply(ctx, "set_tag", entity="npc.odo", tag="charmed", until_turn=9)
+    apply(ctx, "set_tag", entity="npc.odo", tag="charmed", until_round=9)
 
-    assert [t.until_turn for t in ctx.state.get("npc.odo").tags] == [9]
+    assert [t.until_round for t in ctx.state.get("npc.odo").tags] == [9]
 
 
 def test_set_tag_refuses_an_unknown_tag():

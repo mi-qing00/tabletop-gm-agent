@@ -7,8 +7,8 @@ is a scene. Only scenes have geometry.
 from collections import deque
 from collections.abc import Iterator
 
-from tabletop_gm.core.conditions import evaluate
 from tabletop_gm.core.entity import LOCATION, PARENT, Entity, Kind
+from tabletop_gm.core.requirements import evaluate
 from tabletop_gm.core.space.geometry import (
     SQUARE,
     Point,
@@ -73,7 +73,7 @@ def _blocks_movement(feature: Entity, state: GameState | None) -> bool:
     try:
         return evaluate(feature.blocks_while, state, feature.id).holds
     except UnknownEntity:
-        return False  # reported by the condition rules
+        return False  # reported by the requirement rules
 
 
 def _blocked(
@@ -309,7 +309,7 @@ def reachable(start: Point, open_squares: set[Point]) -> set[Point]:
 def check_exits_connected(ruleset: Ruleset, world: World) -> list[str]:
     """Reports an exit square that can't be reached from the scene's first.
 
-    Features that block only while a condition holds, such as doors, are
+    Features that block only while a requirement holds, such as doors, are
     counted as open: they can change during play.
     """
     found: list[str] = []

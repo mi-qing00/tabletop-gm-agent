@@ -44,10 +44,11 @@ def pair_key(first: str, second: str) -> str:
 
 
 class GameState(BaseModel):
-    """Entities by id, range bands and the number of the current turn.
+    """Entities by id, range bands and the number of the current step.
 
     Attributes:
-        turn: The current turn.
+        step: How many actions have been committed: one per `act`
+            (ADR 0030).
         entities: Every entity, by id.
         bands: Range bands by unordered pair (see `pair_key`). A pair with
             no stored band is `far`.
@@ -56,7 +57,7 @@ class GameState(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    turn: int = 0
+    step: int = 0
     entities: dict[str, Entity] = Field(default_factory=dict[str, Entity])
     bands: dict[str, Band] = Field(default_factory=dict[str, Band])
     combat: Combat | None = None

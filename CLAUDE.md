@@ -35,7 +35,7 @@ All six must pass before a commit. CI runs the same checks.
    `effects` only those two; `procedures`, `consequences` and `validate` sit above `effects`;
    `turn` is the top. No engine package imports `agents`.
 2. **Determinism (ADR 0006).** Never import `random`, `time` or `datetime` outside
-   `core/dice.py`. Effects get dice from the `Context` argument.
+   `core/dice.py`. Effects get dice from the `TurnContext` argument.
 3. **Models choose labels, never numbers (ADR 0001).** Numbers come from ruleset YAML formulas.
    Prompts never contain modifiers or DCs.
 4. **Immutability (ADR 0014).** Entities are frozen. Effects return changed copies; the

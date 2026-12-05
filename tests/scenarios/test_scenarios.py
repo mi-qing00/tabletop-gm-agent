@@ -63,11 +63,14 @@ def test_the_adventure_ends_as_expected(v5):
 
 def test_the_goblin_took_its_turn(v5):
     _, played = v5
-    goblin_outcomes = [
-        o for r in played.results for o in r.outcomes if o.actor == "npc.goblin"
+    goblin_resolutions = [
+        o
+        for r in played.results
+        for o in r.resolutions
+        if o.actor == "npc.goblin"
     ]
 
-    assert goblin_outcomes, "the goblin never acted"
+    assert goblin_resolutions, "the goblin never acted"
 
 
 def test_the_same_seed_plays_the_same_game():

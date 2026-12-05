@@ -10,10 +10,10 @@ def odo(**fields) -> Entity:
     return Entity.model_validate(data)
 
 
-def test_a_tag_alone_forbids_hostile_actions():
+def test_a_tag_alone_forbids_harmful_actions():
     protected = odo(tags=[{"name": "protected"}])
 
-    assert policy_for(protected, "hostile", ruleset(), world()) == "forbid"
+    assert policy_for(protected, "harmful", ruleset(), world()) == "forbid"
 
 
 def test_the_shipped_odo_is_protected_through_his_tag():
@@ -24,34 +24,34 @@ def test_the_shipped_odo_is_protected_through_his_tag():
     ]
 
     assert dict(shipped.policies) == {}
-    assert policy_for(shipped, "hostile", basic, thornfield) == "forbid"
+    assert policy_for(shipped, "harmful", basic, thornfield) == "forbid"
 
 
 def test_the_entity_policy_beats_the_tag():
-    entity = odo(tags=[{"name": "protected"}], policies={"hostile": "allow"})
+    entity = odo(tags=[{"name": "protected"}], policies={"harmful": "allow"})
 
-    assert policy_for(entity, "hostile", ruleset(), world()) == "allow"
+    assert policy_for(entity, "harmful", ruleset(), world()) == "allow"
 
 
 def test_the_tag_beats_the_world_default():
     protected = odo(tags=[{"name": "protected"}])
     permissive = world()
-    permissive.policies["hostile"] = "allow_with_consequences"
+    permissive.policies["harmful"] = "allow_with_consequences"
 
-    assert policy_for(protected, "hostile", ruleset(), permissive) == "forbid"
+    assert policy_for(protected, "harmful", ruleset(), permissive) == "forbid"
 
 
 def test_the_world_default_applies_without_entity_or_tag_policy():
     strict = world()
-    strict.policies["hostile"] = "allow_with_consequences"
+    strict.policies["harmful"] = "allow_with_consequences"
 
-    result = policy_for(odo(), "hostile", ruleset(), strict)
+    result = policy_for(odo(), "harmful", ruleset(), strict)
 
     assert result == "allow_with_consequences"
 
 
 def test_nothing_set_means_allow():
-    assert policy_for(odo(), "hostile", ruleset(), world()) == "allow"
+    assert policy_for(odo(), "harmful", ruleset(), world()) == "allow"
 
 
 def test_the_stricter_of_two_tags_wins():
@@ -59,14 +59,14 @@ def test_the_stricter_of_two_tags_wins():
         tags={
             "watched": {
                 "description": "w",
-                "grants_policy": {"hostile": "allow_with_consequences"},
+                "grants_policy": {"harmful": "allow_with_consequences"},
             },
             "protected": {
                 "description": "p",
-                "grants_policy": {"hostile": "forbid"},
+                "grants_policy": {"harmful": "forbid"},
             },
         }
     )
     entity = odo(tags=[{"name": "watched"}, {"name": "protected"}])
 
-    assert policy_for(entity, "hostile", rules, world()) == "forbid"
+    assert policy_for(entity, "harmful", rules, world()) == "forbid"

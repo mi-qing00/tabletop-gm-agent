@@ -27,7 +27,7 @@ def policy_for(
 
     Args:
         entity: The entity acted on.
-        policy: The policy name, e.g. "hostile".
+        policy: The policy name, e.g. "harmful".
         ruleset: Supplies tag definitions.
         world: Supplies the world default policies.
 

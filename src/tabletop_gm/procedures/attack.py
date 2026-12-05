@@ -4,8 +4,8 @@ from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.entity import DEFEATED, WIELDING, Entity
 from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.outcome import (
-    Outcome,
+from tabletop_gm.core.resolution import (
+    Resolution,
     Total,
     Verdict,
     Working,
@@ -102,7 +102,7 @@ def _ability(weapon: Entity | None) -> str:
     return STRENGTH
 
 
-@procedure("attack", categories=frozenset({"hostile"}))
+@procedure("attack", categories=frozenset({"harmful"}))
 class Attack(Procedure[AttackParams]):
     """A weapon or unarmed attack against an engaged target."""
 
@@ -114,11 +114,11 @@ class Attack(Procedure[AttackParams]):
         """Rolls to hit and, on a hit, adds a damage effect.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
-            The outcome with margin and, on a hit, blow labels; or a
+            The resolution with margin and, on a hit, blow labels; or a
             refusal: `unknown_target`, `target_defeated` or `not_engaged`.
         """
         actor = lookup(ctx, params.actor)
@@ -160,18 +160,18 @@ class Attack(Procedure[AttackParams]):
             WorkingLine(term=f"{AC} (target)", value=target.number(AC))
         )
         verdict, critical = d20_verdict(natural, roll.value, armour.value)
-        outcome = Outcome(
+        resolution = Resolution(
             procedure=self.name,
             actor=actor.id,
             target=target.id,
-            outcome=verdict,
+            verdict=verdict,
             critical=critical,
             rolls=(natural,),
             working=Working(roll=roll, difficulty=armour),
             margin=ctx.translator.to_label(MARGIN, roll.value - armour.value),
         )
         if verdict == Verdict.FAILURE:
-            return Resolved(outcome=outcome)
+            return Resolved(resolution=resolution)
         damage, dice = _damage(ctx, actor, weapon, critical)
         hurt = Leaf(
             effect="damage",
@@ -180,11 +180,11 @@ class Attack(Procedure[AttackParams]):
         blow = ctx.translator.to_label(
             BLOW, damage.value, of=target.number(MAX_HP, target.number(HP))
         )
-        outcome = outcome.model_copy(
+        resolution = resolution.model_copy(
             update={
                 "rolls": (natural, *dice),
                 "working": Working(roll=roll, difficulty=armour, damage=damage),
                 "blow": blow,
             }
         )
-        return Resolved(outcome=outcome, then=(hurt,))
+        return Resolved(resolution=resolution, then=(hurt,))

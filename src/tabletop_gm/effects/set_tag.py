@@ -22,7 +22,8 @@ class SetTagParams(BaseModel):
         entity: Who gets the tag.
         tag: A tag defined in tags.yaml.
         source: The entity that caused it, if any.
-        until_turn: The last turn it lasts, if limited.
+        until_round: The last combat round it lasts, if limited; it
+            ends when that round ends (ADR 0030).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -30,14 +31,14 @@ class SetTagParams(BaseModel):
     entity: EntityRef
     tag: str
     source: EntityRef | None = None
-    until_turn: int | None = None
+    until_round: int | None = None
 
 
 def unknown_tag(ctx: EffectContext, tag: str) -> Refusal | None:
     """Refuses a tag the ruleset doesn't define.
 
     Args:
-        ctx: The turn's context.
+        ctx: The turn context.
         tag: The tag's name.
 
     Returns:
@@ -60,7 +61,7 @@ class SetTag(Effect[SetTagParams]):
         """Refuses unknown entities and tags.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -75,7 +76,7 @@ class SetTag(Effect[SetTagParams]):
         """Adds the tag.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -83,7 +84,9 @@ class SetTag(Effect[SetTagParams]):
         """
         entity = ctx.state.get(params.entity)
         tag = Tag(
-            name=params.tag, source=params.source, until_turn=params.until_turn
+            name=params.tag,
+            source=params.source,
+            until_round=params.until_round,
         )
         others = [t for t in entity.tags if t.name != params.tag]
         return Applied(

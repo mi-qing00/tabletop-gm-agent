@@ -4,8 +4,8 @@ from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.dice import D20_SIDES
 from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.outcome import (
-    Outcome,
+from tabletop_gm.core.resolution import (
+    Resolution,
     Total,
     Verdict,
     Working,
@@ -81,11 +81,11 @@ class Check(Procedure[CheckParams]):
         """Rolls the check.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
-            The outcome with its working and margin label, or a refusal:
+            The resolution with its working and margin label, or a refusal:
             `unknown_target`, `unknown_skill` or `unknown_label`.
 
         Raises:
@@ -139,11 +139,11 @@ class Check(Procedure[CheckParams]):
         roll = Total.of(WorkingLine(term="d20", value=natural), *bonus.working)
         verdict, critical = d20_verdict(natural, roll.value, difficulty.value)
         return Resolved(
-            outcome=Outcome(
+            resolution=Resolution(
                 procedure=self.name,
                 actor=actor.id,
                 target=params.target,
-                outcome=verdict,
+                verdict=verdict,
                 critical=critical,
                 rolls=(natural,),
                 working=Working(roll=roll, difficulty=difficulty),

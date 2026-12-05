@@ -5,14 +5,15 @@ from tabletop_gm.core.state import Band
 from tabletop_gm.procedures.combat import (
     COMBAT_END,
     COMBAT_START,
+    TAG_EXPIRED,
     apply_combat_rules,
     fight_is_over,
     fight_location,
-    hostile_targets_in,
+    harmful_targets_in,
     next_turn,
     participants,
     turn_hostile,
-    was_hostile,
+    was_harmful,
 )
 from tests.unit.effects.helpers import entity, make_state
 from tests.unit.procedures.helpers import context
@@ -50,7 +51,7 @@ def state(
 
 
 def test_no_fight_while_the_goblin_is_far():
-    assert fight_location(state(), "pc.hero", hostile=False) is None
+    assert fight_location(state(), "pc.hero", harmful=False) is None
 
 
 def test_combat_starts_when_the_goblin_is_near_the_player():
@@ -65,20 +66,20 @@ def test_combat_starts_when_the_goblin_is_near_the_player():
     assert [e.kind for e in ctx.events] == ["initiative", COMBAT_START]
 
 
-def test_a_hostile_action_starts_combat_where_the_actor_is():
+def test_a_harmful_action_starts_combat_where_the_actor_is():
     attack = Event(
-        id="t1.e0", turn=1, kind="resolution", data={"procedure": "attack"}
+        id="s1.e0", step=1, kind="resolution", data={"procedure": "attack"}
     )
 
-    assert was_hostile([attack])
-    assert fight_location(state(), "pc.hero", hostile=True) == "loc.cave"
+    assert was_harmful([attack])
+    assert fight_location(state(), "pc.hero", harmful=True) == "loc.cave"
 
 
-def test_damage_is_a_hostile_action_but_moving_is_not():
-    damage = Event(id="t1.e0", turn=1, kind="effect.damage")
-    move = Event(id="t1.e1", turn=1, kind="effect.move")
+def test_damage_is_a_harmful_action_but_moving_is_not():
+    damage = Event(id="s1.e0", step=1, kind="effect.damage")
+    move = Event(id="s1.e1", step=1, kind="effect.move")
 
-    assert was_hostile([damage]) and not was_hostile([move])
+    assert was_harmful([damage]) and not was_harmful([move])
 
 
 def test_combat_ends_when_the_goblin_is_defeated():
@@ -117,6 +118,30 @@ def test_next_turn_skips_the_defeated():
     assert advanced.current == "pc.hero"
 
 
+def test_a_tag_lasts_until_the_end_of_its_round():
+    ctx = context(state(Band.NEAR), Dice(replay=[15, 5]))  # goblin, hero
+    apply_combat_rules(ctx, "pc.hero", [])
+    hero = ctx.state.get("pc.hero")
+    ctx.state.replace(hero.with_tags(Tag(name="charmed", until_round=2)))
+
+    def charmed() -> bool:
+        return ctx.state.get("pc.hero").has_tag("charmed")
+
+    # Round 1 ends and round 2 runs; actions in between change nothing.
+    for _ in range(3):
+        next_turn(ctx)
+        for _ in range(4):
+            apply_combat_rules(ctx, "pc.hero", [])
+        assert charmed()
+    assert ctx.state.combat.round == 2
+
+    next_turn(ctx)  # round 2 ends
+
+    assert ctx.state.combat.round == 3 and not charmed()
+    [expired] = [e for e in ctx.events if e.kind == TAG_EXPIRED]
+    assert expired.data == {"entity": "pc.hero", "tag": "charmed", "round": 2}
+
+
 def test_a_neutral_creature_nearby_does_not_join():
     assert participants(state(Band.NEAR), "loc.cave") == [
         "pc.hero",
@@ -145,14 +170,14 @@ def test_a_hostile_creature_near_a_participant_joins_with_it():
 
 def resolution(target: str) -> Event:
     return Event(
-        id="t1.e0",
-        turn=1,
+        id="s1.e0",
+        step=1,
         kind="resolution",
         data={"procedure": "attack", "target": target},
     )
 
 
-def test_a_hostile_action_turns_its_target_hostile():
+def test_a_harmful_action_turns_its_target_hostile():
     ctx = context(state(), Dice(seed=1))
 
     turned = turn_hostile(ctx, [resolution("npc.rat")])
@@ -174,9 +199,9 @@ def test_a_target_already_hostile_or_a_player_is_not_turned():
     assert ctx.events == []
 
 
-def test_only_hostile_events_have_hostile_targets():
+def test_only_harmful_events_have_harmful_targets():
     move = Event(
-        id="t1.e1", turn=1, kind="effect.move", data={"target": "npc.rat"}
+        id="s1.e1", step=1, kind="effect.move", data={"target": "npc.rat"}
     )
 
-    assert hostile_targets_in([resolution("npc.rat"), move]) == ["npc.rat"]
+    assert harmful_targets_in([resolution("npc.rat"), move]) == ["npc.rat"]

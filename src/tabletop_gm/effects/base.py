@@ -3,7 +3,7 @@
 An effect has a Params model (validated input), `validate` (may it run here?)
 and `apply` (change the working state, return a structured result). Effects
 never roll dice unless the effect is itself about chance, and never touch
-anything outside the Context they are given (ADR 0002).
+anything outside the TurnContext they are given (ADR 0002).
 """
 
 from collections.abc import Callable
@@ -12,8 +12,8 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.core.outcome import EffectResult
 from tabletop_gm.core.registry import Registry
+from tabletop_gm.core.resolution import EffectResult
 from tabletop_gm.core.state import Band, UnknownEntity
 from tabletop_gm.effects.context import EffectContext
 
@@ -38,7 +38,7 @@ class Refusal(BaseModel):
         message: A sentence for logs and the narrator.
         constraint: The rule or policy that refused it, if any.
         details: Structured facts about the refusal, e.g. the failed part of
-            an exit's condition.
+            an exit's requirement.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -87,7 +87,7 @@ class Effect[P: BaseModel]:
 
     Attributes:
         name: The registered name.
-        categories: Labels such as "hostile", read by policy checks.
+        categories: Labels such as "harmful", read by policy checks.
         Params: The model its parameters are validated against.
     """
 
@@ -99,7 +99,7 @@ class Effect[P: BaseModel]:
         """Decides whether the effect may run here.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -114,7 +114,7 @@ class Effect[P: BaseModel]:
         (ADR 0014).
 
         Args:
-            ctx: The turn's context; read only.
+            ctx: The turn context; read only.
             params: Validated parameters.
 
         Returns:
@@ -126,22 +126,22 @@ class Effect[P: BaseModel]:
         raise NotImplementedError
 
 
-HOSTILE = "hostile"
+HARMFUL = "harmful"
 """The category of effects and procedures that harm their target."""
 TARGET = "target"
-"""The parameter that names who a hostile effect or procedure acts on."""
+"""The parameter that names who a harmful effect or procedure acts on."""
 
 
-def check_hostile_params(
+def check_harmful_params(
     kind: str,
     name: str,
     categories: frozenset[str],
     params: type[BaseModel],
 ) -> None:
-    """Checks that a hostile effect or procedure names its target `target`.
+    """Checks that a harmful effect or procedure names its target `target`.
 
     Design: the policy check and the rule that turns targets hostile find
-    the target by this name, so a hostile one without it would escape both
+    the target by this name, so a harmful one without it would escape both
     (ADR 0024, ADR 0026).
 
     Args:
@@ -151,11 +151,11 @@ def check_hostile_params(
         params: Its parameter model.
 
     Raises:
-        ValueError: If it is hostile and `params` has no `target` field.
+        ValueError: If it is harmful and `params` has no `target` field.
     """
-    if HOSTILE in categories and TARGET not in params.model_fields:
+    if HARMFUL in categories and TARGET not in params.model_fields:
         raise ValueError(
-            f"{kind} {name!r} is {HOSTILE}, so its params "
+            f"{kind} {name!r} is {HARMFUL}, so its params "
             f"{params.__name__} need a {TARGET!r} field"
         )
 
@@ -169,7 +169,7 @@ def effect[E: Effect[Any]](
 ) -> Callable[[type[E]], type[E]]:
     """Returns a class decorator that registers an effect.
 
-    Example: `@effect("damage", categories=frozenset({"hostile"}))`.
+    Example: `@effect("damage", categories=frozenset({"harmful"}))`.
 
     Args:
         name: The name effect trees use.
@@ -177,13 +177,13 @@ def effect[E: Effect[Any]](
 
     Returns:
         The decorator. It raises ValueError if the name is taken, or if the
-        effect is hostile and its params have no `target` field.
+        effect is harmful and its params have no `target` field.
     """
 
     def register(cls: type[E]) -> type[E]:
         if name in EFFECTS:
             raise ValueError(f"effect {name!r} is registered twice")
-        check_hostile_params("effect", name, categories, cls.Params)
+        check_harmful_params("effect", name, categories, cls.Params)
         cls.name = name
         cls.categories = categories
         EFFECTS.add(name, cls())
@@ -196,7 +196,7 @@ def lookup(ctx: EffectContext, entity_id: str) -> Entity | Refusal:
     """Returns an entity, or a refusal if it doesn't exist.
 
     Args:
-        ctx: The turn's context.
+        ctx: The turn context.
         entity_id: The id an effect was given.
 
     Returns:

@@ -3,19 +3,19 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from tabletop_gm.core.conditions import (
-    Condition,
+from tabletop_gm.core.entity import Entity
+from tabletop_gm.core.requirements import (
+    Requirement,
     evaluate,
     names_in,
 )
-from tabletop_gm.core.entity import Entity
 from tabletop_gm.core.state import GameState, UnknownEntity
 
-CONDITION: TypeAdapter[Condition] = TypeAdapter(Condition)
+REQUIREMENT: TypeAdapter[Requirement] = TypeAdapter(Requirement)
 
 
-def parse(data: object) -> Condition:
-    return CONDITION.validate_python(data)
+def parse(data: object) -> Requirement:
+    return REQUIREMENT.validate_python(data)
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ IS_HERO = {"actor_is": {"entity": "pc.hero"}}
 
 
 @pytest.mark.parametrize(
-    ("condition", "actor", "holds"),
+    ("requirement", "actor", "holds"),
     [
         (GATE_SHUT, "pc.hero", True),
         (GATE_OPEN, "pc.hero", False),
@@ -72,8 +72,8 @@ IS_HERO = {"actor_is": {"entity": "pc.hero"}}
         ({"not": GATE_SHUT}, "pc.hero", False),
     ],
 )
-def test_each_condition_holds_or_fails(state, condition, actor, holds):
-    result = evaluate(parse(condition), state, actor)
+def test_each_requirement_holds_or_fails(state, requirement, actor, holds):
+    result = evaluate(parse(requirement), state, actor)
 
     assert result.holds is holds
     assert (result.failed is None) is holds
@@ -96,30 +96,30 @@ def test_an_integer_never_equals_a_boolean(state):
 
 
 def test_all_reports_its_first_failing_part(state):
-    condition = parse({"all": [HAS_KEY, GATE_OPEN, IS_HERO]})
+    requirement = parse({"all": [HAS_KEY, GATE_OPEN, IS_HERO]})
 
-    failed = evaluate(condition, state, "npc.odo").failed
+    failed = evaluate(requirement, state, "npc.odo").failed
 
     assert failed is not None
     assert failed.kind == "actor_has"
-    assert failed.condition == parse(HAS_KEY)
+    assert failed.requirement == parse(HAS_KEY)
 
 
 def test_all_reports_the_innermost_part(state):
-    condition = parse({"all": [HAS_KEY, {"all": [BRAVE, GATE_OPEN]}]})
+    requirement = parse({"all": [HAS_KEY, {"all": [BRAVE, GATE_OPEN]}]})
 
-    failed = evaluate(condition, state, "pc.hero").failed
+    failed = evaluate(requirement, state, "pc.hero").failed
 
-    assert failed is not None and failed.condition == parse(GATE_OPEN)
+    assert failed is not None and failed.requirement == parse(GATE_OPEN)
 
 
 def test_any_reports_that_none_held(state):
-    condition = parse({"any": [GATE_OPEN, IS_HERO]})
+    requirement = parse({"any": [GATE_OPEN, IS_HERO]})
 
-    failed = evaluate(condition, state, "npc.odo").failed
+    failed = evaluate(requirement, state, "npc.odo").failed
 
     assert failed is not None
-    assert failed.kind == "any" and failed.condition == condition
+    assert failed.kind == "any" and failed.requirement == requirement
     assert "none of 2" in failed.message
 
 
@@ -127,7 +127,7 @@ def test_not_reports_its_inner_part(state):
     failed = evaluate(parse({"not": GATE_SHUT}), state, "pc.hero").failed
 
     assert failed is not None
-    assert failed.kind == "attribute" and failed.condition == parse(GATE_SHUT)
+    assert failed.kind == "attribute" and failed.requirement == parse(GATE_SHUT)
 
 
 def test_an_unknown_entity_raises(state):
@@ -147,17 +147,19 @@ def test_an_unknown_entity_raises(state):
         {"actor_has": {"item": "item.key", "count": 2}},
     ],
 )
-def test_malformed_conditions_fail_to_parse(data):
+def test_malformed_requirements_fail_to_parse(data):
     with pytest.raises(ValidationError):
         parse(data)
 
 
-def test_a_condition_round_trips_through_json():
-    condition = parse({"all": [{"not": GATE_OPEN}, {"any": [HAS_KEY, BRAVE]}]})
+def test_a_requirement_round_trips_through_json():
+    requirement = parse(
+        {"all": [{"not": GATE_OPEN}, {"any": [HAS_KEY, BRAVE]}]}
+    )
 
-    dumped = CONDITION.dump_python(condition, by_alias=True, mode="json")
+    dumped = REQUIREMENT.dump_python(requirement, by_alias=True, mode="json")
 
-    assert parse(json.loads(json.dumps(dumped))) == condition
+    assert parse(json.loads(json.dumps(dumped))) == requirement
 
 
 def test_names_in_collects_entities_items_and_tags():

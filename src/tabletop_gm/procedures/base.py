@@ -1,6 +1,6 @@
 """The procedure interface, its registry, and the runner the engine supplies.
 
-Outcome levels start at two; criticals are a flag (ADR 0008).
+Resolution levels start at two; criticals are a flag (ADR 0008).
 """
 
 from collections.abc import Callable, Mapping
@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ValidationError
 
 from tabletop_gm.core.registry import Registry
-from tabletop_gm.effects.base import Refusal, check_hostile_params
+from tabletop_gm.effects.base import Refusal, check_harmful_params
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.resolution import Resolved
 
@@ -22,7 +22,7 @@ class Procedure[P: BaseModel]:
 
     Attributes:
         name: The registered name.
-        categories: Labels such as "hostile", read by combat and policy
+        categories: Labels such as "harmful", read by combat and policy
             checks.
         Params: The model its parameters are validated against.
     """
@@ -35,7 +35,7 @@ class Procedure[P: BaseModel]:
         """Settles the action.
 
         Args:
-            ctx: The turn's context; supplies the dice and the ruleset.
+            ctx: The turn context; supplies the dice and the ruleset.
             params: Validated parameters.
 
         Returns:
@@ -58,15 +58,15 @@ def procedure[P: Procedure[Any]](
 
     Args:
         name: The name `Resolve` nodes use.
-        categories: Labels such as "hostile".
+        categories: Labels such as "harmful".
 
     Returns:
-        The decorator. It raises ValueError if the procedure is hostile and
+        The decorator. It raises ValueError if the procedure is harmful and
         its params have no `target` field.
     """
 
     def register(cls: type[P]) -> type[P]:
-        check_hostile_params("procedure", name, categories, cls.Params)
+        check_harmful_params("procedure", name, categories, cls.Params)
         cls.name = name
         cls.categories = categories
         PROCEDURES.add(name, cls())
@@ -104,7 +104,7 @@ class ProcedureTable:
         Args:
             name: The procedure.
             params: Its parameters.
-            ctx: The turn's context.
+            ctx: The turn context.
 
         Returns:
             Its decision, or an `unknown_procedure` or `bad_params`

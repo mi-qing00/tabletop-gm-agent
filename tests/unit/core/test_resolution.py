@@ -1,7 +1,7 @@
-from tabletop_gm.core.outcome import (
+from tabletop_gm.core.resolution import (
     EffectResult,
     HealthChange,
-    Outcome,
+    Resolution,
     Total,
     Verdict,
     Working,
@@ -9,12 +9,12 @@ from tabletop_gm.core.outcome import (
 )
 
 
-def attack_outcome() -> Outcome:
-    return Outcome(
+def attack_resolution() -> Resolution:
+    return Resolution(
         procedure="attack",
         actor="pc.hero",
         target="npc.goblin",
-        outcome=Verdict.SUCCESS,
+        verdict=Verdict.SUCCESS,
         critical=True,
         rolls=(20, 6, 3),
         working=Working(
@@ -45,16 +45,20 @@ def attack_outcome() -> Outcome:
     )
 
 
-def test_an_outcome_round_trips_through_json():
-    outcome = attack_outcome()
+def test_a_resolution_round_trips_through_json():
+    resolution = attack_resolution()
 
-    assert Outcome.model_validate_json(outcome.model_dump_json()) == outcome
+    again = Resolution.model_validate_json(resolution.model_dump_json())
+
+    assert again == resolution
 
 
-def test_an_automatic_outcome_needs_no_numbers():
-    outcome = Outcome(
-        procedure="automatic", actor="pc.hero", outcome=Verdict.SUCCESS
+def test_an_automatic_resolution_needs_no_numbers():
+    resolution = Resolution(
+        procedure="automatic", actor="pc.hero", verdict=Verdict.SUCCESS
     )
 
-    assert Outcome.model_validate_json(outcome.model_dump_json()) == outcome
-    assert outcome.working is None and outcome.rolls == ()
+    again = Resolution.model_validate_json(resolution.model_dump_json())
+
+    assert again == resolution
+    assert resolution.working is None and resolution.rolls == ()

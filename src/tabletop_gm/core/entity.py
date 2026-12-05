@@ -19,8 +19,8 @@ from pydantic import (
     model_validator,
 )
 
-from tabletop_gm.core.conditions import Condition
 from tabletop_gm.core.ids import EntityRef
+from tabletop_gm.core.requirements import Requirement
 from tabletop_gm.core.space.geometry import (
     Blocks,
     Cover,
@@ -87,7 +87,7 @@ Policies = Annotated[
 class Exit(BaseModel):
     """A way out of a location.
 
-    Design: exits are objects with a shared condition, so a closed gate or a
+    Design: exits are objects with a shared requirement, so a closed gate or a
     locked door is content only (ADR 0023).
 
     Attributes:
@@ -101,7 +101,7 @@ class Exit(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     to: EntityRef
-    requires: Condition | None = None
+    requires: Requirement | None = None
     blocked_by: EntityRef | None = None
     at: Point | None = None
 
@@ -140,19 +140,20 @@ class Provenance(StrEnum):
 
 
 class Tag(BaseModel):
-    """A named effect on an entity, e.g. charmed by the player until turn 14.
+    """A named effect on an entity, e.g. charmed by the player until round 3.
 
     Attributes:
         name: The tag's name, defined in the ruleset's tags.yaml.
         source: The entity that caused it, if any.
-        until_turn: The last turn it lasts, if limited.
+        until_round: The last combat round it lasts, if limited; it
+            ends when that round ends (ADR 0030).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     source: EntityRef | None = None
-    until_turn: int | None = None
+    until_round: int | None = None
 
 
 class Entity(BaseModel):
@@ -207,7 +208,7 @@ class Entity(BaseModel):
     footprint: Rect | None = None
     blocks: Blocks | None = None
     cover: Cover | None = None
-    blocks_while: Condition | None = None
+    blocks_while: Requirement | None = None
 
     @model_validator(mode="after")
     def _geometry_fits_kind(self) -> Self:

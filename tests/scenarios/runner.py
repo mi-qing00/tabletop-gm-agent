@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Controller
 from tabletop_gm.core.state import GameState
-from tabletop_gm.engine import Engine, TurnOutcome
+from tabletop_gm.engine import ActionResult, Engine
 from tabletop_gm.ruleset.content import initial_state, load_ruleset, load_world
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 from tests.conftest import ROOT
@@ -37,7 +37,7 @@ class Scenario(BaseModel):
 @dataclass
 class Played:
     state: GameState
-    results: list[TurnOutcome] = field(default_factory=list[TurnOutcome])
+    results: list[ActionResult] = field(default_factory=list[ActionResult])
     refusals: list[tuple[int, str]] = field(
         default_factory=list[tuple[int, str]]
     )

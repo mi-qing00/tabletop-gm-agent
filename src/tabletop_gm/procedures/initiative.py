@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.core.outcome import Total, WorkingLine
+from tabletop_gm.core.resolution import Total, WorkingLine
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.ruleset.stats import ability_mod
 
@@ -32,7 +32,7 @@ def roll_initiative(ctx: EffectContext, combatants: list[str]) -> list[str]:
     """Rolls initiative and records it as an event.
 
     Args:
-        ctx: The turn's context; supplies the dice.
+        ctx: The turn context; supplies the dice.
         combatants: Ids of everyone in the fight, rolled in sorted order so
             the same seed gives the same rolls.
 

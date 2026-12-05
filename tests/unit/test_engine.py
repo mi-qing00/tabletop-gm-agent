@@ -10,7 +10,7 @@ from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import DEFEATED, LOCATION, WIELDING, Tag
 from tabletop_gm.core.state import Band
 from tabletop_gm.effects.tree import parse_tree
-from tabletop_gm.engine import DECISION, Engine, hostile_targets
+from tabletop_gm.engine import DECISION, Engine, harmful_targets
 from tabletop_gm.ruleset.actions import ActionFile
 from tabletop_gm.ruleset.content import LoadedAction, TagDef, initial_state
 from tests.unit.procedures.helpers import RULES
@@ -58,9 +58,9 @@ ACTIONS = {
     },
 }
 TAGS = {
-    "defeated": TagDef(description="down", grants_policy={"hostile": "forbid"}),
+    "defeated": TagDef(description="down", grants_policy={"harmful": "forbid"}),
     "protected": TagDef(
-        description="kept safe", grants_policy={"hostile": "forbid"}
+        description="kept safe", grants_policy={"harmful": "forbid"}
     ),
 }
 RULESET = RULES.model_copy(
@@ -148,7 +148,7 @@ def test_a_refused_action_returns_the_original_state_and_no_events():
 
     assert result.refusal is not None and result.refusal.reason == "not_engaged"
     assert result.state is state
-    assert result.events == [] and result.outcomes == []
+    assert result.events == [] and result.resolutions == []
 
 
 @pytest.mark.parametrize(
@@ -278,8 +278,8 @@ def test_after_the_hero_ends_their_turn_next_turn_runs_the_goblin():
     walked, attacked = results
     assert [e.kind for e in walked.events][:2] == [DECISION, "action"]
     assert walked.events[0].data["behaviour"] == "aggressive"
-    [outcome] = attacked.outcomes
-    assert (outcome.procedure, outcome.actor, outcome.outcome) == (
+    [resolution] = attacked.resolutions
+    assert (resolution.procedure, resolution.actor, resolution.verdict) == (
         "attack",
         "npc.goblin",
         "success",
@@ -371,7 +371,7 @@ def test_attacking_a_protected_character_is_not_allowed():
     )
 
     assert result.refusal.reason == "not_allowed"
-    assert result.refusal.details == {"target": "npc.odo", "policy": "hostile"}
+    assert result.refusal.details == {"target": "npc.odo", "policy": "harmful"}
     assert result.state is state
     assert result.events == []
     assert result.state.combat is None
@@ -392,8 +392,8 @@ def test_attacking_a_defeated_creature_is_not_allowed():
     assert result.state.combat is None
 
 
-def test_an_entitys_own_policy_can_forbid_hostile_actions():
-    goblin = {**ENTITIES[2], "policies": {"hostile": "forbid"}}
+def test_an_entitys_own_policy_can_forbid_harmful_actions():
+    goblin = {**ENTITIES[2], "policies": {"harmful": "forbid"}}
     strict = world(*ENTITIES[:2], goblin, *ENTITIES[3:])
     state = initial_state(strict)
     state.set_band("pc.hero", "npc.goblin", Band.ENGAGED)
@@ -405,7 +405,7 @@ def test_an_entitys_own_policy_can_forbid_hostile_actions():
     assert result.refusal.reason == "not_allowed"
 
 
-def test_hostile_targets_include_both_branches_of_a_resolution():
+def test_harmful_targets_include_both_branches_of_a_resolution():
     tree = parse_tree(
         {
             "kind": "resolve",
@@ -424,7 +424,7 @@ def test_hostile_targets_include_both_branches_of_a_resolution():
         }
     )
 
-    assert hostile_targets(tree) == ["npc.goblin", "npc.odo"]
+    assert harmful_targets(tree) == ["npc.goblin", "npc.odo"]
 
 
 def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():

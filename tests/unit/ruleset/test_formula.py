@@ -5,7 +5,7 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.core.outcome import Total, WorkingLine
+from tabletop_gm.core.resolution import Total, WorkingLine
 from tabletop_gm.ruleset.content import ContentError, load_ruleset
 from tabletop_gm.ruleset.formula import (
     Bindings,

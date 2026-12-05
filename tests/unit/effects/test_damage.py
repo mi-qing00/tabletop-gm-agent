@@ -43,8 +43,8 @@ def test_hp_never_goes_below_zero(state, amount):
     assert 0 <= tx.context.state.get("npc.goblin").number("hp") <= 7
 
 
-def test_damage_is_hostile_for_policy_checks():
-    assert "hostile" in EFFECTS.get("damage").categories
+def test_damage_is_harmful_for_policy_checks():
+    assert "harmful" in EFFECTS.get("damage").categories
 
 
 @pytest.mark.parametrize(

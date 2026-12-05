@@ -9,7 +9,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.core.outcome import Outcome
+from tabletop_gm.core.resolution import Resolution
 from tabletop_gm.effects.base import Refusal
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.tree import Node
@@ -19,7 +19,7 @@ class Resolved(BaseModel):
     """A procedure's decision.
 
     Attributes:
-        outcome: The outcome so far; the interpreter fills in `effects` and
+        resolution: The record so far; the interpreter fills in `effects` and
             `health` after the branch runs.
         then: Nodes the procedure adds, run before the chosen branch, e.g.
             an attack's damage.
@@ -27,7 +27,7 @@ class Resolved(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    outcome: Outcome
+    resolution: Resolution
     then: tuple[Node, ...] = ()
 
 
@@ -45,7 +45,7 @@ class ProcedureRunner(Protocol):
         Args:
             name: The procedure, e.g. "check".
             params: Its parameters, from the `Resolve` node.
-            ctx: The turn's context.
+            ctx: The turn context.
 
         Returns:
             Its decision, or why it refused.

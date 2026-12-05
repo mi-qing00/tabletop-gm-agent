@@ -6,40 +6,40 @@ from pydantic import BaseModel
 from tabletop_gm.effects.base import EFFECTS, Effect, effect
 from tabletop_gm.procedures.base import PROCEDURES, Procedure, procedure
 
-HOSTILE = frozenset({"hostile"})
+HARMFUL = frozenset({"harmful"})
 
 
 class VictimParams(BaseModel):
     victim: str
 
 
-def test_a_hostile_effect_without_target_fails_at_registration():
-    with pytest.raises(ValueError, match="'curse' is hostile"):
+def test_a_harmful_effect_without_target_fails_at_registration():
+    with pytest.raises(ValueError, match="'curse' is harmful"):
 
-        @effect("curse", categories=HOSTILE)
+        @effect("curse", categories=HARMFUL)
         class Curse(Effect[VictimParams]):
             Params = VictimParams
 
     assert "curse" not in EFFECTS
 
 
-def test_a_hostile_procedure_without_target_fails_at_registration():
-    with pytest.raises(ValueError, match="'ambush' is hostile"):
+def test_a_harmful_procedure_without_target_fails_at_registration():
+    with pytest.raises(ValueError, match="'ambush' is harmful"):
 
-        @procedure("ambush", categories=HOSTILE)
+        @procedure("ambush", categories=HARMFUL)
         class Ambush(Procedure[VictimParams]):
             Params = VictimParams
 
     assert "ambush" not in PROCEDURES
 
 
-def test_every_built_in_hostile_one_has_a_target():
-    hostile = [
+def test_every_built_in_harmful_one_has_a_target():
+    harmful = [
         handler.Params
         for registry in (EFFECTS, PROCEDURES)
         for handler in (registry.get(n) for n in registry.names())
-        if "hostile" in handler.categories
+        if "harmful" in handler.categories
     ]
 
-    assert hostile
-    assert all("target" in params.model_fields for params in hostile)
+    assert harmful
+    assert all("target" in params.model_fields for params in harmful)

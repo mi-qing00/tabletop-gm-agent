@@ -26,7 +26,7 @@ def ruleset(**changes: Any) -> Ruleset:
         "skills": {"athletics": {"ability": "str", "opposed_by": "str"}},
         "tags": {
             "protected": TagDef(
-                description="kept safe", grants_policy={"hostile": "forbid"}
+                description="kept safe", grants_policy={"harmful": "forbid"}
             ),
         },
         "labels": {

@@ -9,7 +9,7 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.core.outcome import HealthChange
+from tabletop_gm.core.resolution import HealthChange
 from tabletop_gm.core.space.distance import distance_between
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.ruleset.content import LabelKind, LabelSet, Measure, Ruleset

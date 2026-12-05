@@ -70,7 +70,7 @@ class SetAttribute(Effect[SetAttributeParams]):
         any value the same type as before (so `open` stays a boolean).
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:
@@ -93,7 +93,7 @@ class SetAttribute(Effect[SetAttributeParams]):
         """Sets the attribute.
 
         Args:
-            ctx: The turn's context.
+            ctx: The turn context.
             params: Validated parameters.
 
         Returns:

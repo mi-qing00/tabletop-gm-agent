@@ -124,7 +124,7 @@ def gated_square(requires: dict) -> dict:
     )
 
 
-def test_an_exit_condition_naming_an_unknown_entity_names_the_file():
+def test_an_exit_requirement_naming_an_unknown_entity_names_the_file():
     square = gated_square(
         {"has_tag": {"entity": "npc.troll", "tag": "protected"}}
     )
@@ -136,7 +136,7 @@ def test_an_exit_condition_naming_an_unknown_entity_names_the_file():
     assert "unknown entity 'npc.troll'" in problem
 
 
-def test_an_exit_condition_on_a_missing_attribute_is_reported():
+def test_an_exit_requirement_on_a_missing_attribute_is_reported():
     square = gated_square(
         {"attribute": {"entity": "feat.gate", "name": "opne", "equals": True}}
     )

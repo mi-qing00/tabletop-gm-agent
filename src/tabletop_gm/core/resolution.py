@@ -1,4 +1,4 @@
-"""Totals with their working, and the outcome records built from them.
+"""Totals with their working, and the resolution records built from them.
 
 Design: every number the engine adds up keeps its working, so a log line
 shows how a total was reached and the parts always sum to it (ADR 0001).
@@ -71,7 +71,7 @@ class Total(BaseModel):
 class Verdict(StrEnum):
     """How a resolution turned out.
 
-    Design: two outcome levels; criticals are a flag on top (ADR 0008).
+    Design: two verdicts; criticals are a flag on top (ADR 0008).
     """
 
     SUCCESS = "success"
@@ -81,8 +81,8 @@ class Verdict(StrEnum):
 class EffectResult(BaseModel):
     """The structured record of one effect, read by narrators and checkers.
 
-    Modelled on Avrae's action attributes. It lives in core so outcomes can
-    hold it (ADR 0007).
+    Modelled on Avrae's action attributes. It lives in core so resolution
+    records can hold it (ADR 0007).
 
     Attributes:
         effect: Name of the effect that ran.
@@ -124,7 +124,7 @@ class HealthChange(BaseModel):
     after: str
 
 
-class Outcome(BaseModel):
+class Resolution(BaseModel):
     """What one resolution did: the contract narrators and checkers read.
 
     Design: one record per resolution; labels come from the translation
@@ -134,7 +134,7 @@ class Outcome(BaseModel):
         procedure: The procedure that resolved it, e.g. "attack".
         actor: Who acted.
         target: Who it was against, if anyone.
-        outcome: Success or failure.
+        verdict: Success or failure.
         critical: A natural 20 or a natural 1 decided it.
         rolls: Every die rolled, in order.
         working: The totals behind it; None when nothing was rolled.
@@ -150,7 +150,7 @@ class Outcome(BaseModel):
     procedure: str
     actor: str
     target: str | None = None
-    outcome: Verdict
+    verdict: Verdict
     critical: bool = False
     rolls: tuple[int, ...] = ()
     working: Working | None = None

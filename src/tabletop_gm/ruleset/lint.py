@@ -11,9 +11,9 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from tabletop_gm.core.conditions import Condition, names_in
 from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, Kind
 from tabletop_gm.core.registry import Registry
+from tabletop_gm.core.requirements import Requirement, names_in
 
 # Importing the module registers the scene rules (ADR 0028).
 from tabletop_gm.ruleset import scene_lint as scene_lint
@@ -241,15 +241,15 @@ def check_exit_blockers(ruleset: Ruleset, world: World) -> list[str]:
     ]
 
 
-@lint_rule("exit_conditions")
-def check_exit_conditions(ruleset: Ruleset, world: World) -> list[str]:
-    """Reports names an exit's `requires` condition doesn't define."""
+@lint_rule("exit_requirements")
+def check_exit_requirements(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports names an exit's `requires` requirement doesn't define."""
     return [
         problem
         for loaded in world.entities
         for direction, way in loaded.entity.exits.items()
         if way.requires is not None
-        for problem in condition_problems(
+        for problem in requirement_problems(
             way.requires,
             f"{loaded.path}: exit '{direction}'",
             ruleset,
@@ -417,22 +417,22 @@ def check_action_bindings(ruleset: Ruleset, world: World) -> list[str]:
     return found
 
 
-def condition_problems(
-    condition: Condition,
+def requirement_problems(
+    requirement: Requirement,
     where: str,
     ruleset: Ruleset,
     world: World,
 ) -> list[str]:
-    """Reports names in a condition that the content doesn't define.
+    """Reports names in a requirement that the content doesn't define.
 
     Entities, items and tags must exist, and an entity whose attribute a
-    condition tests must have that attribute (ADR 0023).
+    requirement tests must have that attribute (ADR 0023).
 
-    Design: conditions are shared by exits, actions and policies, so every
+    Design: requirements are shared by exits, actions and policies, so every
     rule that finds one in content checks it with this function (ADR 0023).
 
     Args:
-        condition: The condition to check.
+        requirement: The requirement to check.
         where: Its file and place, e.g. "gate_road.yaml: exit 'east'".
         ruleset: The ruleset, for tag names.
         world: The world, for entity and item ids.
@@ -442,25 +442,25 @@ def condition_problems(
     """
     entities = {loaded.entity.id: loaded.entity for loaded in world.entities}
     kinds = {entity_id: entity.kind for entity_id, entity in entities.items()}
-    names = names_in(condition)
+    names = names_in(requirement)
     found = [
-        f"{where}: condition names unknown entity '{entity}'"
+        f"{where}: requirement names unknown entity '{entity}'"
         for entity in sorted(names.entities)
         if entity not in kinds
     ]
     found += [
-        f"{where}: condition names unknown item '{item}'"
+        f"{where}: requirement names unknown item '{item}'"
         for item in sorted(names.items)
         if kinds.get(item) != Kind.ITEM
     ]
     found += [
-        f"{where}: condition names tag '{tag}', which is not defined in "
+        f"{where}: requirement names tag '{tag}', which is not defined in "
         "the ruleset's tags.yaml"
         for tag in sorted(names.tags)
         if tag not in ruleset.tags
     ]
     found += [
-        f"{where}: condition tests '{entity}.{name}', which '{entity}' "
+        f"{where}: requirement tests '{entity}.{name}', which '{entity}' "
         "does not have"
         for entity, name in sorted(names.attributes)
         if entity in entities and name not in entities[entity].attributes

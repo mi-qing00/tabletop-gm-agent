@@ -1,6 +1,6 @@
 """Everything an effect needs, passed in as one argument.
 
-Design: effects get state and dice from a Context rather than globals, so
+Design: effects get state and dice from a TurnContext rather than globals, so
 tests build one with fixed dice and a small hand-made state (ADR 0006).
 """
 
@@ -13,14 +13,14 @@ from tabletop_gm.core.state import GameState
 
 
 @dataclass
-class Context:
-    """The working state, dice and event list of one turn.
+class TurnContext:
+    """The working state, dice and event list of one step.
 
     Attributes:
         state: The working copy inside a transaction.
-        dice: The turn's only source of randomness.
+        dice: The step's only source of randomness.
         versions: Content and prompt versions stamped on every event.
-        events: Events recorded so far this turn.
+        events: Events recorded so far this step.
     """
 
     state: GameState
@@ -29,14 +29,14 @@ class Context:
     events: list[Event] = field(default_factory=list[Event])
 
     @property
-    def turn(self) -> int:
-        """The number of the turn being played."""
-        return self.state.turn
+    def step(self) -> int:
+        """The number of the step being played (ADR 0030)."""
+        return self.state.step
 
     @property
     def next_event_id(self) -> str:
         """The id the next recorded event will get."""
-        return f"t{self.turn}.e{len(self.events)}"
+        return f"s{self.step}.e{len(self.events)}"
 
     def record(
         self,
@@ -45,7 +45,7 @@ class Context:
         caused_by: str | None = None,
         rolls: Sequence[int] = (),
     ) -> Event:
-        """Appends an event to this turn's log.
+        """Appends an event to this step's log.
 
         Design: the log is append-only, so an event is complete when it is
         recorded and never changes afterwards (ADR 0005, ADR 0026).
@@ -61,7 +61,7 @@ class Context:
         """
         event = Event(
             id=self.next_event_id,
-            turn=self.turn,
+            step=self.step,
             kind=kind,
             data=data,
             caused_by=caused_by,
