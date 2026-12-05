@@ -15,5 +15,13 @@ A decision is never edited away; a later ADR supersedes it and says so.
 | [0008](0008-dnd-stats-two-outcomes.md) | D&D-style stat sheet; two outcomes with critical hooks |
 | [0009](0009-entities-as-data.md) | Entities as data with a controller; no player singleton |
 | [0010](0010-separate-agents-fast-path.md) | Separate interpreter and adjudicator; a fast path for authored actions |
+| [0011](0011-map-graph-and-range-bands.md) | Map: a location graph with range bands |
+| [0012](0012-tags-carry-rules.md) | Tags carry rules; the attitude scale |
+| [0013](0013-agents-and-prompt-blocks.md) | Agents: one base class; prompts from blocks with toggles |
+| [0014](0014-immutable-entities.md) | Entities are immutable; effects return copies |
+| [0015](0015-typed-effect-trees.md) | Effect trees are typed Pydantic nodes |
+| [0016](0016-ids-and-duplicate-keys.md) | Duplicate keys are rejected; the engine mints generated ids |
+| [0017](0017-code-style.md) | Google Python style, enforced by ruff |
+| [0018](0018-registry-class.md) | One Registry class for every registry |
 
 New ADR: copy [`template.md`](template.md) to the next number.

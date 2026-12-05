@@ -88,13 +88,16 @@ schema is exported automatically for prompts and docs.
 
 ## Milestones
 
-1. Core, entities and ruleset loader ← **here**
-2. Effects, procedures (`automatic`, `check`, `attack`) and the translation layer
-3. Consequences and the adjudicator
-4. Narrator on labels, decision records, replay from stored rulings
-5. More procedures (`contest`, `save`, `progress`) and precedents
-6. World expansion (`introduce`)
-7. Tooling: turn viewer, promote-to-eval, context budgets
+1. Skeleton: core, effect registry, content linter, CI, ADRs ✓
+2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ← **next**
+3. Effects, procedures (`automatic`, `check`, `attack`) and the translation layer
+4. Agents, consequences and the adjudicator
+5. Narrator on labels, decision records, replay from stored rulings, a playable CLI
+6. More procedures (`contest`, `save`, `progress`) and precedents
+7. World expansion (`introduce`) and tooling
+
+Contributors (people and Claude Code): read [`CLAUDE.md`](CLAUDE.md) and
+[`CONTRIBUTING.md`](CONTRIBUTING.md) first.
 
 ## Background
 

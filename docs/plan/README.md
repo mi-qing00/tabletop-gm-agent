@@ -1,0 +1,12 @@
+# Task plans
+
+One file per milestone. Each plan lists tasks in the order to do them; each task has what to
+build, where, and acceptance criteria that tests must prove. Design reasons are in `docs/adr/`;
+plans only say what to do.
+
+| Plan | Milestone | Status |
+| --- | --- | --- |
+| [m1.5-foundation.md](m1.5-foundation.md) | Foundation hardening | ready |
+
+A plan is finished when every acceptance criterion has a test, all six checks pass, and the pull
+request lists how each task was met.
