@@ -57,6 +57,8 @@ All six must pass before a commit. CI runs the same checks.
 1. Create a branch named after the plan, for example `m1.5-foundation`.
 2. Do the tasks in the plan's order. Each task lists its acceptance criteria: write or update the
    tests that prove them.
+   Each task also has a `Run it` block: the task is not done until those commands work and are
+   covered by `tests/cli/test_demos.py`.
 3. Run all six checks. Commit per task with a message naming the task letter.
 4. Open a pull request whose description lists each task and how its criteria were met.
 5. If something in the plan is unclear or wrong, write the question in the PR description instead
