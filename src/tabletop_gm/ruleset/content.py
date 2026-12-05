@@ -6,10 +6,10 @@ Design: a content error fails at load, never mid-game (ADR 0009).
 from pathlib import Path
 from typing import Any
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.entity import Entity
+from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 
 class TagDef(BaseModel):
@@ -58,19 +58,6 @@ class World(BaseModel):
     entities: list[LoadedEntity]
 
 
-def read_yaml(path: Path) -> Any:
-    """Reads one YAML file.
-
-    Args:
-        path: The file.
-
-    Returns:
-        The parsed data; its shape is checked by the caller's schema.
-    """
-    with path.open(encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
-
-
 def load_ruleset(folder: Path) -> Ruleset:
     """Loads a ruleset folder.
 
@@ -82,7 +69,7 @@ def load_ruleset(folder: Path) -> Ruleset:
     """
     data: dict[str, Any] = {}
     for name in ("ruleset", "abilities", "tags"):
-        loaded = read_yaml(folder / f"{name}.yaml")
+        loaded = load_yaml(folder / f"{name}.yaml")
         data.update(loaded if name == "ruleset" else {name: loaded})
     return Ruleset.model_validate(data)
 
@@ -96,9 +83,9 @@ def load_world(folder: Path) -> World:
     Returns:
         The validated world.
     """
-    info = WorldInfo.model_validate(read_yaml(folder / "world.yaml"))
+    info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
     entities = [
-        LoadedEntity(entity=Entity.model_validate(read_yaml(path)), path=path)
+        LoadedEntity(entity=Entity.model_validate(load_yaml(path)), path=path)
         for path in sorted((folder / "entities").glob("*.yaml"))
     ]
     return World(info=info, entities=entities)
