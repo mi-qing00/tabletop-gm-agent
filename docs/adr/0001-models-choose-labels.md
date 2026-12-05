@@ -22,3 +22,20 @@ and in the logs.
   be evaluated against expected labels.
 - Rebalancing is a YAML change; prompts update themselves.
 - Label descriptions must convey order in words, and each label set stays small (3 to 7).
+
+## Amendment (2026-12-05): three kinds of label set
+
+Every set in `labels.yaml` declares its `kind`, named by how a label is picked:
+
+| Kind | Who picks the label | Numbers | Examples |
+| --- | --- | --- | --- |
+| `choice` (formerly "inbound") | a model, from a menu | a `modifier` per label | `attitude`, `circumstance` |
+| `range` (formerly "outbound") | the engine, from a number | `min`/`max` per label, no gaps | `health`, `margin`, `blow`, `distance` |
+| `category` | the engine, by name | an optional `modifier` per label | `cover` (+2, +5 AC), `visibility` |
+
+- `modifier` is the number a label adds. The code that reads it decides what it adds to (cover to
+  AC, attitude to difficulty); each set's YAML comment says where.
+- The translator gains `modifier(set, label)` for choice and category sets. `options()` (the
+  menu for prompts) is for choice sets only.
+- Lint: a category set has no `min` or `max`; a range set has no gaps; a feature's `cover:` names
+  a label in the `cover` set.

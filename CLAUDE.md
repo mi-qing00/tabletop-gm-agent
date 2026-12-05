@@ -43,6 +43,8 @@ All six must pass before a commit. CI runs the same checks.
 5. **Code holds mechanisms, `content/` holds the game.** A new monster, item, tag meaning or
    formula is YAML, not code.
 6. **One transaction per turn (ADR 0005).** Nothing changes state outside a `TurnTransaction`.
+7. **One meaning per word (ADR 0030).** Use terms as `docs/glossary.md` defines them. A new
+   term gets a glossary entry in the same pull request.
 
 ## Style (details in CONTRIBUTING.md)
 
