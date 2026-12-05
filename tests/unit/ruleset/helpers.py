@@ -31,11 +31,13 @@ def ruleset(**changes: Any) -> Ruleset:
         },
         "labels": {
             "circumstance": {
+                "kind": "choice",
                 "labels": {
                     "favourable": {"description": "helps", "modifier": -5}
                 }
             },
             "attitude": {
+                "kind": "choice",
                 "labels": {
                     "hostile": {"description": "h", "modifier": 5},
                     "friendly": {"description": "f", "modifier": -2},

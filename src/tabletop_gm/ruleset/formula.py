@@ -87,7 +87,7 @@ class TableBody(_Body):
     """The body of `table`: a label set looked up by a bound value.
 
     Attributes:
-        set: An inbound label set, e.g. "attitude".
+        set: A choice label set, e.g. "attitude".
         key: Where the label comes from.
     """
 
@@ -255,7 +255,7 @@ def _line(
             return WorkingLine(term=f"proficiency ({body.of})", value=value)
         case Table(table=body):
             label, whose = _label(body.key, bindings)
-            value = translator.to_number(body.set, label)
+            value = translator.modifier(body.set, label)
             return WorkingLine(term=f"{body.set} {label}{whose}", value=value)
 
 

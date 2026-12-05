@@ -1,4 +1,4 @@
-"""Distance in feet and its outbound labels (ADR 0028)."""
+"""Distance in feet and its range labels (ADR 0028)."""
 
 import pytest
 
@@ -19,6 +19,7 @@ from tests.unit.core.space.helpers import (
 from tests.unit.ruleset.helpers import ruleset
 
 DISTANCE = {
+    "kind": "range",
     "measure": "value",
     "labels": {
         "distant": {"description": "d", "min": 121},

@@ -25,6 +25,7 @@ from tabletop_gm.ruleset.content import (
     initial_state,
 )
 from tabletop_gm.ruleset.lint_registry import lint_rule
+from tabletop_gm.ruleset.translate import COVER
 
 MAX_SCENE_SIDE = 300
 """The largest a scene may be on each side, in feet (ADR 0028)."""
@@ -329,3 +330,16 @@ def check_exits_connected(ruleset: Ruleset, world: World) -> list[str]:
         ]
     return found
 
+
+
+@lint_rule("cover_labels")
+def check_cover_labels(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a feature whose `cover` is not a label in the `cover` set."""
+    labels = ruleset.label_set(COVER)
+    return [
+        f"{loaded.path}: cover '{loaded.entity.cover}' is not a label in the "
+        f"ruleset's '{COVER}' set {labels}"
+        for loaded in world.entities
+        if loaded.entity.cover is not None
+        and loaded.entity.cover not in labels
+    ]

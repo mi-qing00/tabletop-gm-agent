@@ -35,6 +35,7 @@ def translator(split_at: int) -> Translator:
         ruleset(
             labels={
                 "health": {
+                    "kind": "range",
                     "measure": "percent",
                     "labels": {
                         "up": {"description": "standing", "min": split_at},

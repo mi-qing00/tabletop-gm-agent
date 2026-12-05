@@ -79,21 +79,72 @@ def test_blow_labels_against_max_hp_7(translator, damage, label):
     assert translator.to_label(BLOW, damage, of=7) == label
 
 
-def test_inbound_labels_become_modifiers(translator):
-    assert translator.to_number("circumstance", "desperate") == 5
-    assert translator.to_number("circumstance", "favourable") == -5
+def test_choice_labels_become_modifiers(translator):
+    assert translator.modifier("circumstance", "desperate") == 5
+    assert translator.modifier("circumstance", "favourable") == -5
     assert [
-        translator.to_number("attitude", a)
+        translator.modifier("attitude", a)
         for a in ("hostile", "wary", "neutral", "friendly", "charmed")
     ] == [5, 2, 0, -2, -5]
 
 
-def test_options_never_contain_digits(translator):
-    for set_name in ("circumstance", "attitude", HEALTH, MARGIN, BLOW):
+def test_no_label_shown_to_a_model_contains_digits():
+    for set_name, label_set in load_ruleset(BASIC).labels.items():
         shown = " ".join(
-            o.name + " " + o.description for o in translator.options(set_name)
+            name + " " + label.description
+            for name, label in label_set.labels.items()
         )
         assert not re.search(r"\d", shown), set_name
+
+
+def test_options_are_for_choice_sets_only(translator):
+    assert translator.options("attitude")
+    for set_name in (HEALTH, "cover"):
+        with pytest.raises(UnknownLabel, match="not choice"):
+            translator.options(set_name)
+
+
+def test_cover_modifiers_come_from_the_category_set(translator):
+    assert translator.modifier("cover", "none") == 0
+    assert translator.modifier("cover", "half") == 2
+    assert translator.modifier("cover", "three_quarters") == 5
+    assert translator.modifier("visibility", "out_of_sight") == 0
+    with pytest.raises(UnknownLabel):
+        translator.modifier("cover", "total")
+
+
+@pytest.mark.parametrize(
+    ("label_set", "problem"),
+    [
+        (
+            {
+                "kind": "category",
+                "labels": {"a": {"description": "a", "min": 1}},
+            },
+            "category set has no `min` or `max`",
+        ),
+        (
+            {
+                "kind": "category",
+                "measure": "value",
+                "labels": {"a": {"description": "a"}},
+            },
+            "category set has no `measure`",
+        ),
+        (
+            {"kind": "range", "labels": {"a": {"description": "a", "min": 0}}},
+            "range set needs a `measure`",
+        ),
+        (
+            {"kind": "choice", "labels": {"a": {"description": "a", "max": 3}}},
+            "choice set has no `min` or `max`",
+        ),
+        ({"labels": {"a": {"description": "a"}}}, "kind"),
+    ],
+)
+def test_each_kind_of_set_is_checked(label_set, problem):
+    with pytest.raises(ValidationError, match=problem):
+        ruleset(labels={"odd": label_set})
 
 
 def test_options_keep_the_set_order(translator):
@@ -106,11 +157,11 @@ def test_options_keep_the_set_order(translator):
 
 def test_unknown_sets_and_labels_are_errors(translator):
     with pytest.raises(UnknownLabel):
-        translator.to_number("mood", "happy")
+        translator.modifier("mood", "happy")
     with pytest.raises(UnknownLabel):
-        translator.to_number("circumstance", "dire")
+        translator.modifier("circumstance", "dire")
     with pytest.raises(UnknownLabel):
-        translator.to_number(HEALTH, "hurt")
+        translator.modifier(HEALTH, "hurt")
     with pytest.raises(UnknownLabel):
         translator.to_label("circumstance", 3)
 
@@ -126,8 +177,9 @@ def test_percent_rounds_up():
     assert percent_of(7, 7) == 100
 
 
-def outbound(**labels):
-    return {"labels": {"tier": {"measure": "value", "labels": labels}}}
+def range_set(**labels):
+    tier = {"kind": "range", "measure": "value", "labels": labels}
+    return {"labels": {"tier": tier}}
 
 
 @pytest.mark.parametrize(
@@ -164,14 +216,16 @@ def outbound(**labels):
         ),
     ],
 )
-def test_bad_outbound_sets_fail_naming_the_set(labels, problem):
+def test_bad_range_sets_fail_naming_the_set(labels, problem):
     with pytest.raises(ValidationError, match=rf"label set 'tier'.*{problem}"):
-        ruleset(**outbound(**labels))
+        ruleset(**range_set(**labels))
 
 
-def test_an_inbound_label_without_a_modifier_fails():
+def test_a_choice_label_without_a_modifier_fails():
+    mood = {"kind": "choice", "labels": {"glad": {"description": "g"}}}
+
     with pytest.raises(ValidationError, match="label set 'mood'"):
-        ruleset(labels={"mood": {"labels": {"glad": {"description": "g"}}}})
+        ruleset(labels={"mood": mood})
 
 
 def test_a_set_with_a_gap_fails_at_load(tmp_path):

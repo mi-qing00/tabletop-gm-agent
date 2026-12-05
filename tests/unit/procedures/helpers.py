@@ -10,10 +10,11 @@ from tabletop_gm.procedures import ProcedureTable
 from tests.unit.ruleset.helpers import ruleset
 
 
-def _outbound(
+def _range_set(
     measure: str, *labels: tuple[str, int | None, int | None]
 ) -> dict[str, Any]:
     return {
+        "kind": "range",
         "measure": measure,
         "labels": {
             name: {
@@ -35,6 +36,7 @@ RULES = ruleset(
     tags={"defeated": {"description": "down"}},
     labels={
         "circumstance": {
+            "kind": "choice",
             "labels": {
                 "favourable": {"description": "f", "modifier": -5},
                 "standard": {"description": "s", "modifier": 0},
@@ -42,16 +44,17 @@ RULES = ruleset(
             }
         },
         "attitude": {
+            "kind": "choice",
             "labels": {
                 "hostile": {"description": "h", "modifier": 5},
                 "neutral": {"description": "n", "modifier": 0},
             }
         },
-        "health": _outbound("percent", ("up", 1, None), ("defeated", 0, 0)),
-        "margin": _outbound(
+        "health": _range_set("percent", ("up", 1, None), ("defeated", 0, 0)),
+        "margin": _range_set(
             "value", ("succeeded", 0, None), ("failed", None, -1)
         ),
-        "blow": _outbound("percent", ("heavy", 50, None), ("light", None, 49)),
+        "blow": _range_set("percent", ("heavy", 50, None), ("light", None, 49)),
     },
     difficulty={
         "opposed": [

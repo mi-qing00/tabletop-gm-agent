@@ -23,12 +23,14 @@ RULES = ruleset(
     skills={"persuasion": {"ability": "str", "opposed_by": "str"}},
     labels={
         "circumstance": {
+            "kind": "choice",
             "labels": {
                 "favourable": {"description": "f", "modifier": -5},
                 "desperate": {"description": "d", "modifier": 5},
             }
         },
         "attitude": {
+            "kind": "choice",
             "labels": {"hostile": {"description": "h", "modifier": 5}}
         },
     },

@@ -65,6 +65,7 @@ def test_every_scene_rule_is_registered():
         "one_creature_per_square",
         "exits_on_the_edge",
         "exits_connected",
+        "cover_labels",
     } <= set(LINT_RULES.names())
 
 
@@ -260,3 +261,23 @@ def test_speed_comes_from_the_ruleset_unless_the_character_sets_it():
 
     assert speed(hero, ruleset()) == 30
     assert speed(quick, ruleset()) == 40
+
+
+def test_a_cover_missing_from_the_cover_set_is_reported():
+    cover = {
+        "kind": "category",
+        "labels": {
+            "none": {"description": "n", "modifier": 0},
+            "half": {"description": "h", "modifier": 2},
+        },
+    }
+    crate = pillar(cover="three_quarters", blocks=None)
+
+    rules = ruleset(labels={"cover": cover})
+
+    [problem] = problems_in(rules, world(site(), scene(), placed(), crate))
+
+    assert problem == (
+        "feat.pillar.yaml: cover 'three_quarters' is not a label in the "
+        "ruleset's 'cover' set ['none', 'half']"
+    )

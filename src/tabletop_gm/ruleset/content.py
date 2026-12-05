@@ -76,9 +76,10 @@ class LabelDef(BaseModel):
 
     Attributes:
         description: Shown to models.
-        modifier: For inbound labels: added to a difficulty.
-        min: For outbound labels: the lowest value it covers; None if open.
-        max: For outbound labels: the highest value it covers; None if open.
+        modifier: For choice and category labels: the number the label
+            adds; the code that reads it decides what it adds to.
+        min: For range labels: the lowest value it covers; None if open.
+        max: For range labels: the highest value it covers; None if open.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -88,14 +89,20 @@ class LabelDef(BaseModel):
     min: int | None = None
     max: int | None = None
 
-    @property
-    def is_inbound(self) -> bool:
-        """Whether this label carries a modifier rather than a range."""
-        return self.modifier is not None
+
+class LabelKind(StrEnum):
+    """How a label in a set is picked (ADR 0001 amendment)."""
+
+    CHOICE = "choice"
+    """A model chooses it from a menu; each label has a modifier."""
+    RANGE = "range"
+    """The engine computes it from a number; labels cover ranges."""
+    CATEGORY = "category"
+    """The engine assigns it by name; a label may have a modifier."""
 
 
 class Measure(StrEnum):
-    """What an outbound set's ranges are measured in."""
+    """What a range set's ranges are measured in."""
 
     VALUE = "value"
     PERCENT = "percent"
@@ -103,31 +110,52 @@ class Measure(StrEnum):
 
 
 class LabelSet(BaseModel):
-    """A set of labels: inbound (modifiers) or outbound (ranges).
+    """A set of labels of one kind.
 
     Attributes:
-        measure: For outbound sets: how values are measured. None for an
-            inbound set.
-        labels: The labels by name, in scale order (outbound: highest
+        kind: How its labels are picked.
+        measure: For range sets: how values are measured.
+        labels: The labels by name, in scale order (range sets: highest
             first).
     """
 
     model_config = ConfigDict(extra="forbid")
 
+    kind: LabelKind
     measure: Measure | None = None
     labels: dict[str, LabelDef] = Field(min_length=1)
 
-    @property
-    def is_inbound(self) -> bool:
-        """Whether models choose from this set (it has no measure)."""
-        return self.measure is None
+    def problem(self) -> str | None:
+        """Describes what is wrong with the set for its kind, if anything.
+
+        Returns:
+            A sentence, or None if the set is well formed.
+        """
+        if self.kind == LabelKind.RANGE:
+            if self.measure is None:
+                return "a range set needs a `measure`"
+            return _threshold_problem(self.labels)
+        if self.measure is not None:
+            return f"a {self.kind} set has no `measure`"
+        ranged = [
+            n
+            for n, d in self.labels.items()
+            if d.min is not None or d.max is not None
+        ]
+        if ranged:
+            return f"a {self.kind} set has no `min` or `max`; {ranged} do"
+        if self.kind == LabelKind.CHOICE:
+            bare = [n for n, d in self.labels.items() if d.modifier is None]
+            if bare:
+                return f"every label of a choice set needs a modifier; {bare}"
+        return None
 
 
 def _threshold_problem(labels: dict[str, LabelDef]) -> str | None:
-    """Describes a gap, overlap or misordering in outbound ranges."""
+    """Describes a gap, overlap or misordering in a range set."""
     entries = list(labels.items())
     for index, (name, label) in enumerate(entries):
-        if label.is_inbound:
+        if label.modifier is not None:
             return f"label '{name}' has a modifier, not a range"
         is_first, is_last = index == 0, index == len(entries) - 1
         if label.max is None and not is_first:
@@ -255,17 +283,7 @@ class Ruleset(RulesetInfo):
     @model_validator(mode="after")
     def _check_label_sets(self) -> Self:
         for name, label_set in self.labels.items():
-            if label_set.is_inbound:
-                bad = [
-                    n for n, d in label_set.labels.items() if not d.is_inbound
-                ]
-                if bad:
-                    raise ValueError(
-                        f"label set '{name}' has no measure, so every label "
-                        f"needs a modifier; {bad} have none"
-                    )
-                continue
-            problem = _threshold_problem(label_set.labels)
+            problem = label_set.problem()
             if problem is not None:
                 raise ValueError(f"label set '{name}': {problem}")
         return self
