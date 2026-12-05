@@ -16,10 +16,18 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainSerializer,
+    model_validator,
 )
 
 from tabletop_gm.core.conditions import Condition
 from tabletop_gm.core.ids import EntityRef
+from tabletop_gm.core.space.geometry import (
+    Blocks,
+    Cover,
+    Point,
+    Rect,
+    Terrain,
+)
 
 Attribute = int | str | bool
 
@@ -29,6 +37,8 @@ DEFEATED = "defeated"
 """The tag of an entity at 0 hp: it cannot act (ADR 0021)."""
 WIELDING = "wielding"
 """The relation naming the item a character fights with (ADR 0021)."""
+PARENT = "parent"
+"""The relation naming the site a location belongs to (ADR 0028)."""
 
 PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
 """What a policy allows: refuse, allow, or allow but with consequences."""
@@ -84,6 +94,8 @@ class Exit(BaseModel):
         to: The location it leads to.
         requires: What must hold for someone to pass; None if always open.
         blocked_by: The entity in the way when `requires` fails, if any.
+        at: In a scene, the square on the edge of its area where the exit
+            is (ADR 0028).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -91,6 +103,7 @@ class Exit(BaseModel):
     to: EntityRef
     requires: Condition | None = None
     blocked_by: EntityRef | None = None
+    at: Point | None = None
 
 
 Exits = Annotated[
@@ -161,6 +174,15 @@ class Entity(BaseModel):
             that decides their combat turns (ADR 0025).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.
+        position: In a scene, the square it stands or lies on, in feet;
+            not for locations (ADR 0028).
+        area: For scenes: the rectangles whose union is the floor.
+        terrain: For scenes: rectangles of special ground.
+        footprint: For features: the rectangle they cover.
+        blocks: For features: whether they stop movement or sight.
+        cover: For features: the cover they give to someone behind them.
+        blocks_while: For features: they block only while this holds,
+            e.g. a door while it is closed.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -179,6 +201,33 @@ class Entity(BaseModel):
     behaviour: str | None = None
     policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
+    position: Point | None = None
+    area: tuple[Rect, ...] = ()
+    terrain: tuple[Terrain, ...] = ()
+    footprint: Rect | None = None
+    blocks: Blocks | None = None
+    cover: Cover | None = None
+    blocks_while: Condition | None = None
+
+    @model_validator(mode="after")
+    def _geometry_fits_kind(self) -> Self:
+        if self.kind == Kind.LOCATION and self.position is not None:
+            raise ValueError("a location has an area, not a position")
+        if self.kind != Kind.LOCATION and (self.area or self.terrain):
+            raise ValueError("only locations have an area or terrain")
+        feature_only = {
+            "footprint": self.footprint,
+            "blocks": self.blocks,
+            "cover": self.cover,
+            "blocks_while": self.blocks_while,
+        }
+        if self.kind != Kind.FEATURE:
+            for name, value in feature_only.items():
+                if value is not None:
+                    raise ValueError(f"only features have `{name}`")
+        if self.position is not None and self.footprint is not None:
+            raise ValueError("a feature has a position or a footprint")
+        return self
 
     def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
         """Returns this entity itself.

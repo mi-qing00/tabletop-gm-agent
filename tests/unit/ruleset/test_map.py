@@ -14,25 +14,33 @@ from tests.unit.ruleset.helpers import character, ruleset, world
 THORNFIELD = ROOT / "content/worlds/thornfield"
 
 
+# Each exit sits on the matching edge of a 20 by 20 ft scene.
+EDGE = {"east": [15, 10], "west": [0, 10], "north": [10, 0], "south": [10, 15]}
+
+
 def location(entity_id: str, **exits: object) -> dict:
     return {
         "id": entity_id,
         "kind": "location",
         "name": entity_id,
+        "area": [[0, 0, 20, 20]],
         "exits": {
-            direction: way if isinstance(way, dict) else {"to": way}
+            direction: {
+                "at": EDGE[direction],
+                **(way if isinstance(way, dict) else {"to": way}),
+            }
             for direction, way in exits.items()
         },
     }
 
 
-def test_the_shipped_world_has_three_locations_and_lints_clean():
+def test_the_shipped_world_has_a_site_and_three_scenes_and_lints_clean():
     thornfield = load_world(THORNFIELD)
     locations = [
         e for e in thornfield.entities if e.entity.kind == Kind.LOCATION
     ]
 
-    assert len(locations) == 3
+    assert len(locations) == 4
     assert lint(ROOT / "content") == []
 
 
@@ -179,7 +187,9 @@ def test_warnings_do_not_fail_the_command(tmp_path, capsys):
     shutil.copytree(ROOT / "content", content)
     cave = content / "worlds/thornfield/entities/cave.yaml"
     cave.write_text(
-        cave.read_text().replace("exits:\n  west: {to: loc.gate_road}\n", "")
+        cave.read_text().replace(
+            "exits:\n  west: {to: loc.gate_road, at: [0, 20]}\n", ""
+        )
     )
 
     assert main([str(content)]) == 0

@@ -8,3 +8,4 @@ proficiencies: [stealth]
 notes: ["Small, quick and cornered; it has been raiding Thornfield for bacon."]
 relations: {location: loc.cave, wielding: item.knife}
 inventory: [item.knife]
+position: [50, 20]

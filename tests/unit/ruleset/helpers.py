@@ -17,6 +17,7 @@ def ruleset(**changes: Any) -> Ruleset:
     data: dict[str, Any] = {
         "id": "basic",
         "version": "0",
+        "default_speed": 30,
         "proficiency": [
             {"levels": [1, 4], "bonus": 2},
             {"levels": [5, 20], "bonus": 3},

@@ -4,3 +4,5 @@ name: the eastern gate
 attributes: {open: false}
 notes: ["Heavy timber on iron hinges, barred from this side."]
 relations: {location: loc.gate_road}
+# Beside the east exit; it blocks nothing itself, the exit's condition does.
+position: [115, 10]

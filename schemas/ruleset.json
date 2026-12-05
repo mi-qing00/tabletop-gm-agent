@@ -32,8 +32,14 @@
     }
   },
   "additionalProperties": false,
-  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).",
+  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).\n    default_speed: Feet a character moves in a turn unless its `speed`\n        attribute says otherwise (ADR 0029).",
   "properties": {
+    "default_speed": {
+      "exclusiveMinimum": 0,
+      "multipleOf": 5,
+      "title": "Default Speed",
+      "type": "integer"
+    },
     "id": {
       "title": "Id",
       "type": "string"
@@ -54,7 +60,8 @@
   "required": [
     "id",
     "version",
-    "proficiency"
+    "proficiency",
+    "default_speed"
   ],
   "title": "RulesetInfo",
   "type": "object"

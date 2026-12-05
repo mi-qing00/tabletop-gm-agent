@@ -5,3 +5,4 @@ controller: player
 attributes: {hp: 10, max_hp: 10, ac: 12, str: 12, dex: 14, con: 12, int: 10, wis: 11, cha: 13, level: 1, coins: 10}
 proficiencies: [athletics, persuasion]
 relations: {location: loc.square}
+position: [10, 40]

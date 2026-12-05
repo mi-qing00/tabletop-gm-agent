@@ -2,5 +2,7 @@ id: loc.square
 kind: location
 name: the village square
 notes: ["Muddy, quiet, doors barred since the raids began."]
+relations: {parent: loc.thornfield}
+area: [[0, 0, 80, 80]]
 exits:
-  east: {to: loc.gate_road}
+  east: {to: loc.gate_road, at: [75, 40]}

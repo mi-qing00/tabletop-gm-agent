@@ -12,6 +12,8 @@ if TYPE_CHECKING:
     # Only for annotations: content imports formula, which imports this.
     from tabletop_gm.ruleset.content import Ruleset
 
+SPEED = "speed"
+"""The attribute giving a character's speed in feet (ADR 0029)."""
 LEVEL = "level"
 """The attribute holding a character's level."""
 DEFAULT_LEVEL = 1
@@ -91,3 +93,16 @@ def skill_bonus(entity: Entity, skill: str, ruleset: "Ruleset") -> int:
     if skill in entity.proficiencies:
         bonus += proficiency_bonus(entity, ruleset)
     return bonus
+
+
+def speed(entity: Entity, ruleset: "Ruleset") -> int:
+    """Returns how many feet a character moves in a turn.
+
+    Args:
+        entity: The character.
+        ruleset: Supplies the default speed.
+
+    Returns:
+        Its `speed` attribute, or the ruleset's `default_speed`.
+    """
+    return entity.number(SPEED, ruleset.default_speed)

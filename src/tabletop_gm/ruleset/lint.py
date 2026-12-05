@@ -7,7 +7,6 @@ any.
 """
 
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -15,6 +14,9 @@ from pydantic import ValidationError
 from tabletop_gm.core.conditions import Condition, names_in
 from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, Kind
 from tabletop_gm.core.registry import Registry
+
+# Importing the module registers the scene rules (ADR 0028).
+from tabletop_gm.ruleset import scene_lint as scene_lint
 from tabletop_gm.ruleset.actions import NAME, bindings_in, params_named
 from tabletop_gm.ruleset.content import (
     ATTITUDE,
@@ -24,18 +26,15 @@ from tabletop_gm.ruleset.content import (
     load_ruleset,
     load_world,
 )
+from tabletop_gm.ruleset.lint_registry import (
+    LINT_RULES,
+    WARNING,
+    LintRule,
+    lint_rule,
+)
 from tabletop_gm.ruleset.stats import LEVEL
 
-LintRule = Callable[[Ruleset, World], list[str]]
-"""A check: takes the loaded ruleset and world, returns one line per problem."""
-
-WARNING = "warning: "
-"""Prefix of a problem that is reported but does not fail the lint."""
-
-# Design: each check is a small registered function, tested on its own
-# (ADR 0018).
-LINT_RULES: Registry[LintRule] = Registry("lint rule")
-lint_rule = LINT_RULES.register
+__all__ = ["LINT_RULES", "WARNING", "LintRule", "lint_rule"]
 
 
 def problems_in(

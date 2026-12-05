@@ -186,6 +186,8 @@ class RulesetInfo(BaseModel):
         version: Stamped on events.
         proficiency: The proficiency bonus by level, lowest levels first,
             with no gaps (ADR 0021).
+        default_speed: Feet a character moves in a turn unless its `speed`
+            attribute says otherwise (ADR 0029).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -193,6 +195,7 @@ class RulesetInfo(BaseModel):
     id: str
     version: str
     proficiency: list[ProficiencyBand] = Field(min_length=1)
+    default_speed: int = Field(gt=0, multiple_of=5)
 
     @model_validator(mode="after")
     def _check_levels_contiguous(self) -> Self:

@@ -7,3 +7,6 @@ proficiency:
   - {levels: [9, 12], bonus: 4}
   - {levels: [13, 16], bonus: 5}
   - {levels: [17, 20], bonus: 6}
+# Feet a character moves in a turn unless it has a `speed` attribute
+# (ADR 0029).
+default_speed: 30
