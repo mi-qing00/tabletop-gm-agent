@@ -40,9 +40,42 @@ class Sequence(BaseModel):
     steps: list["Node"]
 
 
-# TODO(qing): M2 - Resolve node (procedure + outcome branches).
-Node = Annotated[Leaf | Sequence, Field(discriminator="kind")]
+class Resolve(BaseModel):
+    """Settle an uncertain action with a procedure, then branch on it.
+
+    Design: the stakes (both branches) are fixed before the dice roll
+    (ADR 0003). A missing critical branch falls back to the normal one.
+
+    Attributes:
+        kind: Always "resolve".
+        procedure: The registered procedure, e.g. "check".
+        params: The procedure's parameters, validated when it runs.
+        on_success: Runs on a success.
+        on_failure: Runs on a failure.
+        on_critical_success: Runs on a critical success, if given.
+        on_critical_failure: Runs on a critical failure, if given.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["resolve"] = "resolve"
+    procedure: str
+    # Any: each procedure validates its own parameters with its Params model.
+    params: dict[str, Any] = Field(default_factory=dict[str, Any])
+    on_success: "Node"
+    on_failure: "Node"
+    on_critical_success: "Node | None" = None
+    on_critical_failure: "Node | None" = None
+
+
+Node = Annotated[Leaf | Sequence | Resolve, Field(discriminator="kind")]
 """Any node of an effect tree."""
+
+NOTHING = Sequence(steps=[])
+"""A node that does nothing, e.g. a branch with no consequence."""
+
+for _model in (Sequence, Resolve):
+    _model.model_rebuild()
 
 _NODE: TypeAdapter[Node] = TypeAdapter(Node)
 

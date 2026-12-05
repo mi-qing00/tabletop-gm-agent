@@ -9,11 +9,25 @@ anything outside the Context they are given (ADR 0002).
 from collections.abc import Callable
 from typing import Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from tabletop_gm.core.context import Context
 from tabletop_gm.core.entity import Entity
+from tabletop_gm.core.outcome import EffectResult
 from tabletop_gm.core.registry import Registry
+from tabletop_gm.core.state import Band, UnknownEntity
+from tabletop_gm.effects.context import EffectContext
+
+__all__ = [
+    "EFFECTS",
+    "Applied",
+    "BandChange",
+    "Effect",
+    "EffectResult",
+    "Refusal",
+    "effect",
+    "lookup",
+    "parameter_schemas",
+]
 
 
 class Refusal(BaseModel):
@@ -23,6 +37,8 @@ class Refusal(BaseModel):
         reason: A short machine-readable reason, e.g. "unknown_target".
         message: A sentence for logs and the narrator.
         constraint: The rule or policy that refused it, if any.
+        details: Structured facts about the refusal, e.g. the failed part of
+            an exit's condition.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -30,21 +46,24 @@ class Refusal(BaseModel):
     reason: str
     message: str
     constraint: str | None = None
+    # Any: each refusal reports its own facts; they are only serialised.
+    details: dict[str, Any] = Field(default_factory=dict[str, Any])
 
 
-class EffectResult(BaseModel):
-    """The structured record narrators and checkers read.
-
-    Modelled on Avrae's action attributes.
+class BandChange(BaseModel):
+    """A change to the range band between two entities.
 
     Attributes:
-        effect: Name of the effect that ran.
-        data: What it changed, e.g. hp before and after.
+        first: One entity.
+        second: The other.
+        band: The new band, or None to forget it (they are `far`).
     """
 
-    effect: str
-    # Any: each effect reports its own fields; they are only serialised.
-    data: dict[str, Any]
+    model_config = ConfigDict(frozen=True)
+
+    first: str
+    second: str
+    band: Band | None
 
 
 class Applied(BaseModel):
@@ -52,12 +71,14 @@ class Applied(BaseModel):
 
     Attributes:
         changed: Changed copies of entities, for the interpreter to swap in.
+        bands: Range band changes, applied after the entities.
         result: The record narrators and checkers read.
     """
 
     model_config = ConfigDict(frozen=True)
 
     changed: tuple[Entity, ...] = ()
+    bands: tuple[BandChange, ...] = ()
     result: EffectResult
 
 
@@ -74,7 +95,7 @@ class Effect[P: BaseModel]:
     categories: ClassVar[frozenset[str]] = frozenset()
     Params: type[P]
 
-    def validate(self, ctx: Context, params: P) -> Refusal | None:
+    def validate(self, ctx: EffectContext, params: P) -> Refusal | None:
         """Decides whether the effect may run here.
 
         Args:
@@ -86,7 +107,7 @@ class Effect[P: BaseModel]:
         """
         return None
 
-    def apply(self, ctx: Context, params: P) -> Applied:
+    def apply(self, ctx: EffectContext, params: P) -> Applied:
         """Works out the effect without changing the state.
 
         Design: effects return changed copies; the interpreter swaps them in
@@ -105,6 +126,40 @@ class Effect[P: BaseModel]:
         raise NotImplementedError
 
 
+HOSTILE = "hostile"
+"""The category of effects and procedures that harm their target."""
+TARGET = "target"
+"""The parameter that names who a hostile effect or procedure acts on."""
+
+
+def check_hostile_params(
+    kind: str,
+    name: str,
+    categories: frozenset[str],
+    params: type[BaseModel],
+) -> None:
+    """Checks that a hostile effect or procedure names its target `target`.
+
+    Design: the policy check and the rule that turns targets hostile find
+    the target by this name, so a hostile one without it would escape both
+    (ADR 0024, ADR 0026).
+
+    Args:
+        kind: "effect" or "procedure", for the message.
+        name: Its registered name.
+        categories: Its categories.
+        params: Its parameter model.
+
+    Raises:
+        ValueError: If it is hostile and `params` has no `target` field.
+    """
+    if HOSTILE in categories and TARGET not in params.model_fields:
+        raise ValueError(
+            f"{kind} {name!r} is {HOSTILE}, so its params "
+            f"{params.__name__} need a {TARGET!r} field"
+        )
+
+
 # Any: the registry holds effects with different parameter models.
 EFFECTS: Registry[Effect[Any]] = Registry("effect")
 
@@ -121,18 +176,38 @@ def effect[E: Effect[Any]](
         categories: Labels read by policy checks.
 
     Returns:
-        The decorator.
+        The decorator. It raises ValueError if the name is taken, or if the
+        effect is hostile and its params have no `target` field.
     """
 
     def register(cls: type[E]) -> type[E]:
         if name in EFFECTS:
             raise ValueError(f"effect {name!r} is registered twice")
+        check_hostile_params("effect", name, categories, cls.Params)
         cls.name = name
         cls.categories = categories
         EFFECTS.add(name, cls())
         return cls
 
     return register
+
+
+def lookup(ctx: EffectContext, entity_id: str) -> Entity | Refusal:
+    """Returns an entity, or a refusal if it doesn't exist.
+
+    Args:
+        ctx: The turn's context.
+        entity_id: The id an effect was given.
+
+    Returns:
+        The entity, or an `unknown_target` refusal.
+    """
+    try:
+        return ctx.state.get(entity_id)
+    except UnknownEntity:
+        return Refusal(
+            reason="unknown_target", message=f"there is no {entity_id}"
+        )
 
 
 def parameter_schemas() -> dict[str, dict[str, Any]]:

@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.entity import LOCATION, Entity
 
 _PAIR_SEPARATOR = "|"  # never part of an entity id
@@ -50,6 +51,7 @@ class GameState(BaseModel):
         entities: Every entity, by id.
         bands: Range bands by unordered pair (see `pair_key`). A pair with
             no stored band is `far`.
+        combat: The fight in progress, if any (ADR 0024).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -57,6 +59,7 @@ class GameState(BaseModel):
     turn: int = 0
     entities: dict[str, Entity] = Field(default_factory=dict[str, Entity])
     bands: dict[str, Band] = Field(default_factory=dict[str, Band])
+    combat: Combat | None = None
 
     def get(self, entity_id: str) -> Entity:
         """Returns the entity with the given id.
@@ -118,6 +121,38 @@ class GameState(BaseModel):
         """
         return self.get(entity_id).relations.get(LOCATION)
 
+    def holder_of(self, item_id: str) -> str | None:
+        """Returns the character whose inventory holds an item.
+
+        Design: an item is in exactly one place, so this one scan answers
+        "who holds this?" (ADR 0022).
+
+        Args:
+            item_id: The item.
+
+        Returns:
+            The holder's id, or None if no inventory holds it.
+        """
+        for entity in self.entities.values():
+            if item_id in entity.inventory:
+                return entity.id
+        return None
+
+    def where_is(self, item_id: str) -> str | None:
+        """Returns where an item is: its holder, or else its location.
+
+        Args:
+            item_id: The item.
+
+        Returns:
+            The holding character's id, else the item's location, else
+            None.
+
+        Raises:
+            UnknownEntity: If no entity has this id.
+        """
+        return self.holder_of(item_id) or self.location_of(item_id)
+
     def band_between(self, first: str, second: str) -> Band:
         """Returns the range band between two entities in the same location.
 
@@ -149,6 +184,34 @@ class GameState(BaseModel):
         """
         self._ensure_same_location(first, second)
         self.bands[pair_key(first, second)] = band
+
+    def clear_band(self, first: str, second: str) -> None:
+        """Forgets the band between two entities, so they are `far` again.
+
+        Unlike `set_band`, this works whatever their locations: it is how a
+        band is dropped when one of them leaves.
+
+        Args:
+            first: Id of one entity.
+            second: Id of the other entity.
+        """
+        self.bands.pop(pair_key(first, second), None)
+
+    def banded_with(self, entity_id: str) -> list[str]:
+        """Returns the ids that have a stored band with an entity.
+
+        Args:
+            entity_id: The entity.
+
+        Returns:
+            The other entity of every stored pair it is in, sorted.
+        """
+        others: list[str] = []
+        for key in self.bands:
+            first, second = key.split(_PAIR_SEPARATOR)
+            if entity_id in (first, second):
+                others.append(second if first == entity_id else first)
+        return sorted(others)
 
     def _ensure_same_location(self, first: str, second: str) -> None:
         here, there = self.location_of(first), self.location_of(second)

@@ -1,14 +1,17 @@
 """Procedures: recipes for settling an uncertain action.
 
-Examples: automatic, check, contest, save, attack, progress. Each is one module
-registered with `@procedure`. Empty until milestone 2.
+Each is one module registered with `@procedure`. Importing this package
+registers every built-in procedure.
 """
 
+from tabletop_gm.procedures import attack as attack
+from tabletop_gm.procedures import automatic as automatic
+from tabletop_gm.procedures import check as check
 from tabletop_gm.procedures.base import (
     PROCEDURES,
-    Outcome,
     Procedure,
+    ProcedureTable,
     procedure,
 )
 
-__all__ = ["PROCEDURES", "Outcome", "Procedure", "procedure"]
+__all__ = ["PROCEDURES", "Procedure", "ProcedureTable", "procedure"]

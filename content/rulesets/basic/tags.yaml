@@ -10,3 +10,6 @@ enraged:
 protected:
   description: "the story needs this character; hostile actions against it are refused"
   grants_policy: {hostile: forbid}
+defeated:
+  description: "at 0 hp: down, cannot act, and hostile actions against it are refused"
+  grants_policy: {hostile: forbid}

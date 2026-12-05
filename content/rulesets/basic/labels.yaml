@@ -1,21 +1,96 @@
-# Label sets models choose from. Names and descriptions only: the numbers
-# each label stands for arrive with the translation layer in milestone 2.
-# Within a set, labels are listed in scale order.
+# Label sets: the words models choose and read. The numbers behind them stay
+# here and are never shown to a model (ADR 0001).
+#
+# Inbound sets (labels models choose) give each label a `modifier`, added to
+# a check's difficulty. Within a set, labels are listed in scale order.
+#
+# Outbound sets (labels models read) give each label an inclusive `min` and
+# `max`, highest first, with no gaps or overlaps. A missing `max` on the
+# first label or `min` on the last leaves that end open. With
+# `measure: percent`, the value is a percentage of a maximum, rounded up, so
+# only exactly 0 is 0%.
 circumstance:
-  favourable:
-    description: "the situation helps: good tools, time, leverage or goodwill"
-  standard:
-    description: "nothing notable helps or hinders"
-  desperate:
-    description: "the situation works against the actor: haste, danger, poor odds"
+  labels:
+    favourable:
+      description: "the situation helps: good tools, time, leverage or goodwill"
+      modifier: -5
+    standard:
+      description: "nothing notable helps or hinders"
+      modifier: 0
+    desperate:
+      description: "the situation works against the actor: haste, danger, poor odds"
+      modifier: 5
 attitude:
-  hostile:
-    description: "wants the other harmed or gone; may attack"
-  wary:
-    description: "distrustful; gives little and watches closely"
-  neutral:
-    description: "no strong feelings either way"
-  friendly:
-    description: "well disposed; helps when it costs little"
-  charmed:
-    description: "devoted for now; will not act against the other"
+  labels:
+    hostile:
+      description: "wants the other harmed or gone; may attack"
+      modifier: 5
+    wary:
+      description: "distrustful; gives little and watches closely"
+      modifier: 2
+    neutral:
+      description: "no strong feelings either way"
+      modifier: 0
+    friendly:
+      description: "well disposed; helps when it costs little"
+      modifier: -2
+    charmed:
+      description: "devoted for now; will not act against the other"
+      modifier: -5
+health:
+  measure: percent  # of max hp
+  labels:
+    healthy:
+      description: "unhurt or barely scratched"
+      min: 75
+    hurt:
+      description: "wounded but fighting fit"
+      min: 50
+      max: 74
+    badly_wounded:
+      description: "bleeding and slowing down"
+      min: 25
+      max: 49
+    near_death:
+      description: "one more blow could finish them"
+      min: 1
+      max: 24
+    defeated:
+      description: "down and out of the fight"
+      min: 0
+      max: 0
+margin:
+  measure: value  # total minus difficulty
+  labels:
+    easily:
+      description: "succeeded with room to spare"
+      min: 5
+    succeeded:
+      description: "succeeded"
+      min: 0
+      max: 4
+    barely_failed:
+      description: "only just fell short"
+      min: -2
+      max: -1
+    failed:
+      description: "fell short"
+      min: -9
+      max: -3
+    badly_failed:
+      description: "never came close"
+      max: -10
+blow:
+  measure: percent  # damage, of the target's max hp
+  labels:
+    heavy:
+      description: "a crushing blow"
+      min: 50
+    solid:
+      description: "a clean, telling hit"
+      min: 25
+      max: 49
+    grazing:
+      description: "a glancing hit"
+      min: 0
+      max: 24

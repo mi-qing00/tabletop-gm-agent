@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "LabelDef": {
+      "additionalProperties": false,
+      "description": "One label in labels.yaml.\n\nDesign: the numbers stay in the ruleset; models see only names and\ndescriptions (ADR 0001).\n\nAttributes:\n    description: Shown to models.\n    modifier: For inbound labels: added to a difficulty.\n    min: For outbound labels: the lowest value it covers; None if open.\n    max: For outbound labels: the highest value it covers; None if open.",
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "modifier": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modifier"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "LabelDef",
+      "type": "object"
+    },
+    "LabelSet": {
+      "additionalProperties": false,
+      "description": "A set of labels: inbound (modifiers) or outbound (ranges).\n\nAttributes:\n    measure: For outbound sets: how values are measured. None for an\n        inbound set.\n    labels: The labels by name, in scale order (outbound: highest\n        first).",
+      "properties": {
+        "labels": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LabelDef"
+          },
+          "minProperties": 1,
+          "title": "Labels",
+          "type": "object"
+        },
+        "measure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Measure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "labels"
+      ],
+      "title": "LabelSet",
+      "type": "object"
+    },
+    "Measure": {
+      "description": "What an outbound set's ranges are measured in.",
+      "enum": [
+        "value",
+        "percent"
+      ],
+      "title": "Measure",
+      "type": "string"
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/LabelSet"
+  },
+  "type": "object"
+}

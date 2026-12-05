@@ -4,26 +4,46 @@ Design: the interpreter is a `match` over typed node types, so pyright checks
 every node kind is handled (ADR 0015).
 """
 
+from dataclasses import dataclass, field
+from typing import Any
+
 from pydantic import BaseModel, ValidationError
 
-from tabletop_gm.core.context import Context
-from tabletop_gm.effects.base import EFFECTS, EffectResult, Refusal
-from tabletop_gm.effects.tree import Leaf, Node, Sequence
+from tabletop_gm.core.events import Event
+from tabletop_gm.core.outcome import EffectResult, Outcome, Verdict
+from tabletop_gm.effects.base import EFFECTS, Applied, Refusal
+from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.effects.tree import Leaf, Node, Resolve, Sequence
+
+RESOLUTION = "resolution"
+"""The kind of event recorded for each `Resolve` node before its branch
+runs: procedure, rolls, outcome, critical, margin and working."""
+RESOLUTION_SETTLED = "resolution_settled"
+"""The kind of event recorded after a `Resolve` node's branch ran: the blow
+label, health labels and the ids of the effect events."""
+RESOLUTION_ID = "resolution_id"
+"""The key both resolution events share: the `resolution` event's id."""
+EFFECT_EVENTS = "effect_events"
+"""The key, in `resolution_settled`, listing the effect events' ids."""
+EFFECT_PREFIX = "effect."
+"""Effect events are named this plus the effect's name."""
+# The outcome fields known only once the branch has run.
+_SETTLED_FIELDS = frozenset({"blow", "effects", "health"})
 
 
 class TreeRefused(Exception):
-    """An effect in the tree refused to run.
+    """An effect or procedure in the tree refused to run.
 
     Attributes:
         refusal: Why it refused.
         node: The node that refused.
     """
 
-    def __init__(self, refusal: Refusal, node: Leaf) -> None:
+    def __init__(self, refusal: Refusal, node: Leaf | Resolve) -> None:
         """Creates the error from a refusal and the node that caused it.
 
         Args:
-            refusal: Why the effect refused.
+            refusal: Why the effect or procedure refused.
             node: The node that refused.
         """
         super().__init__(refusal.message)
@@ -31,31 +51,112 @@ class TreeRefused(Exception):
         self.node = node
 
 
-def run(tree: Node, ctx: Context) -> list[EffectResult]:
+@dataclass
+class _Ran:
+    """What running part of a tree produced."""
+
+    results: list[EffectResult] = field(default_factory=list[EffectResult])
+    effect_events: list[str] = field(default_factory=list[str])
+    touched: set[str] = field(default_factory=set[str])
+
+    def add(self, other: "_Ran") -> None:
+        self.results += other.results
+        self.effect_events += other.effect_events
+        self.touched |= other.touched
+
+
+def run(tree: Node, ctx: EffectContext) -> list[EffectResult]:
     """Runs every node of a tree in order.
+
+    Each `Resolve` node records a `resolution` event before its branch and
+    a `resolution_settled` event after it; the effects that follow from it
+    name the first as their cause. `outcomes_in` joins the two.
 
     Args:
         tree: A parsed effect tree (see `parse_tree`).
         ctx: The turn's context; its working state is changed.
 
     Returns:
-        One result per leaf, in order.
+        One result per effect that ran, in order.
 
     Raises:
-        TreeRefused: If any effect refuses. Design: the error propagates so
-            the turn's transaction rolls back whole (ADR 0005).
+        TreeRefused: If any effect or procedure refuses. Design: the error
+            propagates so the turn's transaction rolls back whole
+            (ADR 0005).
     """
+    return _run(tree, ctx, None).results
+
+
+def outcomes_in(ctx: EffectContext) -> list[Outcome]:
+    """Returns the outcome of every resolution recorded so far this turn.
+
+    Each `Outcome` is built from its `resolution` event, its
+    `resolution_settled` event and the effect events it lists (ADR 0026).
+
+    Args:
+        ctx: The turn's context.
+
+    Returns:
+        The outcomes, in the order their resolutions started.
+    """
+    return outcomes_from(ctx.events)
+
+
+def outcomes_from(events: list[Event]) -> list[Outcome]:
+    """Returns the outcome of every resolution in a list of events.
+
+    Args:
+        events: Events in the order they were recorded.
+
+    Returns:
+        The outcomes, in the order their resolutions started.
+    """
+    by_id = {event.id: event for event in events}
+    settled = {
+        str(event.data[RESOLUTION_ID]): event
+        for event in events
+        if event.kind == RESOLUTION_SETTLED
+    }
+    outcomes: list[Outcome] = []
+    for event in events:
+        if event.kind != RESOLUTION:
+            continue
+        # Any: event payloads are plain JSON data.
+        data: dict[str, Any] = {
+            k: v for k, v in event.data.items() if k != RESOLUTION_ID
+        }
+        after = settled.get(event.id)
+        if after is not None:
+            data |= {
+                k: v for k, v in after.data.items() if k in _SETTLED_FIELDS
+            }
+            data["effects"] = [
+                _effect_result(by_id[i]) for i in after.data[EFFECT_EVENTS]
+            ]
+        outcomes.append(Outcome.model_validate(data))
+    return outcomes
+
+
+def _effect_result(event: Event) -> EffectResult:
+    return EffectResult(
+        effect=event.kind.removeprefix(EFFECT_PREFIX), data=event.data
+    )
+
+
+def _run(tree: Node, ctx: EffectContext, cause: str | None) -> _Ran:
     match tree:
         case Sequence(steps=steps):
-            results: list[EffectResult] = []
+            ran = _Ran()
             for step in steps:
-                results.extend(run(step, ctx))
-            return results
+                ran.add(_run(step, ctx, cause))
+            return ran
         case Leaf():
-            return [_run_leaf(tree, ctx)]
+            return _run_leaf(tree, ctx, cause)
+        case Resolve():
+            return _run_resolve(tree, ctx, cause)
 
 
-def _run_leaf(node: Leaf, ctx: Context) -> EffectResult:
+def _run_leaf(node: Leaf, ctx: EffectContext, cause: str | None) -> _Ran:
     if node.effect not in EFFECTS:
         refusal = Refusal(
             reason="unknown_effect", message=f"no effect named {node.effect!r}"
@@ -73,7 +174,80 @@ def _run_leaf(node: Leaf, ctx: Context) -> EffectResult:
     if refusal is not None:
         raise TreeRefused(refusal, node)
     applied = handler.apply(ctx, params)
+    _swap_in(applied, ctx)
+    event = ctx.record(
+        f"{EFFECT_PREFIX}{handler.name}", applied.result.data, cause
+    )
+    return _Ran(
+        results=[applied.result],
+        effect_events=[event.id],
+        touched={entity.id for entity in applied.changed},
+    )
+
+
+def _run_resolve(node: Resolve, ctx: EffectContext, cause: str | None) -> _Ran:
+    if ctx.procedures is None:
+        raise TreeRefused(
+            Refusal(
+                reason="unknown_procedure",
+                message="no procedures are available here",
+            ),
+            node,
+        )
+    before = ctx.state.model_copy(deep=True)  # shares the frozen entities
+    resolved = ctx.procedures.resolve(node.procedure, node.params, ctx)
+    if isinstance(resolved, Refusal):
+        raise TreeRefused(resolved, node)
+    outcome = resolved.outcome
+    # Design: the log is append-only, so a resolution is two events: what
+    # was rolled, recorded before what follows from it, and what that did,
+    # recorded after (ADR 0005, ADR 0026).
+    resolution_id = ctx.next_event_id
+    started = outcome.model_dump(mode="json", exclude=set(_SETTLED_FIELDS))
+    event = ctx.record(
+        RESOLUTION,
+        {RESOLUTION_ID: resolution_id, **started},
+        cause,
+        rolls=outcome.rolls,
+    )
+    ran = _Ran()
+    for extra in resolved.then:
+        ran.add(_run(extra, ctx, event.id))
+    ran.add(_run(_branch(node, outcome), ctx, event.id))
+    health = ctx.translator.health_changes(before, ctx.state, ran.touched)
+    ctx.record(
+        RESOLUTION_SETTLED,
+        {
+            RESOLUTION_ID: resolution_id,
+            "blow": outcome.blow,
+            "health": {
+                k: v.model_dump(mode="json") for k, v in health.items()
+            },
+            EFFECT_EVENTS: list(ran.effect_events),
+        },
+        event.id,
+    )
+    return ran
+
+
+def _branch(node: Resolve, outcome: Outcome) -> Node:
+    if outcome.outcome == Verdict.SUCCESS:
+        critical, normal = node.on_critical_success, node.on_success
+    else:
+        critical, normal = node.on_critical_failure, node.on_failure
+    if outcome.critical and critical is not None:
+        return critical
+    return normal
+
+
+def _swap_in(applied: Applied, ctx: EffectContext) -> None:
+    # Design: effects return copies; the interpreter swaps them into the
+    # turn's working state (ADR 0014). Entities first, so a band set after a
+    # move sees the new location.
     for entity in applied.changed:
         ctx.state.replace(entity)
-    ctx.record(f"effect.{handler.name}", applied.result.data)
-    return applied.result
+    for change in applied.bands:
+        if change.band is None:
+            ctx.state.clear_band(change.first, change.second)
+        else:
+            ctx.state.set_band(change.first, change.second, change.band)

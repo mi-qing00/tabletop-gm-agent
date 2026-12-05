@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "CheckModifier": {
+      "additionalProperties": false,
+      "description": "A circumstance a tag imposes on checks.\n\nAttributes:\n    against_source: The circumstance label for checks made against the\n        entity that caused the tag, e.g. \"favourable\" for charmed.",
+      "properties": {
+        "against_source": {
+          "title": "Against Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "against_source"
+      ],
+      "title": "CheckModifier",
+      "type": "object"
+    },
+    "TagDef": {
+      "additionalProperties": false,
+      "description": "A tag's definition in tags.yaml.\n\nDesign: tags carry rules, so each fact is stated once (ADR 0012).\n\nAttributes:\n    description: Shown to agents.\n    categories: Labels such as \"hostile\".\n    grants_policy: Policies every entity with this tag gets.\n    check_modifier: A circumstance applied by procedures.",
+      "properties": {
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "check_modifier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckModifier"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "grants_policy": {
+          "additionalProperties": {
+            "enum": [
+              "forbid",
+              "allow",
+              "allow_with_consequences"
+            ],
+            "type": "string"
+          },
+          "title": "Grants Policy",
+          "type": "object"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "TagDef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/TagDef"
+  },
+  "type": "object"
+}

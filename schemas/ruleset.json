@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "ProficiencyBand": {
+      "additionalProperties": false,
+      "description": "One row of the proficiency table: a range of levels and its bonus.\n\nAttributes:\n    levels: The first and last level of the range, inclusive.\n    bonus: The proficiency bonus at those levels.",
+      "properties": {
+        "bonus": {
+          "title": "Bonus",
+          "type": "integer"
+        },
+        "levels": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Levels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "levels",
+        "bonus"
+      ],
+      "title": "ProficiencyBand",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "proficiency": {
+      "items": {
+        "$ref": "#/$defs/ProficiencyBand"
+      },
+      "minItems": 1,
+      "title": "Proficiency",
+      "type": "array"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "proficiency"
+  ],
+  "title": "RulesetInfo",
+  "type": "object"
+}

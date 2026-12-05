@@ -14,12 +14,15 @@ from tests.unit.ruleset.helpers import character, ruleset, world
 THORNFIELD = ROOT / "content/worlds/thornfield"
 
 
-def location(entity_id: str, **relations: str) -> dict:
+def location(entity_id: str, **exits: object) -> dict:
     return {
         "id": entity_id,
         "kind": "location",
         "name": entity_id,
-        "relations": relations,
+        "exits": {
+            direction: way if isinstance(way, dict) else {"to": way}
+            for direction, way in exits.items()
+        },
     }
 
 
@@ -56,12 +59,99 @@ def test_bad_starting_bands_fail_at_load(tmp_path, bands, message):
 
 
 def test_an_exit_to_a_non_location_is_reported():
-    square = location("loc.square", exit_east="pc.hero")
+    square = location("loc.square", east="pc.hero")
 
     [problem] = problems_in(ruleset(), world(character(), square))
 
-    assert "exit 'exit_east' points to 'pc.hero', which is not a location" in (
+    assert "exit 'east' points to 'pc.hero', which is not a location" in (
         problem
+    )
+
+
+def test_an_exit_to_an_unknown_entity_is_reported():
+    square = location("loc.square", east="loc.nowhere")
+
+    [problem] = problems_in(ruleset(), world(character(), square))
+
+    assert "exit 'east' points to unknown entity 'loc.nowhere'" in problem
+
+
+def test_exits_belong_to_locations():
+    hero = character(exits={"east": {"to": "loc.road"}})
+    road = location("loc.road")
+
+    problems = problems_in(ruleset(), world(hero, road))
+
+    assert any("only locations have exits" in p for p in problems)
+
+
+def test_an_unknown_blocker_is_reported():
+    square = location(
+        "loc.square", east={"to": "loc.road", "blocked_by": "feat.gate"}
+    )
+    road = location("loc.road", west="loc.square")
+
+    [problem] = problems_in(ruleset(), world(character(), square, road))
+
+    assert "blocked_by unknown entity 'feat.gate'" in problem
+
+
+def gate(**attributes: object) -> dict:
+    return {
+        "id": "feat.gate",
+        "kind": "feature",
+        "name": "gate",
+        "attributes": attributes,
+    }
+
+
+def gated_square(requires: dict) -> dict:
+    return location(
+        "loc.square",
+        east={
+            "to": "loc.road",
+            "requires": requires,
+            "blocked_by": "feat.gate",
+        },
+    )
+
+
+def test_an_exit_condition_naming_an_unknown_entity_names_the_file():
+    square = gated_square(
+        {"has_tag": {"entity": "npc.troll", "tag": "protected"}}
+    )
+    road = location("loc.road", west="loc.square")
+
+    [problem] = problems_in(ruleset(), world(character(), square, road, gate()))
+
+    assert problem.startswith("loc.square.yaml: exit 'east'")
+    assert "unknown entity 'npc.troll'" in problem
+
+
+def test_an_exit_condition_on_a_missing_attribute_is_reported():
+    square = gated_square(
+        {"attribute": {"entity": "feat.gate", "name": "opne", "equals": True}}
+    )
+    road = location("loc.road", west="loc.square")
+
+    [problem] = problems_in(
+        ruleset(), world(character(), square, road, gate(open=False))
+    )
+
+    assert "tests 'feat.gate.opne', which 'feat.gate' does not have" in problem
+
+
+def test_a_valid_gated_exit_is_clean():
+    square = gated_square(
+        {"attribute": {"entity": "feat.gate", "name": "open", "equals": True}}
+    )
+    road = location("loc.road", west="loc.square")
+
+    assert (
+        problems_in(
+            ruleset(), world(character(), square, road, gate(open=False))
+        )
+        == []
     )
 
 
@@ -75,7 +165,7 @@ def test_a_location_relation_to_a_non_location_is_reported():
 
 
 def test_a_one_way_exit_is_a_warning():
-    square = location("loc.square", exit_east="loc.road")
+    square = location("loc.square", east="loc.road")
     road = location("loc.road")
 
     [problem] = problems_in(ruleset(), world(character(), square, road))
@@ -89,7 +179,7 @@ def test_warnings_do_not_fail_the_command(tmp_path, capsys):
     shutil.copytree(ROOT / "content", content)
     cave = content / "worlds/thornfield/entities/cave.yaml"
     cave.write_text(
-        cave.read_text().replace("{exit_west: loc.gate_road}", "{}")
+        cave.read_text().replace("exits:\n  west: {to: loc.gate_road}\n", "")
     )
 
     assert main([str(content)]) == 0

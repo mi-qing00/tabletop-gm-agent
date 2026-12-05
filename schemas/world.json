@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "description": "A world's world.yaml.",
+  "properties": {
+    "goal": {
+      "default": "",
+      "title": "Goal",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "intro": {
+      "default": "",
+      "title": "Intro",
+      "type": "string"
+    },
+    "ruleset": {
+      "title": "Ruleset",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "ruleset"
+  ],
+  "title": "WorldInfo",
+  "type": "object"
+}

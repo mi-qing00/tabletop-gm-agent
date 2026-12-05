@@ -4,10 +4,11 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: foundation hardened (milestone 1.5). Frozen entities, typed effect trees, one
-> `Registry` class, rule-carrying tags, a location map with range bands, a rule-based content
-> linter and the shared agent machinery are in place. Procedures, the translation layer and
-> the turn pipeline come next (see the milestones below).
+> Status: the engine works (milestone 2). Given an actor and an authored action, `Engine.act`
+> resolves it completely (rolls, rules, state changes, outcome labels) with no model involved,
+> and `Engine.next_turn` plays scripted creature turns in combat. A scenario test plays the whole
+> v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
+> turn pipeline come next (see the milestones below).
 
 ## Design in one picture
 
@@ -38,11 +39,18 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 
 ```text
 src/tabletop_gm/
-  core/           frozen entities, state (with range bands), ids and IdFactory, dice,
-                  events, context, per-turn transaction, the Registry class
-  ruleset/        content schemas and loader, strict YAML loader, linter rules
-  effects/        effect primitives + registry, typed effect trees, interpreter
-  procedures/     check, attack, ... (registry in place)
+  core/           frozen entities (exits, inventories), state (range bands, combat),
+                  conditions, ids and IdFactory, dice and dice notation, events, context,
+                  outcome records, per-turn transaction, the Registry class
+  ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
+                  translation layer (labels <-> numbers), formulas, stats, authored
+                  actions and bindings, linter rules
+  effects/        effect primitives (move, damage, pay, transfer, wield, tags,
+                  set_attribute) + registry, typed effect trees with Resolve,
+                  interpreter, action instantiation
+  procedures/     automatic, check, attack, initiative, combat start and end rules
+  behaviours/     scripted creature turns in combat (aggressive)
+  engine.py       Engine.act and Engine.next_turn: the one way an action runs
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
@@ -50,9 +58,12 @@ src/tabletop_gm/
   turn/           the turn pipeline
   observe/        event log storage, decision records, trace viewer
 content/
-  rulesets/basic/     abilities, tags (with their rules), label sets
+  rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their
+                      rules), label sets with their numbers, difficulty formulas, actions/
   worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location
-tests/            unit tests, architecture tests (determinism, layering)
+schemas/          JSON Schema of every content file, for editors
+tests/            unit tests, architecture tests (determinism, layering), scenarios
+                  (whole adventures through the engine), golden replays
 docs/adr/         architecture decision records
 ```
 
@@ -73,6 +84,35 @@ uv run gm-lint content/      # check the YAML content: prints "content OK"
 ```
 
 All six must pass before a commit; CI runs the same checks on every push and pull request.
+
+## Editing content
+
+Content is strict YAML: a repeated key is an error, and only `true` and `false` are booleans
+(`yes`, `no`, `on` and `off` stay strings). Each file is checked against a Pydantic model, exported
+as JSON Schema in [`schemas/`](schemas/). After changing a content model, regenerate them (a test
+fails until you do):
+
+```bash
+uv run python -m tabletop_gm.ruleset.schemas
+```
+
+For autocomplete and inline errors while editing, install a YAML language server (in VS Code, the
+Red Hat YAML extension) and map the schemas to the files, for example in `.vscode/settings.json`:
+
+```json
+{
+  "yaml.schemas": {
+    "schemas/entity.json": "content/worlds/*/entities/*.yaml",
+    "schemas/world.json": "content/worlds/*/world.yaml",
+    "schemas/bands.json": "content/worlds/*/bands.yaml",
+    "schemas/policies.json": "content/worlds/*/policies.yaml",
+    "schemas/ruleset.json": "content/rulesets/*/ruleset.yaml",
+    "schemas/abilities.json": "content/rulesets/*/abilities.yaml",
+    "schemas/tags.json": "content/rulesets/*/tags.yaml",
+    "schemas/labels.json": "content/rulesets/*/labels.yaml"
+  }
+}
+```
 
 ## Adding an effect
 
@@ -96,8 +136,9 @@ schema is exported automatically for prompts and docs.
 
 1. Skeleton: core, effect registry, content linter, CI, ADRs ✓
 2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ✓
-3. Effects, procedures (`automatic`, `check`, `attack`) and the translation layer ← **next**
-4. Agents, consequences and the adjudicator
+3. Engine: effects, procedures (`automatic`, `check`, `attack`), the translation layer, combat
+   turns, authored actions and `Engine.act` ([plan](docs/plan/m2-engine.md)) ✓
+4. Agents, consequences and the adjudicator ← **next**
 5. Narrator on labels, decision records, replay from stored rulings, a playable CLI
 6. More procedures (`contest`, `save`, `progress`) and precedents
 7. World expansion (`introduce`) and tooling

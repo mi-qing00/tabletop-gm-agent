@@ -2,4 +2,9 @@ id: loc.gate_road
 kind: location
 name: the road past the eastern gate
 notes: ["A rutted track between hedges; small muddy footprints lead east."]
-relations: {exit_west: loc.square, exit_east: loc.cave}
+exits:
+  west: {to: loc.square}
+  east:
+    to: loc.cave
+    requires: {attribute: {entity: feat.gate, name: open, equals: true}}
+    blocked_by: feat.gate

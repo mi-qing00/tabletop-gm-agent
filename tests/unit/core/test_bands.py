@@ -50,3 +50,31 @@ def test_an_entity_with_no_location_has_no_band(square):
 def test_a_band_cannot_be_set_across_locations(square):
     with pytest.raises(DifferentLocations):
         square.set_band("pc.hero", "npc.goblin", Band.NEAR)
+
+
+def test_holder_of_and_where_is():
+    state = GameState()
+    for data in (
+        {"id": "loc.room", "kind": "location", "name": "room"},
+        {
+            "id": "pc.hero",
+            "kind": "character",
+            "name": "hero",
+            "inventory": ["item.key"],
+        },
+        {"id": "item.key", "kind": "item", "name": "key"},
+        {
+            "id": "item.coin",
+            "kind": "item",
+            "name": "coin",
+            "relations": {"location": "loc.room"},
+        },
+        {"id": "item.lost", "kind": "item", "name": "lost"},
+    ):
+        state.add(Entity.model_validate(data))
+
+    assert state.holder_of("item.key") == "pc.hero"
+    assert state.holder_of("item.coin") is None
+    assert state.where_is("item.key") == "pc.hero"
+    assert state.where_is("item.coin") == "loc.room"
+    assert state.where_is("item.lost") is None

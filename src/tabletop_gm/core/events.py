@@ -34,7 +34,7 @@ class Event(BaseModel):
         versions: Versions in force when it happened.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str
     turn: int

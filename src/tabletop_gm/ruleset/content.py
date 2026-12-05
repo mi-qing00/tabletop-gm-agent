@@ -3,20 +3,34 @@
 Design: a content error fails at load, never mid-game (ADR 0009).
 """
 
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.state import Band, GameState
+from tabletop_gm.ruleset.actions import ActionFile
+from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
 """The label set for how favourable an action's circumstances are."""
 ATTITUDE = "attitude"
 """The label set, in order, for how a character feels about others."""
+
+
+class ContentError(ValueError):
+    """A content file does not match its model; the message names it."""
 
 
 class CheckModifier(BaseModel):
@@ -55,33 +69,203 @@ class TagDef(BaseModel):
 
 
 class LabelDef(BaseModel):
-    """One label in labels.yaml. Its numbers arrive in milestone 2."""
+    """One label in labels.yaml.
+
+    Design: the numbers stay in the ruleset; models see only names and
+    descriptions (ADR 0001).
+
+    Attributes:
+        description: Shown to models.
+        modifier: For inbound labels: added to a difficulty.
+        min: For outbound labels: the lowest value it covers; None if open.
+        max: For outbound labels: the highest value it covers; None if open.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     description: str
+    modifier: int | None = None
+    min: int | None = None
+    max: int | None = None
+
+    @property
+    def is_inbound(self) -> bool:
+        """Whether this label carries a modifier rather than a range."""
+        return self.modifier is not None
 
 
-class Ruleset(BaseModel):
-    """A ruleset: abilities, tag definitions and label sets.
+class Measure(StrEnum):
+    """What an outbound set's ranges are measured in."""
+
+    VALUE = "value"
+    PERCENT = "percent"
+    """A percentage of a maximum, rounded up."""
+
+
+class LabelSet(BaseModel):
+    """A set of labels: inbound (modifiers) or outbound (ranges).
+
+    Attributes:
+        measure: For outbound sets: how values are measured. None for an
+            inbound set.
+        labels: The labels by name, in scale order (outbound: highest
+            first).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    measure: Measure | None = None
+    labels: dict[str, LabelDef] = Field(min_length=1)
+
+    @property
+    def is_inbound(self) -> bool:
+        """Whether models choose from this set (it has no measure)."""
+        return self.measure is None
+
+
+def _threshold_problem(labels: dict[str, LabelDef]) -> str | None:
+    """Describes a gap, overlap or misordering in outbound ranges."""
+    entries = list(labels.items())
+    for index, (name, label) in enumerate(entries):
+        if label.is_inbound:
+            return f"label '{name}' has a modifier, not a range"
+        is_first, is_last = index == 0, index == len(entries) - 1
+        if label.max is None and not is_first:
+            return f"label '{name}' needs a max; only the first may omit it"
+        if label.min is None and not is_last:
+            return f"label '{name}' needs a min; only the last may omit it"
+        if (
+            label.min is not None
+            and label.max is not None
+            and label.min > label.max
+        ):
+            return f"label '{name}' has min above max"
+        if not is_first:
+            above_name, above = entries[index - 1]
+            assert above.min is not None and label.max is not None
+            if label.max >= above.min:
+                return f"labels '{above_name}' and '{name}' overlap"
+            if label.max + 1 < above.min:
+                return f"there is a gap between '{name}' and '{above_name}'"
+    return None
+
+
+class ProficiencyBand(BaseModel):
+    """One row of the proficiency table: a range of levels and its bonus.
+
+    Attributes:
+        levels: The first and last level of the range, inclusive.
+        bonus: The proficiency bonus at those levels.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    levels: tuple[int, int]
+    bonus: int
+
+
+class SkillDef(BaseModel):
+    """A skill in skills.yaml.
+
+    Attributes:
+        ability: The ability the skill uses.
+        opposed_by: The ability a target resists it with in opposed checks.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    ability: str
+    opposed_by: str
+
+
+class RulesetInfo(BaseModel):
+    """A ruleset's ruleset.yaml.
 
     Attributes:
         id: The ruleset's id, named by worlds.
         version: Stamped on events.
-        abilities: Ability names every character needs.
-        tags: Tag definitions by name.
-        labels: Label sets by name; each set's labels in scale order.
+        proficiency: The proficiency bonus by level, lowest levels first,
+            with no gaps (ADR 0021).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     version: str
+    proficiency: list[ProficiencyBand] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_levels_contiguous(self) -> Self:
+        expected = self.proficiency[0].levels[0]
+        for band in self.proficiency:
+            first, last = band.levels
+            if first != expected or last < first:
+                raise ValueError(
+                    f"proficiency table: levels {list(band.levels)} should "
+                    f"start at {expected} and not end before they start"
+                )
+            expected = last + 1
+        return self
+
+    @property
+    def levels(self) -> range:
+        """Every level the proficiency table covers."""
+        return range(
+            self.proficiency[0].levels[0], self.proficiency[-1].levels[1] + 1
+        )
+
+
+class LoadedAction(BaseModel):
+    """An authored action plus the file it came from, for error messages.
+
+    Attributes:
+        action: The action.
+        path: Its file.
+    """
+
+    action: ActionFile
+    path: Path
+
+
+class Ruleset(RulesetInfo):
+    """A ruleset: its ruleset.yaml plus abilities, skills, tags and labels.
+
+    Attributes:
+        abilities: Ability names every character needs.
+        skills: Skill definitions by name.
+        tags: Tag definitions by name.
+        labels: Label sets by name.
+        difficulty: The check difficulty formulas, if the ruleset has
+            difficulty.yaml.
+        actions: Authored actions by name, from actions/*.yaml.
+    """
+
     abilities: list[str]
+    skills: dict[str, SkillDef] = Field(default_factory=dict[str, SkillDef])
     tags: dict[str, TagDef]
-    labels: dict[str, dict[str, LabelDef]] = Field(
-        default_factory=dict[str, dict[str, LabelDef]]
+    labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
+    difficulty: Difficulty | None = None
+    actions: dict[str, LoadedAction] = Field(
+        default_factory=dict[str, LoadedAction]
     )
+
+    @model_validator(mode="after")
+    def _check_label_sets(self) -> Self:
+        for name, label_set in self.labels.items():
+            if label_set.is_inbound:
+                bad = [
+                    n for n, d in label_set.labels.items() if not d.is_inbound
+                ]
+                if bad:
+                    raise ValueError(
+                        f"label set '{name}' has no measure, so every label "
+                        f"needs a modifier; {bad} have none"
+                    )
+                continue
+            problem = _threshold_problem(label_set.labels)
+            if problem is not None:
+                raise ValueError(f"label set '{name}': {problem}")
+        return self
 
     def label_set(self, name: str) -> list[str]:
         """Returns the labels of one set, in order.
@@ -92,7 +276,8 @@ class Ruleset(BaseModel):
         Returns:
             Its labels, or an empty list if the ruleset has no such set.
         """
-        return list(self.labels.get(name, {}))
+        found = self.labels.get(name)
+        return list(found.labels) if found is not None else []
 
 
 class WorldInfo(BaseModel):
@@ -146,20 +331,85 @@ class World(BaseModel):
     )
 
 
+# Design: each content file is validated by one model, and that model is the
+# contract, exported as JSON Schema for editors (ADR 0020).
+RULESET_FILES: dict[str, TypeAdapter[Any]] = {
+    "ruleset": TypeAdapter(RulesetInfo),
+    "abilities": TypeAdapter(list[str]),
+    "skills": TypeAdapter(dict[str, SkillDef]),
+    "tags": TypeAdapter(dict[str, TagDef]),
+    "labels": TypeAdapter(dict[str, LabelSet]),
+    "difficulty": TypeAdapter(Difficulty),
+}
+"""The model of each file in a ruleset folder, by file name without .yaml."""
+
+ACTION_FILE: TypeAdapter[ActionFile] = TypeAdapter(ActionFile)
+"""The model of each file in a ruleset's actions/ folder."""
+ACTIONS_FOLDER = "actions"
+
+WORLD_FILES: dict[str, TypeAdapter[Any]] = {
+    "world": TypeAdapter(WorldInfo),
+    "entity": TypeAdapter(Entity),
+    "bands": TypeAdapter(list[StartingBand]),
+    "policies": TypeAdapter(dict[str, PolicyValue]),
+}
+"""The model of each file in a world folder. "entity" is any file in
+entities/."""
+
+
 def load_ruleset(folder: Path) -> Ruleset:
-    """Loads a ruleset folder.
+    """Loads a ruleset folder, validating each file against its model.
 
     Args:
         folder: For example content/rulesets/basic.
 
     Returns:
         The validated ruleset.
+
+    Raises:
+        ContentError: If a file does not match its model; names the file.
     """
     data: dict[str, Any] = {}
-    for name in ("ruleset", "abilities", "tags", "labels"):
-        loaded = load_yaml(folder / f"{name}.yaml")
-        data.update(loaded if name == "ruleset" else {name: loaded})
+    for name, model in RULESET_FILES.items():
+        loaded = validate_file(model, folder / f"{name}.yaml")
+        if isinstance(loaded, RulesetInfo):
+            data.update(loaded.model_dump())
+        else:
+            data[name] = loaded
+    data["actions"] = _load_actions(folder / ACTIONS_FOLDER)
     return Ruleset.model_validate(data)
+
+
+def _load_actions(folder: Path) -> dict[str, LoadedAction]:
+    actions: dict[str, LoadedAction] = {}
+    for path in sorted(folder.glob("*.yaml")):
+        action = validate_file(ACTION_FILE, path)
+        if action.name in actions:
+            raise ContentError(
+                f"{path}: action '{action.name}' is already defined in "
+                f"{actions[action.name].path}"
+            )
+        actions[action.name] = LoadedAction(action=action, path=path)
+    return actions
+
+
+def validate_file[T](model: TypeAdapter[T], path: Path) -> T:
+    """Loads a YAML file and validates it against its model.
+
+    Args:
+        model: The file's model.
+        path: The file.
+
+    Returns:
+        The validated content.
+
+    Raises:
+        ContentError: If it does not match; the message names the file.
+    """
+    try:
+        return model.validate_python(load_yaml(path))
+    except ValidationError as error:
+        raise ContentError(f"{path}: {error}") from None
 
 
 def load_world(folder: Path) -> World:

@@ -18,14 +18,17 @@ from pydantic import (
     PlainSerializer,
 )
 
+from tabletop_gm.core.conditions import Condition
 from tabletop_gm.core.ids import EntityRef
 
 Attribute = int | str | bool
 
 LOCATION = "location"
 """The relation naming the location an entity is in."""
-EXIT_PREFIX = "exit_"
-"""Relations starting with this lead from a location to another one."""
+DEFEATED = "defeated"
+"""The tag of an entity at 0 hp: it cannot act (ADR 0021)."""
+WIELDING = "wielding"
+"""The relation naming the item a character fights with (ADR 0021)."""
 
 PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
 """What a policy allows: refuse, allow, or allow but with consequences."""
@@ -68,6 +71,32 @@ Policies = Annotated[
     Mapping[str, PolicyValue],
     AfterValidator(freeze),
     PlainSerializer(dict, return_type=dict[str, PolicyValue]),
+]
+
+
+class Exit(BaseModel):
+    """A way out of a location.
+
+    Design: exits are objects with a shared condition, so a closed gate or a
+    locked door is content only (ADR 0023).
+
+    Attributes:
+        to: The location it leads to.
+        requires: What must hold for someone to pass; None if always open.
+        blocked_by: The entity in the way when `requires` fails, if any.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    to: EntityRef
+    requires: Condition | None = None
+    blocked_by: EntityRef | None = None
+
+
+Exits = Annotated[
+    Mapping[str, Exit],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, Exit]),
 ]
 
 
@@ -125,6 +154,11 @@ class Entity(BaseModel):
         tags: Named effects on it.
         notes: Free text read by agents, never by rules.
         relations: Named links to other entities, such as location.
+        inventory: Ids of the items a character carries (ADR 0022).
+        exits: For locations: ways out, by direction (ADR 0023).
+        proficiencies: For characters: skills they are proficient in.
+        behaviour: For GM-controlled creatures: the registered behaviour
+            that decides their combat turns (ADR 0025).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.
     """
@@ -139,6 +173,10 @@ class Entity(BaseModel):
     tags: tuple[Tag, ...] = ()
     notes: tuple[str, ...] = ()
     relations: Relations = Field(default_factory=_no_entries)
+    inventory: tuple[EntityRef, ...] = ()
+    exits: Exits = Field(default_factory=_no_entries)
+    proficiencies: tuple[str, ...] = ()
+    behaviour: str | None = None
     policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
 
@@ -167,6 +205,30 @@ class Entity(BaseModel):
         """
         merged = freeze({**self.attributes, **changes})
         return self.model_copy(update={"attributes": merged})
+
+    def with_relations(self, **changes: str | None) -> Self:
+        """Returns a copy with some relations set or removed.
+
+        Args:
+            **changes: Relations to set; a value of None removes it.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        merged = {**self.relations, **changes}
+        kept = {name: to for name, to in merged.items() if to is not None}
+        return self.model_copy(update={"relations": freeze(kept)})
+
+    def with_inventory(self, *items: str) -> Self:
+        """Returns a copy whose inventory is exactly `items`.
+
+        Args:
+            *items: Item ids, in order.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        return self.model_copy(update={"inventory": tuple(items)})
 
     def with_tags(self, *tags: Tag) -> Self:
         """Returns a copy whose tags are exactly `tags`.

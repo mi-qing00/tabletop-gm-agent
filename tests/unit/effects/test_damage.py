@@ -1,10 +1,13 @@
 import pytest
 
 from tabletop_gm.core.dice import Dice
+from tabletop_gm.core.entity import DEFEATED
 from tabletop_gm.core.transaction import TurnTransaction
 from tabletop_gm.effects import EFFECTS
+from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, run
 from tabletop_gm.effects.tree import parse_tree
+from tests.unit.effects.helpers import RULES, context, refused
 
 
 def hit(target: str, amount: int) -> dict:
@@ -16,6 +19,8 @@ def hit(target: str, amount: int) -> dict:
 
 
 def run_data(data, ctx):
+    if not isinstance(ctx, EffectContext):
+        ctx = EffectContext.within(ctx, RULES)
     return run(parse_tree(data), ctx)
 
 
@@ -93,3 +98,29 @@ def test_damage_leaves_the_original_entity_unchanged(state):
     working = tx.context.state.get("npc.goblin")
     assert working is not original
     assert working.number("hp") == 2
+
+
+def test_reaching_zero_hp_adds_defeated(state):
+    ctx = context(state)
+
+    [result] = run_data(hit("npc.goblin", 7), ctx)
+
+    assert result.data["defeated"] is True
+    assert ctx.state.get("npc.goblin").has_tag(DEFEATED)
+
+
+def test_above_zero_hp_is_not_defeated(state):
+    ctx = context(state)
+
+    run_data(hit("npc.goblin", 6), ctx)
+
+    assert not ctx.state.get("npc.goblin").has_tag(DEFEATED)
+
+
+def test_a_defeated_target_is_refused(state):
+    ctx = context(state)
+    run_data(hit("npc.goblin", 7), ctx)
+
+    refusal = refused(ctx, "damage", target="npc.goblin", amount=1)
+
+    assert refusal.refusal.reason == "already_defeated"

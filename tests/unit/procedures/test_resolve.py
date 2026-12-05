@@ -1,0 +1,66 @@
+import pytest
+
+from tabletop_gm.core.dice import Dice
+from tabletop_gm.core.outcome import Verdict
+from tabletop_gm.core.transaction import TurnTransaction
+from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.effects.interpreter import TreeRefused, outcomes_in, run
+from tabletop_gm.effects.tree import BadTree, parse_tree
+from tests.unit.effects.helpers import entity, make_state
+from tests.unit.procedures.helpers import RULES, context, resolve
+
+
+def state():
+    return make_state(entity("pc.hero"))
+
+
+def test_automatic_succeeds_without_rolling():
+    dice = Dice(seed=1)
+    ctx = context(state(), dice)
+
+    run(parse_tree(resolve("automatic", actor="pc.hero")), ctx)
+
+    [outcome] = outcomes_in(ctx)
+    assert outcome.outcome == Verdict.SUCCESS
+    assert outcome.rolls == () and dice.rolled == []
+
+
+def test_automatic_refuses_an_unknown_target():
+    with pytest.raises(TreeRefused) as refused:
+        run(
+            parse_tree(
+                resolve("automatic", actor="pc.hero", target="npc.nobody")
+            ),
+            context(state(), Dice(seed=1)),
+        )
+
+    assert refused.value.refusal.reason == "unknown_target"
+
+
+def test_an_unknown_procedure_is_refused():
+    with pytest.raises(TreeRefused) as refused:
+        run(
+            parse_tree(resolve("haggle", actor="pc.hero")),
+            context(state(), Dice(seed=1)),
+        )
+
+    assert refused.value.refusal.reason == "unknown_procedure"
+
+
+def test_a_tree_with_no_procedure_runner_refuses_resolve_nodes():
+    ctx = EffectContext.within(
+        TurnTransaction(state(), Dice(seed=1)).context, RULES
+    )
+
+    with pytest.raises(TreeRefused) as refused:
+        run(parse_tree(resolve("automatic", actor="pc.hero")), ctx)
+
+    assert refused.value.refusal.reason == "unknown_procedure"
+
+
+def test_a_resolve_node_needs_both_branches():
+    tree = resolve("automatic", actor="pc.hero")
+    del tree["on_failure"]
+
+    with pytest.raises(BadTree, match="on_failure"):
+        parse_tree(tree)

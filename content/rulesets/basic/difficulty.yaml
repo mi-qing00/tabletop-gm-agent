@@ -1,0 +1,17 @@
+# The difficulty a check must meet (ADR 0001). Each formula is a list of
+# terms that are added up. Inputs come from the check: `circumstance` (a
+# circumstance label) and `opposed_by` (the skill's opposing ability).
+
+# Against a target: 10 + its opposing ability modifier + its attitude
+# modifier + the circumstance modifier.
+opposed:
+  - const: 10
+  - ability_mod: {of: target, ability: {input: opposed_by}}
+  - table: {set: attitude, key: {of: target, attribute: attitude}}
+  - table: {set: circumstance, key: {input: circumstance}}
+
+# Against the situation: a fixed base set by the circumstance
+# (favourable 10, standard 15, desperate 20).
+unopposed:
+  - const: 15
+  - table: {set: circumstance, key: {input: circumstance}}

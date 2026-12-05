@@ -1,0 +1,5 @@
+id: item.sword
+kind: item
+name: a plain sword
+attributes: {price: 10, damage: "1d8", finesse: false}
+notes: ["Old but sharp; Odo wants ten coins for it."]

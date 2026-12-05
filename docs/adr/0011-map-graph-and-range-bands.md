@@ -1,6 +1,6 @@
 # 0011. Map: a location graph with range bands
 
-- Status: accepted
+- Status: superseded by ADR 0023 (exits) and ADR 0028 (scenes and positions)
 - Date: 2026-12-05
 
 ## Context

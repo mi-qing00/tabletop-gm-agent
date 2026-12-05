@@ -1,60 +1,45 @@
-"""The procedure interface and registry.
+"""The procedure interface, its registry, and the runner the engine supplies.
 
-Outcome levels start at two; criticals are hooks (ADR 0008).
+Outcome levels start at two; criticals are a flag (ADR 0008).
 """
 
-from collections.abc import Callable
-from enum import StrEnum
+from collections.abc import Callable, Mapping
 from typing import Any, ClassVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from tabletop_gm.core.context import Context
 from tabletop_gm.core.registry import Registry
+from tabletop_gm.effects.base import Refusal, check_hostile_params
+from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.effects.resolution import Resolved
+
+NATURAL_1 = 1
+"""A d20 showing this is a critical failure, whatever the total."""
 
 
-class Outcome(StrEnum):
-    """How an uncertain action turned out."""
-
-    SUCCESS = "success"
-    FAILURE = "failure"
-
-
-class Resolution(BaseModel):
-    """What a procedure decided, with every number shown for the log.
+class Procedure[P: BaseModel]:
+    """A recipe for settling an uncertain action.
 
     Attributes:
-        outcome: Success or failure.
-        critical: A natural 20 on a success or a natural 1 on a failure.
-        rolls: The dice rolled.
-        total: The roll plus modifiers.
-        difficulty: The number to meet.
-        working: The sum spelled out, e.g.
-            "d20 17 + 3 (cha) vs 10 + 3 (wis) + 5 (hostile) = 18".
+        name: The registered name.
+        categories: Labels such as "hostile", read by combat and policy
+            checks.
+        Params: The model its parameters are validated against.
     """
 
-    outcome: Outcome
-    critical: bool = False
-    rolls: list[int]
-    total: int
-    difficulty: int
-    working: str
-
-
-class Procedure:
-    """A recipe for settling an uncertain action."""
-
     name: ClassVar[str]
+    categories: ClassVar[frozenset[str]] = frozenset()
+    Params: type[P]
 
-    def resolve(self, ctx: Context, ruling: dict[str, Any]) -> Resolution:
-        """Settles a ruling.
+    def resolve(self, ctx: EffectContext, params: P) -> Resolved | Refusal:
+        """Settles the action.
 
         Args:
-            ctx: The turn's context; supplies the dice.
-            ruling: The adjudicator's labelled ruling.
+            ctx: The turn's context; supplies the dice and the ruleset.
+            params: Validated parameters.
 
         Returns:
-            The resolution.
+            The decision, or why the procedure refuses.
 
         Raises:
             NotImplementedError: Subclasses must override this.
@@ -62,22 +47,79 @@ class Procedure:
         raise NotImplementedError
 
 
-PROCEDURES: Registry[Procedure] = Registry("procedure")
+# Any: the registry holds procedures with different parameter models.
+PROCEDURES: Registry[Procedure[Any]] = Registry("procedure")
 
 
-def procedure[P: Procedure](name: str) -> Callable[[type[P]], type[P]]:
+def procedure[P: Procedure[Any]](
+    name: str, categories: frozenset[str] = frozenset()
+) -> Callable[[type[P]], type[P]]:
     """Returns a class decorator that registers a procedure under `name`.
 
     Args:
-        name: The label rulings use for this procedure.
+        name: The name `Resolve` nodes use.
+        categories: Labels such as "hostile".
 
     Returns:
-        The decorator.
+        The decorator. It raises ValueError if the procedure is hostile and
+        its params have no `target` field.
     """
 
     def register(cls: type[P]) -> type[P]:
-        PROCEDURES.add(name, cls())
+        check_hostile_params("procedure", name, categories, cls.Params)
         cls.name = name
+        cls.categories = categories
+        PROCEDURES.add(name, cls())
         return cls
 
     return register
+
+
+class ProcedureTable:
+    """Runs registered procedures for the interpreter.
+
+    Design: the engine passes this to the interpreter, which cannot import
+    procedures itself (ADR 0007).
+    """
+
+    def __init__(
+        self, procedures: Registry[Procedure[Any]] = PROCEDURES
+    ) -> None:
+        """Creates the runner.
+
+        Args:
+            procedures: The procedures to run; the shared registry by
+                default.
+        """
+        self._procedures = procedures
+
+    def resolve(
+        self,
+        name: str,
+        params: Mapping[str, Any],
+        ctx: EffectContext,
+    ) -> Resolved | Refusal:
+        """Validates the parameters and runs the procedure.
+
+        Args:
+            name: The procedure.
+            params: Its parameters.
+            ctx: The turn's context.
+
+        Returns:
+            Its decision, or an `unknown_procedure` or `bad_params`
+            refusal, or the procedure's own refusal.
+        """
+        if name not in self._procedures:
+            return Refusal(
+                reason="unknown_procedure",
+                message=f"no procedure named {name!r}",
+            )
+        handler = self._procedures.get(name)
+        try:
+            validated: BaseModel = handler.Params.model_validate(dict(params))
+        except ValidationError as error:
+            return Refusal(
+                reason="bad_params", message=str(error.errors()[0]["msg"])
+            )
+        return handler.resolve(ctx, validated)

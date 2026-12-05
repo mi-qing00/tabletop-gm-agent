@@ -1,2 +1,9 @@
 id: basic
-version: "0.1"
+version: "0.2"
+# Proficiency bonus by character level (ADR 0021). Levels 1 to 20.
+proficiency:
+  - {levels: [1, 4], bonus: 2}
+  - {levels: [5, 8], bonus: 3}
+  - {levels: [9, 12], bonus: 4}
+  - {levels: [13, 16], bonus: 5}
+  - {levels: [17, 20], bonus: 6}

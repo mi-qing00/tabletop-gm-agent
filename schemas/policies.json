@@ -1,0 +1,11 @@
+{
+  "additionalProperties": {
+    "enum": [
+      "forbid",
+      "allow",
+      "allow_with_consequences"
+    ],
+    "type": "string"
+  },
+  "type": "object"
+}
