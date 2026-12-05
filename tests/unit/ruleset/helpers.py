@@ -24,10 +24,16 @@ def ruleset(**changes: Any) -> Ruleset:
             ),
         },
         "labels": {
-            "circumstance": {"favourable": {"description": "helps"}},
+            "circumstance": {
+                "labels": {
+                    "favourable": {"description": "helps", "modifier": -5}
+                }
+            },
             "attitude": {
-                "hostile": {"description": "h"},
-                "friendly": {"description": "f"},
+                "labels": {
+                    "hostile": {"description": "h", "modifier": 5},
+                    "friendly": {"description": "f", "modifier": -2},
+                }
             },
         },
     }

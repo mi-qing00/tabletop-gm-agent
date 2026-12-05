@@ -3,10 +3,11 @@
 Design: a content error fails at load, never mid-game (ADR 0009).
 """
 
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
 from tabletop_gm.core.ids import EntityRef
@@ -55,11 +56,85 @@ class TagDef(BaseModel):
 
 
 class LabelDef(BaseModel):
-    """One label in labels.yaml. Its numbers arrive in milestone 2."""
+    """One label in labels.yaml.
+
+    Design: the numbers stay in the ruleset; models see only names and
+    descriptions (ADR 0001).
+
+    Attributes:
+        description: Shown to models.
+        modifier: For inbound labels: added to a difficulty.
+        min: For outbound labels: the lowest value it covers; None if open.
+        max: For outbound labels: the highest value it covers; None if open.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     description: str
+    modifier: int | None = None
+    min: int | None = None
+    max: int | None = None
+
+    @property
+    def is_inbound(self) -> bool:
+        """Whether this label carries a modifier rather than a range."""
+        return self.modifier is not None
+
+
+class Measure(StrEnum):
+    """What an outbound set's ranges are measured in."""
+
+    VALUE = "value"
+    PERCENT = "percent"
+    """A percentage of a maximum, rounded up."""
+
+
+class LabelSet(BaseModel):
+    """A set of labels: inbound (modifiers) or outbound (ranges).
+
+    Attributes:
+        measure: For outbound sets: how values are measured. None for an
+            inbound set.
+        labels: The labels by name, in scale order (outbound: highest
+            first).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    measure: Measure | None = None
+    labels: dict[str, LabelDef] = Field(min_length=1)
+
+    @property
+    def is_inbound(self) -> bool:
+        """Whether models choose from this set (it has no measure)."""
+        return self.measure is None
+
+
+def _threshold_problem(labels: dict[str, LabelDef]) -> str | None:
+    """Describes a gap, overlap or misordering in outbound ranges."""
+    entries = list(labels.items())
+    for index, (name, label) in enumerate(entries):
+        if label.is_inbound:
+            return f"label '{name}' has a modifier, not a range"
+        is_first, is_last = index == 0, index == len(entries) - 1
+        if label.max is None and not is_first:
+            return f"label '{name}' needs a max; only the first may omit it"
+        if label.min is None and not is_last:
+            return f"label '{name}' needs a min; only the last may omit it"
+        if (
+            label.min is not None
+            and label.max is not None
+            and label.min > label.max
+        ):
+            return f"label '{name}' has min above max"
+        if not is_first:
+            above_name, above = entries[index - 1]
+            assert above.min is not None and label.max is not None
+            if label.max >= above.min:
+                return f"labels '{above_name}' and '{name}' overlap"
+            if label.max + 1 < above.min:
+                return f"there is a gap between '{name}' and '{above_name}'"
+    return None
 
 
 class RulesetInfo(BaseModel):
@@ -84,7 +159,7 @@ class Ruleset(BaseModel):
         version: Stamped on events.
         abilities: Ability names every character needs.
         tags: Tag definitions by name.
-        labels: Label sets by name; each set's labels in scale order.
+        labels: Label sets by name.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -93,9 +168,25 @@ class Ruleset(BaseModel):
     version: str
     abilities: list[str]
     tags: dict[str, TagDef]
-    labels: dict[str, dict[str, LabelDef]] = Field(
-        default_factory=dict[str, dict[str, LabelDef]]
-    )
+    labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
+
+    @model_validator(mode="after")
+    def _check_label_sets(self) -> Self:
+        for name, label_set in self.labels.items():
+            if label_set.is_inbound:
+                bad = [
+                    n for n, d in label_set.labels.items() if not d.is_inbound
+                ]
+                if bad:
+                    raise ValueError(
+                        f"label set '{name}' has no measure, so every label "
+                        f"needs a modifier; {bad} have none"
+                    )
+                continue
+            problem = _threshold_problem(label_set.labels)
+            if problem is not None:
+                raise ValueError(f"label set '{name}': {problem}")
+        return self
 
     def label_set(self, name: str) -> list[str]:
         """Returns the labels of one set, in order.
@@ -106,7 +197,8 @@ class Ruleset(BaseModel):
         Returns:
             Its labels, or an empty list if the ruleset has no such set.
         """
-        return list(self.labels.get(name, {}))
+        found = self.labels.get(name)
+        return list(found.labels) if found is not None else []
 
 
 class WorldInfo(BaseModel):
@@ -166,7 +258,7 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
     "ruleset": TypeAdapter(RulesetInfo),
     "abilities": TypeAdapter(list[str]),
     "tags": TypeAdapter(dict[str, TagDef]),
-    "labels": TypeAdapter(dict[str, dict[str, LabelDef]]),
+    "labels": TypeAdapter(dict[str, LabelSet]),
 }
 """The model of each file in a ruleset folder, by file name without .yaml."""
 
