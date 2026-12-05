@@ -1,5 +1,202 @@
 {
   "$defs": {
+    "ActorHas": {
+      "additionalProperties": false,
+      "description": "Holds when the actor carries an item.",
+      "properties": {
+        "actor_has": {
+          "$ref": "#/$defs/ActorHasSpec"
+        }
+      },
+      "required": [
+        "actor_has"
+      ],
+      "title": "ActorHas",
+      "type": "object"
+    },
+    "ActorHasSpec": {
+      "additionalProperties": false,
+      "description": "The body of an `actor_has` condition.\n\nAttributes:\n    item: The item the actor must carry.",
+      "properties": {
+        "item": {
+          "title": "Item",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "title": "ActorHasSpec",
+      "type": "object"
+    },
+    "ActorIs": {
+      "additionalProperties": false,
+      "description": "Holds only for one entity.",
+      "properties": {
+        "actor_is": {
+          "$ref": "#/$defs/ActorIsSpec"
+        }
+      },
+      "required": [
+        "actor_is"
+      ],
+      "title": "ActorIs",
+      "type": "object"
+    },
+    "ActorIsSpec": {
+      "additionalProperties": false,
+      "description": "The body of an `actor_is` condition.\n\nAttributes:\n    entity: The only entity that qualifies.",
+      "properties": {
+        "entity": {
+          "title": "Entity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "title": "ActorIsSpec",
+      "type": "object"
+    },
+    "AllOf": {
+      "additionalProperties": false,
+      "description": "Holds when every part holds.",
+      "properties": {
+        "all": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/AttributeIs"
+              },
+              {
+                "$ref": "#/$defs/ActorHas"
+              },
+              {
+                "$ref": "#/$defs/HasTag"
+              },
+              {
+                "$ref": "#/$defs/ActorIs"
+              },
+              {
+                "$ref": "#/$defs/AllOf"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/NotCondition"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "All",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all"
+      ],
+      "title": "AllOf",
+      "type": "object"
+    },
+    "AnyOf": {
+      "additionalProperties": false,
+      "description": "Holds when at least one part holds.",
+      "properties": {
+        "any": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/AttributeIs"
+              },
+              {
+                "$ref": "#/$defs/ActorHas"
+              },
+              {
+                "$ref": "#/$defs/HasTag"
+              },
+              {
+                "$ref": "#/$defs/ActorIs"
+              },
+              {
+                "$ref": "#/$defs/AllOf"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/NotCondition"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Any",
+          "type": "array"
+        }
+      },
+      "required": [
+        "any"
+      ],
+      "title": "AnyOf",
+      "type": "object"
+    },
+    "AttributeIs": {
+      "additionalProperties": false,
+      "description": "Holds when an entity's attribute has a value.",
+      "properties": {
+        "attribute": {
+          "$ref": "#/$defs/AttributeSpec"
+        }
+      },
+      "required": [
+        "attribute"
+      ],
+      "title": "AttributeIs",
+      "type": "object"
+    },
+    "AttributeSpec": {
+      "additionalProperties": false,
+      "description": "The body of an `attribute` condition.\n\nAttributes:\n    entity: Whose attribute.\n    name: The attribute's name.\n    equals: The value it must have.",
+      "properties": {
+        "entity": {
+          "anyOf": [
+            {
+              "const": "actor",
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Entity"
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Equals"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity",
+        "name",
+        "equals"
+      ],
+      "title": "AttributeSpec",
+      "type": "object"
+    },
     "Controller": {
       "description": "Who decides what a character does.\n\nThere is no hard-coded player: more players means more entities.",
       "enum": [
@@ -8,6 +205,109 @@
       ],
       "title": "Controller",
       "type": "string"
+    },
+    "Exit": {
+      "additionalProperties": false,
+      "description": "A way out of a location.\n\nDesign: exits are objects with a shared condition, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.",
+      "properties": {
+        "blocked_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocked By"
+        },
+        "requires": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/AttributeIs"
+                },
+                {
+                  "$ref": "#/$defs/ActorHas"
+                },
+                {
+                  "$ref": "#/$defs/HasTag"
+                },
+                {
+                  "$ref": "#/$defs/ActorIs"
+                },
+                {
+                  "$ref": "#/$defs/AllOf"
+                },
+                {
+                  "$ref": "#/$defs/AnyOf"
+                },
+                {
+                  "$ref": "#/$defs/NotCondition"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requires"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "title": "Exit",
+      "type": "object"
+    },
+    "HasTag": {
+      "additionalProperties": false,
+      "description": "Holds when an entity carries a tag.",
+      "properties": {
+        "has_tag": {
+          "$ref": "#/$defs/HasTagSpec"
+        }
+      },
+      "required": [
+        "has_tag"
+      ],
+      "title": "HasTag",
+      "type": "object"
+    },
+    "HasTagSpec": {
+      "additionalProperties": false,
+      "description": "The body of a `has_tag` condition.\n\nAttributes:\n    entity: Who must carry the tag.\n    tag: The tag's name.",
+      "properties": {
+        "entity": {
+          "anyOf": [
+            {
+              "const": "actor",
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Entity"
+        },
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity",
+        "tag"
+      ],
+      "title": "HasTagSpec",
+      "type": "object"
     },
     "Kind": {
       "description": "What sort of thing an entity is.",
@@ -19,6 +319,43 @@
       ],
       "title": "Kind",
       "type": "string"
+    },
+    "NotCondition": {
+      "additionalProperties": false,
+      "description": "Holds when its part does not.",
+      "properties": {
+        "not": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AttributeIs"
+            },
+            {
+              "$ref": "#/$defs/ActorHas"
+            },
+            {
+              "$ref": "#/$defs/HasTag"
+            },
+            {
+              "$ref": "#/$defs/ActorIs"
+            },
+            {
+              "$ref": "#/$defs/AllOf"
+            },
+            {
+              "$ref": "#/$defs/AnyOf"
+            },
+            {
+              "$ref": "#/$defs/NotCondition"
+            }
+          ],
+          "title": "Not"
+        }
+      },
+      "required": [
+        "not"
+      ],
+      "title": "NotCondition",
+      "type": "object"
     },
     "Provenance": {
       "description": "Whether an entity was written by an author or generated in play.",
@@ -70,7 +407,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    kind: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    inventory: Ids of the items a character carries (ADR 0022).\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.",
+  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    kind: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    inventory: Ids of the items a character carries (ADR 0022).\n    exits: For locations: ways out, by direction (ADR 0023).\n    proficiencies: For characters: skills they are proficient in.\n    behaviour: For GM-controlled creatures: the registered behaviour\n        that decides their combat turns (ADR 0025).\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.",
   "properties": {
     "attributes": {
       "additionalProperties": {
@@ -89,6 +426,18 @@
       "title": "Attributes",
       "type": "object"
     },
+    "behaviour": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Behaviour"
+    },
     "controller": {
       "anyOf": [
         {
@@ -99,6 +448,13 @@
         }
       ],
       "default": null
+    },
+    "exits": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Exit"
+      },
+      "title": "Exits",
+      "type": "object"
     },
     "id": {
       "title": "Id",
@@ -138,6 +494,14 @@
       },
       "title": "Policies",
       "type": "object"
+    },
+    "proficiencies": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Proficiencies",
+      "type": "array"
     },
     "provenance": {
       "$ref": "#/$defs/Provenance",

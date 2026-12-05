@@ -118,6 +118,38 @@ class GameState(BaseModel):
         """
         return self.get(entity_id).relations.get(LOCATION)
 
+    def holder_of(self, item_id: str) -> str | None:
+        """Returns the character whose inventory holds an item.
+
+        Design: an item is in exactly one place, so this one scan answers
+        "who holds this?" (ADR 0022).
+
+        Args:
+            item_id: The item.
+
+        Returns:
+            The holder's id, or None if no inventory holds it.
+        """
+        for entity in self.entities.values():
+            if item_id in entity.inventory:
+                return entity.id
+        return None
+
+    def where_is(self, item_id: str) -> str | None:
+        """Returns where an item is: its holder, or else its location.
+
+        Args:
+            item_id: The item.
+
+        Returns:
+            The holding character's id, else the item's location, else
+            None.
+
+        Raises:
+            UnknownEntity: If no entity has this id.
+        """
+        return self.holder_of(item_id) or self.location_of(item_id)
+
     def band_between(self, first: str, second: str) -> Band:
         """Returns the range band between two entities in the same location.
 

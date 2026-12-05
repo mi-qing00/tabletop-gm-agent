@@ -17,7 +17,12 @@ def ruleset(**changes: Any) -> Ruleset:
     data: dict[str, Any] = {
         "id": "basic",
         "version": "0",
+        "proficiency": [
+            {"levels": [1, 4], "bonus": 2},
+            {"levels": [5, 20], "bonus": 3},
+        ],
         "abilities": ["str"],
+        "skills": {"athletics": {"ability": "str", "opposed_by": "str"}},
         "tags": {
             "protected": TagDef(
                 description="kept safe", grants_policy={"hostile": "forbid"}

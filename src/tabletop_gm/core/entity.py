@@ -18,14 +18,15 @@ from pydantic import (
     PlainSerializer,
 )
 
+from tabletop_gm.core.conditions import Condition
 from tabletop_gm.core.ids import EntityRef
 
 Attribute = int | str | bool
 
 LOCATION = "location"
 """The relation naming the location an entity is in."""
-EXIT_PREFIX = "exit_"
-"""Relations starting with this lead from a location to another one."""
+WIELDING = "wielding"
+"""The relation naming the item a character fights with (ADR 0021)."""
 
 PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
 """What a policy allows: refuse, allow, or allow but with consequences."""
@@ -68,6 +69,32 @@ Policies = Annotated[
     Mapping[str, PolicyValue],
     AfterValidator(freeze),
     PlainSerializer(dict, return_type=dict[str, PolicyValue]),
+]
+
+
+class Exit(BaseModel):
+    """A way out of a location.
+
+    Design: exits are objects with a shared condition, so a closed gate or a
+    locked door is content only (ADR 0023).
+
+    Attributes:
+        to: The location it leads to.
+        requires: What must hold for someone to pass; None if always open.
+        blocked_by: The entity in the way when `requires` fails, if any.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    to: EntityRef
+    requires: Condition | None = None
+    blocked_by: EntityRef | None = None
+
+
+Exits = Annotated[
+    Mapping[str, Exit],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, Exit]),
 ]
 
 
@@ -126,6 +153,10 @@ class Entity(BaseModel):
         notes: Free text read by agents, never by rules.
         relations: Named links to other entities, such as location.
         inventory: Ids of the items a character carries (ADR 0022).
+        exits: For locations: ways out, by direction (ADR 0023).
+        proficiencies: For characters: skills they are proficient in.
+        behaviour: For GM-controlled creatures: the registered behaviour
+            that decides their combat turns (ADR 0025).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.
     """
@@ -141,6 +172,9 @@ class Entity(BaseModel):
     notes: tuple[str, ...] = ()
     relations: Relations = Field(default_factory=_no_entries)
     inventory: tuple[EntityRef, ...] = ()
+    exits: Exits = Field(default_factory=_no_entries)
+    proficiencies: tuple[str, ...] = ()
+    behaviour: str | None = None
     policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
 

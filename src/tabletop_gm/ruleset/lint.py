@@ -13,7 +13,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from tabletop_gm.core.conditions import Condition, names_in
-from tabletop_gm.core.entity import EXIT_PREFIX, LOCATION, Controller, Kind
+from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, Kind
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.ruleset.content import (
     ATTITUDE,
@@ -23,6 +23,7 @@ from tabletop_gm.ruleset.content import (
     load_ruleset,
     load_world,
 )
+from tabletop_gm.ruleset.stats import LEVEL
 
 LintRule = Callable[[Ruleset, World], list[str]]
 """A check: takes the loaded ruleset and world, returns one line per problem."""
@@ -196,24 +197,64 @@ def _location_ids(world: World) -> set[str]:
     }
 
 
-def _is_exit(relation: str) -> bool:
-    return relation.startswith(EXIT_PREFIX)
-
-
 @lint_rule("exits_lead_to_locations")
 def check_exit_targets(ruleset: Ruleset, world: World) -> list[str]:
-    """Reports an exit that points to an entity that isn't a location.
-
-    Targets that don't exist at all are left to `unknown_relation_targets`.
-    """
+    """Reports an exit to an unknown entity or to something not a location."""
     ids = {loaded.entity.id for loaded in world.entities}
     locations = _location_ids(world)
+    found: list[str] = []
+    for loaded in world.entities:
+        for direction, way in loaded.entity.exits.items():
+            if way.to not in ids:
+                found.append(
+                    f"{loaded.path}: exit '{direction}' points to unknown "
+                    f"entity '{way.to}'"
+                )
+            elif way.to not in locations:
+                found.append(
+                    f"{loaded.path}: exit '{direction}' points to "
+                    f"'{way.to}', which is not a location"
+                )
+    return found
+
+
+@lint_rule("exits_only_on_locations")
+def check_exit_owners(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports exits on something that isn't a location."""
     return [
-        f"{loaded.path}: exit '{relation}' points to '{target}', which is "
-        "not a location"
+        f"{loaded.path}: only locations have exits"
         for loaded in world.entities
-        for relation, target in loaded.entity.relations.items()
-        if _is_exit(relation) and target in ids and target not in locations
+        if loaded.entity.exits and loaded.entity.kind != Kind.LOCATION
+    ]
+
+
+@lint_rule("exit_blockers_exist")
+def check_exit_blockers(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports an exit `blocked_by` an entity that doesn't exist."""
+    ids = {loaded.entity.id for loaded in world.entities}
+    return [
+        f"{loaded.path}: exit '{direction}' is blocked_by unknown entity "
+        f"'{way.blocked_by}'"
+        for loaded in world.entities
+        for direction, way in loaded.entity.exits.items()
+        if way.blocked_by is not None and way.blocked_by not in ids
+    ]
+
+
+@lint_rule("exit_conditions")
+def check_exit_conditions(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports names an exit's `requires` condition doesn't define."""
+    return [
+        problem
+        for loaded in world.entities
+        for direction, way in loaded.entity.exits.items()
+        if way.requires is not None
+        for problem in condition_problems(
+            way.requires,
+            f"{loaded.path}: exit '{direction}'",
+            ruleset,
+            world,
+        )
     ]
 
 
@@ -239,22 +280,115 @@ def check_exits_two_way(ruleset: Ruleset, world: World) -> list[str]:
     Exits to non-locations are left to `exits_lead_to_locations`.
     """
     exits = {
-        loaded.entity.id: {
-            target
-            for relation, target in loaded.entity.relations.items()
-            if _is_exit(relation)
-        }
+        loaded.entity.id: {way.to for way in loaded.entity.exits.values()}
         for loaded in world.entities
         if loaded.entity.kind == Kind.LOCATION
     }
     return [
-        f"{WARNING}{loaded.path}: exit '{relation}' leads to '{target}', "
+        f"{WARNING}{loaded.path}: exit '{direction}' leads to '{way.to}', "
         f"which has no exit back to '{loaded.entity.id}'"
         for loaded in world.entities
-        for relation, target in loaded.entity.relations.items()
-        if _is_exit(relation)
-        and target in exits
-        and loaded.entity.id not in exits[target]
+        for direction, way in loaded.entity.exits.items()
+        if way.to in exits and loaded.entity.id not in exits[way.to]
+    ]
+
+
+@lint_rule("inventories_hold_items")
+def check_inventory_entries(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports an inventory entry that isn't a known item."""
+    kinds = {loaded.entity.id: loaded.entity.kind for loaded in world.entities}
+    return [
+        f"{loaded.path}: inventory holds '{item}', which is not an item"
+        for loaded in world.entities
+        for item in loaded.entity.inventory
+        if kinds.get(item) != Kind.ITEM
+    ]
+
+
+@lint_rule("items_in_one_place")
+def check_items_placed_once(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports an item in no place, or in more than one (ADR 0022).
+
+    A place is one character's inventory or one location.
+    """
+    found: list[str] = []
+    for loaded in world.entities:
+        item = loaded.entity
+        if item.kind != Kind.ITEM:
+            continue
+        places = [
+            f"the inventory of '{other.entity.id}'"
+            for other in world.entities
+            for held in other.entity.inventory
+            if held == item.id
+        ]
+        location = item.relations.get(LOCATION)
+        if location is not None:
+            places.append(f"location '{location}'")
+        if not places:
+            found.append(
+                f"{loaded.path}: item '{item.id}' is in no inventory and "
+                "no location"
+            )
+        elif len(places) > 1:
+            found.append(
+                f"{loaded.path}: item '{item.id}' is in more than one "
+                f"place: {', '.join(places)}"
+            )
+    return found
+
+
+@lint_rule("wielding_is_carried")
+def check_wielding(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a `wielding` relation to an item the wielder doesn't carry."""
+    return [
+        f"{loaded.path}: '{loaded.entity.id}' wields '{item}', which is not "
+        "in its inventory"
+        for loaded in world.entities
+        if (item := loaded.entity.relations.get(WIELDING)) is not None
+        and item not in loaded.entity.inventory
+    ]
+
+
+@lint_rule("known_proficiencies")
+def check_proficiencies(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a proficiency in a skill that skills.yaml doesn't define."""
+    return [
+        f"{loaded.path}: proficiency '{skill}' is not a skill in the "
+        "ruleset's skills.yaml"
+        for loaded in world.entities
+        for skill in loaded.entity.proficiencies
+        if skill not in ruleset.skills
+    ]
+
+
+@lint_rule("level_in_table")
+def check_levels(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a level outside the ruleset's proficiency table."""
+    levels = ruleset.levels
+    found: list[str] = []
+    for loaded in world.entities:
+        level = loaded.entity.attributes.get(LEVEL)
+        if level is None:
+            continue
+        if isinstance(level, bool) or not isinstance(level, int):
+            found.append(f"{loaded.path}: level {level!r} is not a number")
+        elif level not in levels:
+            found.append(
+                f"{loaded.path}: level {level} is outside "
+                f"{levels.start} to {levels.stop - 1}"
+            )
+    return found
+
+
+@lint_rule("skills_use_known_abilities")
+def check_skill_abilities(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a skill whose ability or opposing ability is unknown."""
+    return [
+        f"skills.yaml: skill '{name}' uses unknown ability '{ability}'"
+        for name, skill in ruleset.skills.items()
+        for ability in (skill.ability, skill.opposed_by)
+        if ability not in ruleset.abilities
     ]
 
 
@@ -266,6 +400,9 @@ def condition_problems(
 ) -> list[str]:
     """Reports names in a condition that the content doesn't define.
 
+    Entities, items and tags must exist, and an entity whose attribute a
+    condition tests must have that attribute (ADR 0023).
+
     Design: conditions are shared by exits, actions and policies, so every
     rule that finds one in content checks it with this function (ADR 0023).
 
@@ -276,9 +413,10 @@ def condition_problems(
         world: The world, for entity and item ids.
 
     Returns:
-        One line per unknown entity, item or tag, starting with `where`.
+        One line per problem, starting with `where`.
     """
-    kinds = {loaded.entity.id: loaded.entity.kind for loaded in world.entities}
+    entities = {loaded.entity.id: loaded.entity for loaded in world.entities}
+    kinds = {entity_id: entity.kind for entity_id, entity in entities.items()}
     names = names_in(condition)
     found = [
         f"{where}: condition names unknown entity '{entity}'"
@@ -295,6 +433,12 @@ def condition_problems(
         "the ruleset's tags.yaml"
         for tag in sorted(names.tags)
         if tag not in ruleset.tags
+    ]
+    found += [
+        f"{where}: condition tests '{entity}.{name}', which '{entity}' "
+        "does not have"
+        for entity, name in sorted(names.attributes)
+        if entity in entities and name not in entities[entity].attributes
     ]
     return found
 

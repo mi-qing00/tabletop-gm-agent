@@ -1,0 +1,28 @@
+{
+  "$defs": {
+    "SkillDef": {
+      "additionalProperties": false,
+      "description": "A skill in skills.yaml.\n\nAttributes:\n    ability: The ability the skill uses.\n    opposed_by: The ability a target resists it with in opposed checks.",
+      "properties": {
+        "ability": {
+          "title": "Ability",
+          "type": "string"
+        },
+        "opposed_by": {
+          "title": "Opposed By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ability",
+        "opposed_by"
+      ],
+      "title": "SkillDef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/SkillDef"
+  },
+  "type": "object"
+}

@@ -137,36 +137,83 @@ def _threshold_problem(labels: dict[str, LabelDef]) -> str | None:
     return None
 
 
+class ProficiencyBand(BaseModel):
+    """One row of the proficiency table: a range of levels and its bonus.
+
+    Attributes:
+        levels: The first and last level of the range, inclusive.
+        bonus: The proficiency bonus at those levels.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    levels: tuple[int, int]
+    bonus: int
+
+
+class SkillDef(BaseModel):
+    """A skill in skills.yaml.
+
+    Attributes:
+        ability: The ability the skill uses.
+        opposed_by: The ability a target resists it with in opposed checks.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    ability: str
+    opposed_by: str
+
+
 class RulesetInfo(BaseModel):
     """A ruleset's ruleset.yaml.
 
     Attributes:
         id: The ruleset's id, named by worlds.
         version: Stamped on events.
+        proficiency: The proficiency bonus by level, lowest levels first,
+            with no gaps (ADR 0021).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     version: str
+    proficiency: list[ProficiencyBand] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_levels_contiguous(self) -> Self:
+        expected = self.proficiency[0].levels[0]
+        for band in self.proficiency:
+            first, last = band.levels
+            if first != expected or last < first:
+                raise ValueError(
+                    f"proficiency table: levels {list(band.levels)} should "
+                    f"start at {expected} and not end before they start"
+                )
+            expected = last + 1
+        return self
+
+    @property
+    def levels(self) -> range:
+        """Every level the proficiency table covers."""
+        return range(
+            self.proficiency[0].levels[0], self.proficiency[-1].levels[1] + 1
+        )
 
 
-class Ruleset(BaseModel):
-    """A ruleset: abilities, tag definitions and label sets.
+class Ruleset(RulesetInfo):
+    """A ruleset: its ruleset.yaml plus abilities, skills, tags and labels.
 
     Attributes:
-        id: The ruleset's id, named by worlds.
-        version: Stamped on events.
         abilities: Ability names every character needs.
+        skills: Skill definitions by name.
         tags: Tag definitions by name.
         labels: Label sets by name.
     """
 
-    model_config = ConfigDict(extra="forbid")
-
-    id: str
-    version: str
     abilities: list[str]
+    skills: dict[str, SkillDef] = Field(default_factory=dict[str, SkillDef])
     tags: dict[str, TagDef]
     labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
 
@@ -257,6 +304,7 @@ class World(BaseModel):
 RULESET_FILES: dict[str, TypeAdapter[Any]] = {
     "ruleset": TypeAdapter(RulesetInfo),
     "abilities": TypeAdapter(list[str]),
+    "skills": TypeAdapter(dict[str, SkillDef]),
     "tags": TypeAdapter(dict[str, TagDef]),
     "labels": TypeAdapter(dict[str, LabelSet]),
 }

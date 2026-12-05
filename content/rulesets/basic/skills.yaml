@@ -1,0 +1,20 @@
+# Each skill's ability, and the ability a target resists it with in an
+# opposed check (ADR 0021).
+acrobatics: {ability: dex, opposed_by: dex}
+animal_handling: {ability: wis, opposed_by: wis}
+arcana: {ability: int, opposed_by: int}
+athletics: {ability: str, opposed_by: str}
+deception: {ability: cha, opposed_by: wis}
+history: {ability: int, opposed_by: int}
+insight: {ability: wis, opposed_by: cha}
+intimidation: {ability: cha, opposed_by: wis}
+investigation: {ability: int, opposed_by: dex}
+medicine: {ability: wis, opposed_by: con}
+nature: {ability: int, opposed_by: int}
+perception: {ability: wis, opposed_by: dex}
+performance: {ability: cha, opposed_by: wis}
+persuasion: {ability: cha, opposed_by: wis}
+religion: {ability: int, opposed_by: int}
+sleight_of_hand: {ability: dex, opposed_by: wis}
+stealth: {ability: dex, opposed_by: wis}
+survival: {ability: wis, opposed_by: wis}

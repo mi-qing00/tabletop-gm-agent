@@ -2,4 +2,5 @@ id: loc.cave
 kind: location
 name: the cave
 notes: ["Low and dark; it smells of smoke and stolen bacon."]
-relations: {exit_west: loc.gate_road}
+exits:
+  west: {to: loc.gate_road}

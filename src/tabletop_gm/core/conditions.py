@@ -8,7 +8,7 @@ question, so conditions are defined once and evaluated by one function
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Annotated, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Literal, cast
 
 from pydantic import (
     BaseModel,
@@ -22,7 +22,10 @@ from pydantic import (
 )
 
 from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.state import GameState
+
+if TYPE_CHECKING:
+    # Only for annotations: state imports entity, which imports this module.
+    from tabletop_gm.core.state import GameState
 
 ACTOR = "actor"
 """Stands for whoever is acting, wherever a condition names an entity."""
@@ -223,7 +226,7 @@ def _subject(entity: str, actor: str) -> str:
 
 
 def evaluate(
-    condition: Condition, state: GameState, actor: str
+    condition: Condition, state: "GameState", actor: str
 ) -> ConditionResult:
     """Evaluates a condition against the state, for one actor.
 
@@ -289,11 +292,15 @@ class Names:
         entities: Entity ids (not `actor`).
         items: Item ids the actor must carry.
         tags: Tag names.
+        attributes: (entity, attribute) pairs, excluding the actor's.
     """
 
     entities: set[str] = field(default_factory=set[str])
     items: set[str] = field(default_factory=set[str])
     tags: set[str] = field(default_factory=set[str])
+    attributes: set[tuple[str, str]] = field(
+        default_factory=set[tuple[str, str]]
+    )
 
 
 def parts(condition: Condition) -> Iterator[Condition]:
@@ -330,6 +337,8 @@ def names_in(condition: Condition) -> Names:
         match part:
             case AttributeIs(attribute=spec):
                 names.entities.add(spec.entity)
+                if spec.entity != ACTOR:
+                    names.attributes.add((spec.entity, spec.name))
             case ActorHas(actor_has=spec):
                 names.items.add(spec.item)
             case HasTag(has_tag=spec):
