@@ -5,9 +5,36 @@ recorded, so a saved turn replays with exactly the same results (ADR 0006).
 """
 
 import random
+import re
 from dataclasses import dataclass, field
 
 D20_SIDES = 20
+
+# "2d6+1": count, sides and an optional signed modifier.
+_NOTATION = re.compile(r"^(\d+)d(\d+)([+-]\d+)?$")
+_DOUBLED = 2
+
+
+@dataclass(frozen=True)
+class NotationRoll:
+    """The result of rolling dice notation such as "2d6+1".
+
+    Attributes:
+        notation: What was rolled.
+        dice: Each die's value, in order.
+        modifier: The fixed part, e.g. +1.
+        doubled: Whether the number of dice was doubled (a critical hit).
+    """
+
+    notation: str
+    dice: tuple[int, ...]
+    modifier: int
+    doubled: bool = False
+
+    @property
+    def total(self) -> int:
+        """The dice plus the modifier."""
+        return sum(self.dice) + self.modifier
 
 
 class DiceExhausted(RuntimeError):
@@ -68,3 +95,35 @@ class Dice:
             The rolled value, between 1 and 20.
         """
         return self.roll(D20_SIDES)
+
+    def roll_notation(
+        self, notation: str, *, double_dice: bool = False
+    ) -> NotationRoll:
+        """Rolls dice notation such as "1d8" or "2d6+1".
+
+        Args:
+            notation: Count, "d", sides, then an optional +N or -N.
+            double_dice: Roll twice as many dice (the modifier is not
+                doubled), as on a critical hit (ADR 0021).
+
+        Returns:
+            Each die and the modifier.
+
+        Raises:
+            ValueError: If the notation is malformed.
+        """
+        match = _NOTATION.match(notation.replace(" ", ""))
+        if match is None:
+            raise ValueError(
+                f"bad dice notation {notation!r}; expected e.g. 2d6+1"
+            )
+        count, sides = int(match[1]), int(match[2])
+        if double_dice:
+            count *= _DOUBLED
+        dice = tuple(self.roll(sides) for _ in range(count))
+        return NotationRoll(
+            notation=notation,
+            dice=dice,
+            modifier=int(match[3] or 0),
+            doubled=double_dice,
+        )

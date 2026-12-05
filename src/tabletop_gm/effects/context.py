@@ -7,39 +7,16 @@ nodes. It shares the transaction's working state, dice and event list, so
 commit and rollback still cover everything (ADR 0005).
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING
 
 from tabletop_gm.core.context import Context
 from tabletop_gm.ruleset.content import Ruleset
 from tabletop_gm.ruleset.translate import Translator
 
-
-class ProcedureRunner(Protocol):
-    """Runs a named procedure for the interpreter.
-
-    Design: procedures sit above effects (ADR 0007), so the interpreter
-    reaches them only through this interface, supplied by the engine.
-    """
-
-    def resolve(
-        self,
-        name: str,
-        params: Mapping[str, Any],
-        ctx: "EffectContext",
-    ) -> Any:
-        """Runs a procedure.
-
-        Args:
-            name: The procedure, e.g. "check".
-            params: Its parameters, from the `Resolve` node.
-            ctx: The turn's context.
-
-        Returns:
-            A `Resolved` (see effects/resolution.py) or a `Refusal`.
-        """
-        ...
+if TYPE_CHECKING:
+    # Only for annotations: resolution imports this module.
+    from tabletop_gm.effects.resolution import ProcedureRunner
 
 
 @dataclass(kw_only=True)
@@ -53,7 +30,7 @@ class EffectContext(Context):
     """
 
     ruleset: Ruleset
-    procedures: ProcedureRunner | None = None
+    procedures: "ProcedureRunner | None" = None
     translator: Translator = field(init=False)
 
     def __post_init__(self) -> None:
@@ -65,7 +42,7 @@ class EffectContext(Context):
         cls,
         turn: Context,
         ruleset: Ruleset,
-        procedures: ProcedureRunner | None = None,
+        procedures: "ProcedureRunner | None" = None,
     ) -> "EffectContext":
         """Wraps a transaction's context, sharing its state and events.
 
