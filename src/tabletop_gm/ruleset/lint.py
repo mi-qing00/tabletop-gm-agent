@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from tabletop_gm.core.entity import Controller, Kind
+from tabletop_gm.core.entity import EXIT_PREFIX, LOCATION, Controller, Kind
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.ruleset.content import (
     ATTITUDE,
@@ -25,6 +25,9 @@ from tabletop_gm.ruleset.content import (
 
 LintRule = Callable[[Ruleset, World], list[str]]
 """A check: takes the loaded ruleset and world, returns one line per problem."""
+
+WARNING = "warning: "
+"""Prefix of a problem that is reported but does not fail the lint."""
 
 # Design: each check is a small registered function, tested on its own
 # (ADR 0018).
@@ -184,6 +187,76 @@ def check_attitude_scale(ruleset: Ruleset, world: World) -> list[str]:
     return found
 
 
+def _location_ids(world: World) -> set[str]:
+    return {
+        loaded.entity.id
+        for loaded in world.entities
+        if loaded.entity.kind == Kind.LOCATION
+    }
+
+
+def _is_exit(relation: str) -> bool:
+    return relation.startswith(EXIT_PREFIX)
+
+
+@lint_rule("exits_lead_to_locations")
+def check_exit_targets(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports an exit that points to an entity that isn't a location.
+
+    Targets that don't exist at all are left to `unknown_relation_targets`.
+    """
+    ids = {loaded.entity.id for loaded in world.entities}
+    locations = _location_ids(world)
+    return [
+        f"{loaded.path}: exit '{relation}' points to '{target}', which is "
+        "not a location"
+        for loaded in world.entities
+        for relation, target in loaded.entity.relations.items()
+        if _is_exit(relation) and target in ids and target not in locations
+    ]
+
+
+@lint_rule("location_is_a_location")
+def check_location_targets(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a `location` relation to something that isn't a location."""
+    ids = {loaded.entity.id for loaded in world.entities}
+    locations = _location_ids(world)
+    found: list[str] = []
+    for loaded in world.entities:
+        target = loaded.entity.relations.get(LOCATION)
+        if target is not None and target in ids and target not in locations:
+            found.append(
+                f"{loaded.path}: location '{target}' is not a location"
+            )
+    return found
+
+
+@lint_rule("exits_are_two_way")
+def check_exits_two_way(ruleset: Ruleset, world: World) -> list[str]:
+    """Warns about an exit with no exit back from where it leads.
+
+    Exits to non-locations are left to `exits_lead_to_locations`.
+    """
+    exits = {
+        loaded.entity.id: {
+            target
+            for relation, target in loaded.entity.relations.items()
+            if _is_exit(relation)
+        }
+        for loaded in world.entities
+        if loaded.entity.kind == Kind.LOCATION
+    }
+    return [
+        f"{WARNING}{loaded.path}: exit '{relation}' leads to '{target}', "
+        f"which has no exit back to '{loaded.entity.id}'"
+        for loaded in world.entities
+        for relation, target in loaded.entity.relations.items()
+        if _is_exit(relation)
+        and target in exits
+        and loaded.entity.id not in exits[target]
+    ]
+
+
 def lint(content: Path) -> list[str]:
     """Lints every world in a content folder.
 
@@ -191,7 +264,8 @@ def lint(content: Path) -> list[str]:
         content: The content folder, holding rulesets/ and worlds/.
 
     Returns:
-        One line per problem; empty if the content is clean.
+        One line per problem, warnings included (they start with
+        `WARNING`); empty if the content is clean.
     """
     try:
         world_dirs = sorted(
@@ -216,14 +290,21 @@ def main(argv: list[str] | None = None) -> int:
         argv: Arguments; defaults to sys.argv[1:].
 
     Returns:
-        The exit code: 1 if there are problems, else 0.
+        The exit code: 1 if there are problems other than warnings, else 0.
     """
     args = sys.argv[1:] if argv is None else argv
     found = lint(Path(args[0] if args else "content"))
     for line in found:
         print(line)
-    print(f"{len(found)} problem(s)" if found else "content OK")
-    return 1 if found else 0
+    errors = [line for line in found if not line.startswith(WARNING)]
+    warnings = len(found) - len(errors)
+    if errors:
+        print(f"{len(errors)} problem(s)")
+    elif warnings:
+        print(f"content OK ({warnings} warning(s))")
+    else:
+        print("content OK")
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

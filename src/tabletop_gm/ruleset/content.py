@@ -8,7 +8,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from tabletop_gm.core.entity import Entity, PolicyValue
+from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
+from tabletop_gm.core.ids import EntityRef
+from tabletop_gm.core.state import Band, GameState
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
@@ -112,6 +114,20 @@ class LoadedEntity(BaseModel):
     path: Path
 
 
+class StartingBand(BaseModel):
+    """One entry of bands.yaml: the band between two entities at the start.
+
+    Attributes:
+        between: The two entity ids, in any order.
+        band: The range band between them.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    between: tuple[EntityRef, EntityRef]
+    band: Band
+
+
 class World(BaseModel):
     """A loaded world.
 
@@ -119,10 +135,12 @@ class World(BaseModel):
         info: Its world.yaml.
         entities: Its entities and their files.
         policies: World default policies from the optional policies.yaml.
+        bands: Starting range bands from the optional bands.yaml.
     """
 
     info: WorldInfo
     entities: list[LoadedEntity]
+    bands: list[StartingBand] = Field(default_factory=list[StartingBand])
     policies: dict[str, PolicyValue] = Field(
         default_factory=dict[str, PolicyValue]
     )
@@ -152,15 +170,62 @@ def load_world(folder: Path) -> World:
 
     Returns:
         The validated world.
+
+    Raises:
+        ValueError: If a starting band names an unknown entity or two
+            entities in different locations.
     """
     info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
     entities = [
         LoadedEntity(entity=Entity.model_validate(load_yaml(path)), path=path)
         for path in sorted((folder / "entities").glob("*.yaml"))
     ]
-    policies_file = folder / "policies.yaml"
-    # Any: validated by the World schema below.
-    policies: Any = {}
-    if policies_file.exists():
-        policies = load_yaml(policies_file)
-    return World(info=info, entities=entities, policies=policies)
+    world = World.model_validate(
+        {
+            "info": info,
+            "entities": entities,
+            "policies": _load_optional(folder / "policies.yaml", {}),
+            "bands": _load_optional(folder / "bands.yaml", []),
+        }
+    )
+    _check_bands(world, folder / "bands.yaml")
+    return world
+
+
+def _load_optional(path: Path, default: Any) -> Any:
+    # Any: optional files are validated by the caller's schema.
+    return load_yaml(path) if path.exists() else default
+
+
+def _check_bands(world: World, path: Path) -> None:
+    locations = {
+        loaded.entity.id: loaded.entity.relations.get(LOCATION)
+        for loaded in world.entities
+    }
+    for entry in world.bands:
+        first, second = entry.between
+        for entity_id in entry.between:
+            if entity_id not in locations:
+                raise ValueError(f"{path}: unknown entity '{entity_id}'")
+        if locations[first] is None or locations[first] != locations[second]:
+            raise ValueError(
+                f"{path}: '{first}' and '{second}' are not in the same "
+                "location, so they have no range band"
+            )
+
+
+def initial_state(world: World) -> GameState:
+    """Builds the state a game in this world starts from.
+
+    Args:
+        world: The loaded world.
+
+    Returns:
+        Turn 0, with every entity and the starting range bands.
+    """
+    state = GameState()
+    for loaded in world.entities:
+        state.add(loaded.entity)
+    for entry in world.bands:
+        state.set_band(*entry.between, entry.band)
+    return state

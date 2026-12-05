@@ -22,6 +22,11 @@ from tabletop_gm.core.ids import EntityRef
 
 Attribute = int | str | bool
 
+LOCATION = "location"
+"""The relation naming the location an entity is in."""
+EXIT_PREFIX = "exit_"
+"""Relations starting with this lead from a location to another one."""
+
 PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
 """What a policy allows: refuse, allow, or allow but with consequences."""
 
