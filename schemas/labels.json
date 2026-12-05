@@ -1,0 +1,26 @@
+{
+  "$defs": {
+    "LabelDef": {
+      "additionalProperties": false,
+      "description": "One label in labels.yaml. Its numbers arrive in milestone 2.",
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "LabelDef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": {
+    "additionalProperties": {
+      "$ref": "#/$defs/LabelDef"
+    },
+    "type": "object"
+  },
+  "type": "object"
+}

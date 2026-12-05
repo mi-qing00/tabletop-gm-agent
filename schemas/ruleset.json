@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "version"
+  ],
+  "title": "RulesetInfo",
+  "type": "object"
+}

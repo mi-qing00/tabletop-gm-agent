@@ -74,6 +74,35 @@ uv run gm-lint content/      # check the YAML content: prints "content OK"
 
 All six must pass before a commit; CI runs the same checks on every push and pull request.
 
+## Editing content
+
+Content is strict YAML: a repeated key is an error, and only `true` and `false` are booleans
+(`yes`, `no`, `on` and `off` stay strings). Each file is checked against a Pydantic model, exported
+as JSON Schema in [`schemas/`](schemas/). After changing a content model, regenerate them (a test
+fails until you do):
+
+```bash
+uv run python -m tabletop_gm.ruleset.schemas
+```
+
+For autocomplete and inline errors while editing, install a YAML language server (in VS Code, the
+Red Hat YAML extension) and map the schemas to the files, for example in `.vscode/settings.json`:
+
+```json
+{
+  "yaml.schemas": {
+    "schemas/entity.json": "content/worlds/*/entities/*.yaml",
+    "schemas/world.json": "content/worlds/*/world.yaml",
+    "schemas/bands.json": "content/worlds/*/bands.yaml",
+    "schemas/policies.json": "content/worlds/*/policies.yaml",
+    "schemas/ruleset.json": "content/rulesets/*/ruleset.yaml",
+    "schemas/abilities.json": "content/rulesets/*/abilities.yaml",
+    "schemas/tags.json": "content/rulesets/*/tags.yaml",
+    "schemas/labels.json": "content/rulesets/*/labels.yaml"
+  }
+}
+```
+
 ## Adding an effect
 
 ```python

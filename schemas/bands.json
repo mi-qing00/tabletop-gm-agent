@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "Band": {
+      "description": "Rough distance between two entities in the same location.\n\nDesign: space is a location graph with range bands, not a grid, because\nmodels reason well about labels and badly about coordinates (ADR 0011).",
+      "enum": [
+        "engaged",
+        "near",
+        "far"
+      ],
+      "title": "Band",
+      "type": "string"
+    },
+    "StartingBand": {
+      "additionalProperties": false,
+      "description": "One entry of bands.yaml: the band between two entities at the start.\n\nAttributes:\n    between: The two entity ids, in any order.\n    band: The range band between them.",
+      "properties": {
+        "band": {
+          "$ref": "#/$defs/Band"
+        },
+        "between": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Between",
+          "type": "array"
+        }
+      },
+      "required": [
+        "between",
+        "band"
+      ],
+      "title": "StartingBand",
+      "type": "object"
+    }
+  },
+  "items": {
+    "$ref": "#/$defs/StartingBand"
+  },
+  "type": "array"
+}

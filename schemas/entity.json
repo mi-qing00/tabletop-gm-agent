@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "Controller": {
+      "description": "Who decides what a character does.\n\nThere is no hard-coded player: more players means more entities.",
+      "enum": [
+        "player",
+        "gm"
+      ],
+      "title": "Controller",
+      "type": "string"
+    },
+    "Kind": {
+      "description": "What sort of thing an entity is.",
+      "enum": [
+        "character",
+        "item",
+        "location",
+        "feature"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "Provenance": {
+      "description": "Whether an entity was written by an author or generated in play.",
+      "enum": [
+        "authored",
+        "generated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Tag": {
+      "additionalProperties": false,
+      "description": "A named effect on an entity, e.g. charmed by the player until turn 14.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_turn: The last turn it lasts, if limited.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "until_turn": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until Turn"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Tag",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    kind: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.",
+  "properties": {
+    "attributes": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "title": "Attributes",
+      "type": "object"
+    },
+    "controller": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Controller"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/Kind"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "notes": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "policies": {
+      "additionalProperties": {
+        "enum": [
+          "forbid",
+          "allow",
+          "allow_with_consequences"
+        ],
+        "type": "string"
+      },
+      "title": "Policies",
+      "type": "object"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance",
+      "default": "authored"
+    },
+    "relations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Relations",
+      "type": "object"
+    },
+    "tags": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Tag"
+      },
+      "title": "Tags",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name"
+  ],
+  "title": "Entity",
+  "type": "object"
+}

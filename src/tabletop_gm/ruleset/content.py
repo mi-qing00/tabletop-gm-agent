@@ -6,7 +6,7 @@ Design: a content error fails at load, never mid-game (ADR 0009).
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
 from tabletop_gm.core.ids import EntityRef
@@ -60,6 +60,20 @@ class LabelDef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     description: str
+
+
+class RulesetInfo(BaseModel):
+    """A ruleset's ruleset.yaml.
+
+    Attributes:
+        id: The ruleset's id, named by worlds.
+        version: Stamped on events.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    version: str
 
 
 class Ruleset(BaseModel):
@@ -146,8 +160,28 @@ class World(BaseModel):
     )
 
 
+# Design: each content file is validated by one model, and that model is the
+# contract, exported as JSON Schema for editors (ADR 0020).
+RULESET_FILES: dict[str, TypeAdapter[Any]] = {
+    "ruleset": TypeAdapter(RulesetInfo),
+    "abilities": TypeAdapter(list[str]),
+    "tags": TypeAdapter(dict[str, TagDef]),
+    "labels": TypeAdapter(dict[str, dict[str, LabelDef]]),
+}
+"""The model of each file in a ruleset folder, by file name without .yaml."""
+
+WORLD_FILES: dict[str, TypeAdapter[Any]] = {
+    "world": TypeAdapter(WorldInfo),
+    "entity": TypeAdapter(Entity),
+    "bands": TypeAdapter(list[StartingBand]),
+    "policies": TypeAdapter(dict[str, PolicyValue]),
+}
+"""The model of each file in a world folder. "entity" is any file in
+entities/."""
+
+
 def load_ruleset(folder: Path) -> Ruleset:
-    """Loads a ruleset folder.
+    """Loads a ruleset folder, validating each file against its model.
 
     Args:
         folder: For example content/rulesets/basic.
@@ -156,9 +190,12 @@ def load_ruleset(folder: Path) -> Ruleset:
         The validated ruleset.
     """
     data: dict[str, Any] = {}
-    for name in ("ruleset", "abilities", "tags", "labels"):
-        loaded = load_yaml(folder / f"{name}.yaml")
-        data.update(loaded if name == "ruleset" else {name: loaded})
+    for name, model in RULESET_FILES.items():
+        loaded = model.validate_python(load_yaml(folder / f"{name}.yaml"))
+        if isinstance(loaded, RulesetInfo):
+            data.update(loaded.model_dump())
+        else:
+            data[name] = loaded
     return Ruleset.model_validate(data)
 
 
