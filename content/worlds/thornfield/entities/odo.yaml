@@ -7,4 +7,3 @@ tags: [{name: protected}]
 notes:
   - "A wiry trader in a patched green coat. Sells what he has; never gives it away."
 relations: {location: loc.square}
-policies: {hostile: forbid}

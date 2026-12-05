@@ -1,1 +1,4 @@
-"""Loading ruleset and world content from YAML, the content linter, and (later) the translation layer."""
+"""Ruleset and world content: YAML loading and the content linter.
+
+The translation layer between labels and numbers is added later.
+"""

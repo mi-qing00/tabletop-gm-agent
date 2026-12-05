@@ -1,16 +1,79 @@
-"""Every thing in the game is one Entity. Kinds differ by their attributes, not by subclass.
+"""Every thing in the game is one Entity.
 
-Entities hold data only. All behaviour lives in effects, so each rule exists in one place.
+Design: kinds differ by their attributes, not by subclass, and entities hold
+data only. All behaviour lives in effects, so each rule exists in one place
+(ADR 0009).
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
+from types import MappingProxyType
+from typing import Annotated, Any, Literal, Never, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+)
 
 from tabletop_gm.core.ids import EntityRef
 
+Attribute = int | str | bool
+
+LOCATION = "location"
+"""The relation naming the location an entity is in."""
+EXIT_PREFIX = "exit_"
+"""Relations starting with this lead from a location to another one."""
+
+PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
+"""What a policy allows: refuse, allow, or allow but with consequences."""
+
+
+def freeze[K, V](mapping: Mapping[K, V]) -> Mapping[K, V]:
+    """Returns a read-only copy of a mapping.
+
+    Args:
+        mapping: Any mapping.
+
+    Returns:
+        A read-only view of a private copy, so the original can't change it.
+    """
+    return MappingProxyType(dict(mapping))
+
+
+# Shared by every entity without attributes, relations or policies.
+_EMPTY: Mapping[str, Never] = MappingProxyType({})
+
+
+def _no_entries() -> Mapping[str, Never]:
+    # A factory, because Pydantic deep-copies plain defaults.
+    return _EMPTY
+
+
+# Design: entity collections are read-only so state changes only through
+# effects that return copies (ADR 0014). Serialised as plain dicts.
+Attributes = Annotated[
+    Mapping[str, Attribute],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, Attribute]),
+]
+Relations = Annotated[
+    Mapping[str, EntityRef],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, str]),
+]
+Policies = Annotated[
+    Mapping[str, PolicyValue],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, PolicyValue]),
+]
+
 
 class Kind(StrEnum):
+    """What sort of thing an entity is."""
+
     CHARACTER = "character"
     ITEM = "item"
     LOCATION = "location"
@@ -18,21 +81,32 @@ class Kind(StrEnum):
 
 
 class Controller(StrEnum):
-    """Who decides what a character does. No hard-coded player: more players = more entities."""
+    """Who decides what a character does.
+
+    There is no hard-coded player: more players means more entities.
+    """
 
     PLAYER = "player"
     GM = "gm"
 
 
 class Provenance(StrEnum):
+    """Whether an entity was written by an author or generated in play."""
+
     AUTHORED = "authored"
     GENERATED = "generated"
 
 
 class Tag(BaseModel):
-    """A named effect on an entity, e.g. charmed by the player until turn 14."""
+    """A named effect on an entity, e.g. charmed by the player until turn 14.
 
-    model_config = ConfigDict(frozen=True)
+    Attributes:
+        name: The tag's name, defined in the ruleset's tags.yaml.
+        source: The entity that caused it, if any.
+        until_turn: The last turn it lasts, if limited.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     source: EntityRef | None = None
@@ -40,25 +114,97 @@ class Tag(BaseModel):
 
 
 class Entity(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """A character, item, location or feature.
+
+    Attributes:
+        id: Unique id such as "npc.odo".
+        kind: What sort of thing it is.
+        name: The name shown to players.
+        controller: Who controls it; characters only.
+        attributes: Numbers and labels such as hp, str and attitude.
+        tags: Named effects on it.
+        notes: Free text read by agents, never by rules.
+        relations: Named links to other entities, such as location.
+        policies: Per-entity policy overrides.
+        provenance: Authored or generated.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: EntityRef
     kind: Kind
     name: str
-    controller: Controller | None = None  # characters only
-    attributes: dict[str, int | str | bool] = Field(default_factory=dict[str, int | str | bool])
-    tags: list[Tag] = Field(default_factory=list[Tag])
-    notes: list[str] = Field(default_factory=list[str])  # read by agents, never by rules
-    relations: dict[str, EntityRef] = Field(default_factory=dict[str, EntityRef])
-    policies: dict[str, str] = Field(default_factory=dict[str, str])
+    controller: Controller | None = None
+    attributes: Attributes = Field(default_factory=_no_entries)
+    tags: tuple[Tag, ...] = ()
+    notes: tuple[str, ...] = ()
+    relations: Relations = Field(default_factory=_no_entries)
+    policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
 
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
+        """Returns this entity itself.
+
+        Design: an immutable entity can be shared, so copying a state shares
+        its entities instead of copying them (ADR 0014).
+
+        Args:
+            memo: Unused; part of the deepcopy protocol.
+
+        Returns:
+            This entity.
+        """
+        return self
+
+    def with_attributes(self, **changes: Attribute) -> Self:
+        """Returns a copy with some attributes set.
+
+        Args:
+            **changes: Attributes to set or replace.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        merged = freeze({**self.attributes, **changes})
+        return self.model_copy(update={"attributes": merged})
+
+    def with_tags(self, *tags: Tag) -> Self:
+        """Returns a copy whose tags are exactly `tags`.
+
+        Args:
+            *tags: The new tags, in order.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        return self.model_copy(update={"tags": tuple(tags)})
+
     def number(self, attribute: str, default: int = 0) -> int:
-        """An integer attribute (hp, str, ac ...). Booleans are not numbers here."""
+        """Returns an integer attribute such as hp, str or ac.
+
+        Args:
+            attribute: The attribute's name.
+            default: Value to use if the attribute is absent.
+
+        Returns:
+            The attribute's value.
+
+        Raises:
+            TypeError: If the value is not an integer. Booleans are not
+                numbers here.
+        """
         value = self.attributes.get(attribute, default)
         if isinstance(value, bool) or not isinstance(value, int):
             raise TypeError(f"{self.id}.{attribute} is not a number: {value!r}")
         return value
 
     def has_tag(self, name: str) -> bool:
+        """Returns whether the entity carries a tag with this name.
+
+        Args:
+            name: The tag name.
+
+        Returns:
+            True if any of its tags has this name.
+        """
         return any(tag.name == name for tag in self.tags)

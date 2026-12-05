@@ -36,3 +36,13 @@ def test_the_command_exits_non_zero_on_problems(tmp_path, capsys):
     (content / "worlds/thornfield/entities/square.yaml").unlink()
     assert main([str(content)]) == 1
     assert "problem(s)" in capsys.readouterr().out
+
+
+def test_a_duplicate_key_in_content_is_reported(tmp_path):
+    content = copy_content(tmp_path)
+    odo = content / "worlds/thornfield/entities/odo.yaml"
+    odo.write_text(odo.read_text() + "name: Bob\n")
+
+    [problem] = lint(content)
+
+    assert "odo.yaml" in problem and "'name' appears twice" in problem

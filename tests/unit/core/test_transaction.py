@@ -6,7 +6,8 @@ from tabletop_gm.core.transaction import TurnTransaction
 
 def test_commit_returns_the_new_state_and_leaves_the_old_untouched(state):
     tx = TurnTransaction(state, Dice(seed=1))
-    tx.context.state.get("npc.goblin").attributes["hp"] = 3
+    goblin = tx.context.state.get("npc.goblin")
+    tx.context.state.replace(goblin.with_attributes(hp=3))
     tx.context.record("effect.damage", {"target": "npc.goblin"})
     done = tx.commit()
     assert done.state.get("npc.goblin").attributes["hp"] == 3
@@ -17,7 +18,8 @@ def test_commit_returns_the_new_state_and_leaves_the_old_untouched(state):
 
 def test_rollback_discards_everything(state):
     tx = TurnTransaction(state, Dice(seed=1))
-    tx.context.state.get("npc.goblin").attributes["hp"] = 0
+    goblin = tx.context.state.get("npc.goblin")
+    tx.context.state.replace(goblin.with_attributes(hp=0))
     assert tx.rollback() is state
     assert state.get("npc.goblin").attributes["hp"] == 7
 

@@ -1,0 +1,52 @@
+import pytest
+
+from tabletop_gm.core.entity import Entity, Kind
+from tabletop_gm.core.state import Band, DifferentLocations, GameState
+
+
+def place(state: GameState, entity_id: str, location: str | None) -> None:
+    relations = {"location": location} if location else {}
+    state.add(
+        Entity(
+            id=entity_id,
+            kind=Kind.CHARACTER,
+            name=entity_id,
+            relations=relations,
+        )
+    )
+
+
+@pytest.fixture
+def square() -> GameState:
+    state = GameState()
+    place(state, "pc.hero", "loc.square")
+    place(state, "npc.odo", "loc.square")
+    place(state, "npc.goblin", "loc.cave")
+    place(state, "npc.ghost", None)
+    return state
+
+
+def test_an_unset_band_is_far(square):
+    assert square.band_between("pc.hero", "npc.odo") == Band.FAR
+
+
+def test_bands_are_symmetric(square):
+    square.set_band("npc.odo", "pc.hero", Band.ENGAGED)
+
+    assert square.band_between("pc.hero", "npc.odo") == Band.ENGAGED
+    assert square.band_between("npc.odo", "pc.hero") == Band.ENGAGED
+
+
+def test_different_locations_have_no_band(square):
+    with pytest.raises(DifferentLocations, match=r"loc\.square.*loc\.cave"):
+        square.band_between("pc.hero", "npc.goblin")
+
+
+def test_an_entity_with_no_location_has_no_band(square):
+    with pytest.raises(DifferentLocations, match="no location"):
+        square.band_between("npc.ghost", "pc.hero")
+
+
+def test_a_band_cannot_be_set_across_locations(square):
+    with pytest.raises(DifferentLocations):
+        square.set_band("pc.hero", "npc.goblin", Band.NEAR)
