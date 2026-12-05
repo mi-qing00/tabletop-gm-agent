@@ -6,7 +6,8 @@ plans only say what to do.
 
 | Plan | Milestone | Status |
 | --- | --- | --- |
-| [m1.5-foundation.md](m1.5-foundation.md) | Foundation hardening | done: [PR #1](https://github.com/mi-qing00/tabletop-gm-agent/pull/1) |
+| [m1.5-foundation.md](m1.5-foundation.md) | Foundation hardening | done (merge its PR before M2) |
+| [m2-engine.md](m2-engine.md) | Engine | ready |
 
 A plan is finished when every acceptance criterion has a test, all six checks pass, and the pull
 request lists how each task was met.

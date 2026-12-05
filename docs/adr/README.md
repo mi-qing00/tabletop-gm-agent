@@ -23,5 +23,14 @@ A decision is never edited away; a later ADR supersedes it and says so.
 | [0016](0016-ids-and-duplicate-keys.md) | Duplicate keys are rejected; the engine mints generated ids |
 | [0017](0017-code-style.md) | Google Python style, enforced by ruff |
 | [0018](0018-registry-class.md) | One Registry class for every registry |
+| [0019](0019-workflow-interface.md) | The turn workflow is an interface |
+| [0020](0020-content-format.md) | Content is strict YAML; Pydantic models are the contract |
+| [0021](0021-characters-levels-and-weapons.md) | Characters: levels, proficiency and weapons |
+| [0022](0022-items-inventories-and-coins.md) | Items, inventories and coins |
+| [0023](0023-exits-and-conditions.md) | Exits are objects with conditions; conditions are shared |
+| [0024](0024-combat-turns.md) | Combat turns: initiative, a move and an action |
+| [0025](0025-monster-behaviours.md) | Monster turns come from scripted behaviours |
+| [0026](0026-engine-entry-point-and-outcomes.md) | One engine entry point; outcomes as a contract |
+| [0027](0027-action-bindings.md) | Authored actions bind parameters with structured terms |
 
 New ADR: copy [`template.md`](template.md) to the next number.
