@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.env
+saves/
+evals/reports/
+.DS_Store
+.import_linter_cache/

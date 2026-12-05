@@ -1,0 +1,38 @@
+import shutil
+from pathlib import Path
+
+from tabletop_gm.ruleset.lint import lint, main
+from tests.conftest import ROOT
+
+
+def test_shipped_content_is_clean():
+    assert lint(ROOT / "content") == []
+
+
+def copy_content(tmp_path: Path) -> Path:
+    target = tmp_path / "content"
+    shutil.copytree(ROOT / "content", target)
+    return target
+
+
+def test_a_misspelt_tag_is_reported_with_its_file(tmp_path):
+    content = copy_content(tmp_path)
+    odo = content / "worlds/thornfield/entities/odo.yaml"
+    odo.write_text(odo.read_text().replace("name: protected", "name: protectd"))
+    [problem] = lint(content)
+    assert "odo.yaml" in problem and "tag 'protectd' is not defined" in problem
+
+
+def test_an_unknown_relation_target_is_reported(tmp_path):
+    content = copy_content(tmp_path)
+    square = content / "worlds/thornfield/entities/square.yaml"
+    square.unlink()
+    problems = lint(content)
+    assert any("points to unknown entity 'loc.square'" in p for p in problems)
+
+
+def test_the_command_exits_non_zero_on_problems(tmp_path, capsys):
+    content = copy_content(tmp_path)
+    (content / "worlds/thornfield/entities/square.yaml").unlink()
+    assert main([str(content)]) == 1
+    assert "problem(s)" in capsys.readouterr().out

@@ -1,0 +1,7 @@
+# D&D-style ability scores. Modifiers are computed: (score - 10) // 2.
+- str
+- dex
+- con
+- int
+- wis
+- cha

@@ -1,0 +1,7 @@
+id: thornfield
+version: "0.1"
+ruleset: basic
+intro: >-
+  Thornfield has not slept well in weeks. Something slips through the village at night,
+  and folk whisper about a goblin in the cave past the eastern gate.
+goal: Stop the goblin that has been raiding Thornfield.

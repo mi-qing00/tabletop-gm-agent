@@ -1,0 +1,8 @@
+# Named effects entities can carry. Modifiers per tag are added in milestone 2.
+charmed:
+  description: "friendly towards the one who charmed it; will not attack them"
+enraged:
+  description: "furious; attacks the one who angered it on sight"
+  categories: [hostile]
+protected:
+  description: "the story needs this character; hostile actions against it are refused"

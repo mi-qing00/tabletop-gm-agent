@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - name: Style
+        run: uv run ruff check .
+      - name: Types
+        run: uv run pyright
+      - name: Layering
+        run: uv run lint-imports
+      - name: Content
+        run: uv run gm-lint content/
+      - name: Tests
+        run: uv run pytest
