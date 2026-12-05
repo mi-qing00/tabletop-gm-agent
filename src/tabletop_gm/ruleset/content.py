@@ -19,6 +19,7 @@ from pydantic import (
 from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.state import Band, GameState
+from tabletop_gm.ruleset.actions import ActionFile
 from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
@@ -214,6 +215,18 @@ class RulesetInfo(BaseModel):
         )
 
 
+class LoadedAction(BaseModel):
+    """An authored action plus the file it came from, for error messages.
+
+    Attributes:
+        action: The action.
+        path: Its file.
+    """
+
+    action: ActionFile
+    path: Path
+
+
 class Ruleset(RulesetInfo):
     """A ruleset: its ruleset.yaml plus abilities, skills, tags and labels.
 
@@ -224,6 +237,7 @@ class Ruleset(RulesetInfo):
         labels: Label sets by name.
         difficulty: The check difficulty formulas, if the ruleset has
             difficulty.yaml.
+        actions: Authored actions by name, from actions/*.yaml.
     """
 
     abilities: list[str]
@@ -231,6 +245,9 @@ class Ruleset(RulesetInfo):
     tags: dict[str, TagDef]
     labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
     difficulty: Difficulty | None = None
+    actions: dict[str, LoadedAction] = Field(
+        default_factory=dict[str, LoadedAction]
+    )
 
     @model_validator(mode="after")
     def _check_label_sets(self) -> Self:
@@ -326,6 +343,10 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
 }
 """The model of each file in a ruleset folder, by file name without .yaml."""
 
+ACTION_FILE: TypeAdapter[ActionFile] = TypeAdapter(ActionFile)
+"""The model of each file in a ruleset's actions/ folder."""
+ACTIONS_FOLDER = "actions"
+
 WORLD_FILES: dict[str, TypeAdapter[Any]] = {
     "world": TypeAdapter(WorldInfo),
     "entity": TypeAdapter(Entity),
@@ -355,7 +376,21 @@ def load_ruleset(folder: Path) -> Ruleset:
             data.update(loaded.model_dump())
         else:
             data[name] = loaded
+    data["actions"] = _load_actions(folder / ACTIONS_FOLDER)
     return Ruleset.model_validate(data)
+
+
+def _load_actions(folder: Path) -> dict[str, LoadedAction]:
+    actions: dict[str, LoadedAction] = {}
+    for path in sorted(folder.glob("*.yaml")):
+        action = validate_file(ACTION_FILE, path)
+        if action.name in actions:
+            raise ContentError(
+                f"{path}: action '{action.name}' is already defined in "
+                f"{actions[action.name].path}"
+            )
+        actions[action.name] = LoadedAction(action=action, path=path)
+    return actions
 
 
 def validate_file[T](model: TypeAdapter[T], path: Path) -> T:

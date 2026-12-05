@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from tabletop_gm.ruleset.content import RULESET_FILES, WORLD_FILES
+from tabletop_gm.ruleset.content import ACTION_FILE, RULESET_FILES, WORLD_FILES
 
 SCHEMA_DIR = Path("schemas")
 """Where the schemas are written, relative to the repository root."""
@@ -28,7 +28,11 @@ def content_schemas() -> dict[str, str]:
     Returns:
         File name (e.g. "entity.json") to its JSON text, ending in a newline.
     """
-    adapters: dict[str, TypeAdapter[Any]] = {**RULESET_FILES, **WORLD_FILES}
+    adapters: dict[str, TypeAdapter[Any]] = {
+        **RULESET_FILES,
+        "action": ACTION_FILE,
+        **WORLD_FILES,
+    }
     return {
         f"{name}.json": json.dumps(
             adapter.json_schema(), indent=_INDENT, sort_keys=True

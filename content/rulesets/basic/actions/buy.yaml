@@ -1,0 +1,17 @@
+# Pay an item's price to whoever holds it, then take it (ADR 0022, 0027).
+name: buy
+description: "pay the asking price for an item someone is selling"
+cost: action
+params: {actor: character, item: item}
+tree:
+  kind: sequence
+  steps:
+    - kind: effect
+      effect: pay
+      params:
+        payer: {param: actor}
+        payee: {holder_of: {param: item}}
+        amount: {param: item, attribute: price}
+    - kind: effect
+      effect: transfer
+      params: {item: {param: item}, to: {param: actor}}

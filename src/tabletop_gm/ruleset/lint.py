@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from tabletop_gm.core.conditions import Condition, names_in
 from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, Kind
 from tabletop_gm.core.registry import Registry
+from tabletop_gm.ruleset.actions import NAME, bindings_in, params_named
 from tabletop_gm.ruleset.content import (
     ATTITUDE,
     CIRCUMSTANCE,
@@ -390,6 +391,31 @@ def check_skill_abilities(ruleset: Ruleset, world: World) -> list[str]:
         for ability in (skill.ability, skill.opposed_by)
         if ability not in ruleset.abilities
     ]
+
+
+@lint_rule("action_bindings")
+def check_action_bindings(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a binding naming an undeclared parameter or a bad name.
+
+    Design: bindings are structured terms checked before play (ADR 0027).
+    """
+    found: list[str] = []
+    for loaded in ruleset.actions.values():
+        action = loaded.action
+        for binding in bindings_in(action.tree):
+            part = params_named(binding)
+            if part.param not in action.params:
+                found.append(
+                    f"{loaded.path}: binding names parameter "
+                    f"'{part.param}', which '{action.name}' does not declare"
+                )
+            for name in (part.attribute, part.relation):
+                if name is not None and not NAME.match(name):
+                    found.append(
+                        f"{loaded.path}: binding reads '{name}', which is "
+                        "not a valid attribute or relation name"
+                    )
+    return found
 
 
 def condition_problems(
