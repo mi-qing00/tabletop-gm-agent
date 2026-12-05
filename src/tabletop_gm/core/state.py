@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.entity import LOCATION, Entity
 
 _PAIR_SEPARATOR = "|"  # never part of an entity id
@@ -50,6 +51,7 @@ class GameState(BaseModel):
         entities: Every entity, by id.
         bands: Range bands by unordered pair (see `pair_key`). A pair with
             no stored band is `far`.
+        combat: The fight in progress, if any (ADR 0024).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -57,6 +59,7 @@ class GameState(BaseModel):
     turn: int = 0
     entities: dict[str, Entity] = Field(default_factory=dict[str, Entity])
     bands: dict[str, Band] = Field(default_factory=dict[str, Band])
+    combat: Combat | None = None
 
     def get(self, entity_id: str) -> Entity:
         """Returns the entity with the given id.
