@@ -4,20 +4,13 @@ Outcome levels start at two; criticals are hooks (ADR 0008).
 """
 
 from collections.abc import Callable
-from enum import StrEnum
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
 
 from tabletop_gm.core.context import Context
+from tabletop_gm.core.outcome import Verdict
 from tabletop_gm.core.registry import Registry
-
-
-class Outcome(StrEnum):
-    """How an uncertain action turned out."""
-
-    SUCCESS = "success"
-    FAILURE = "failure"
 
 
 class Resolution(BaseModel):
@@ -33,7 +26,7 @@ class Resolution(BaseModel):
             "d20 17 + 3 (cha) vs 10 + 3 (wis) + 5 (hostile) = 18".
     """
 
-    outcome: Outcome
+    outcome: Verdict
     critical: bool = False
     rolls: list[int]
     total: int

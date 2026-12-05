@@ -12,9 +12,22 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.entity import Entity
+from tabletop_gm.core.outcome import EffectResult
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.core.state import Band, UnknownEntity
 from tabletop_gm.effects.context import EffectContext
+
+__all__ = [
+    "EFFECTS",
+    "Applied",
+    "BandChange",
+    "Effect",
+    "EffectResult",
+    "Refusal",
+    "effect",
+    "lookup",
+    "parameter_schemas",
+]
 
 
 class Refusal(BaseModel):
@@ -51,21 +64,6 @@ class BandChange(BaseModel):
     first: str
     second: str
     band: Band | None
-
-
-class EffectResult(BaseModel):
-    """The structured record narrators and checkers read.
-
-    Modelled on Avrae's action attributes.
-
-    Attributes:
-        effect: Name of the effect that ran.
-        data: What it changed, e.g. hp before and after.
-    """
-
-    effect: str
-    # Any: each effect reports its own fields; they are only serialised.
-    data: dict[str, Any]
 
 
 class Applied(BaseModel):

@@ -6,9 +6,8 @@ registered with `@procedure`. Empty until milestone 2.
 
 from tabletop_gm.procedures.base import (
     PROCEDURES,
-    Outcome,
     Procedure,
     procedure,
 )
 
-__all__ = ["PROCEDURES", "Outcome", "Procedure", "procedure"]
+__all__ = ["PROCEDURES", "Procedure", "procedure"]

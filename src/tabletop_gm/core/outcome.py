@@ -4,9 +4,10 @@ Design: every number the engine adds up keeps its working, so a log line
 shows how a total was reached and the parts always sum to it (ADR 0001).
 """
 
-from typing import Self
+from enum import StrEnum
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class WorkingLine(BaseModel):
@@ -65,3 +66,97 @@ class Total(BaseModel):
             A new total; this one is unchanged.
         """
         return self.of(*self.working, *lines)
+
+
+class Verdict(StrEnum):
+    """How a resolution turned out.
+
+    Design: two outcome levels; criticals are a flag on top (ADR 0008).
+    """
+
+    SUCCESS = "success"
+    FAILURE = "failure"
+
+
+class EffectResult(BaseModel):
+    """The structured record of one effect, read by narrators and checkers.
+
+    Modelled on Avrae's action attributes. It lives in core so outcomes can
+    hold it (ADR 0007).
+
+    Attributes:
+        effect: Name of the effect that ran.
+        data: What it changed, e.g. hp before and after.
+    """
+
+    effect: str
+    # Any: each effect reports its own fields; they are only serialised.
+    data: dict[str, Any]
+
+
+class Working(BaseModel):
+    """The numbers behind a resolution.
+
+    Attributes:
+        roll: The roll and its modifiers.
+        difficulty: The number it had to meet.
+        damage: The damage dealt, on an attack that hit.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    roll: Total
+    difficulty: Total
+    damage: Total | None = None
+
+
+class HealthChange(BaseModel):
+    """An entity's health label before and after a resolution.
+
+    Attributes:
+        before: The label before, e.g. "healthy".
+        after: The label after, e.g. "near_death".
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    before: str
+    after: str
+
+
+class Outcome(BaseModel):
+    """What one resolution did: the contract narrators and checkers read.
+
+    Design: one record per resolution; labels come from the translation
+    layer, so the narrator never needs a raw number (ADR 0026).
+
+    Attributes:
+        procedure: The procedure that resolved it, e.g. "attack".
+        actor: Who acted.
+        target: Who it was against, if anyone.
+        outcome: Success or failure.
+        critical: A natural 20 or a natural 1 decided it.
+        rolls: Every die rolled, in order.
+        working: The totals behind it; None when nothing was rolled.
+        margin: The `margin` label of total minus difficulty.
+        blow: The `blow` label of the damage, on a hit.
+        effects: The results of the effects that followed, in order.
+        health: For every entity touched with hit points: its `health`
+            label before and after.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    procedure: str
+    actor: str
+    target: str | None = None
+    outcome: Verdict
+    critical: bool = False
+    rolls: tuple[int, ...] = ()
+    working: Working | None = None
+    margin: str | None = None
+    blow: str | None = None
+    effects: tuple[EffectResult, ...] = ()
+    health: dict[str, HealthChange] = Field(
+        default_factory=dict[str, HealthChange]
+    )

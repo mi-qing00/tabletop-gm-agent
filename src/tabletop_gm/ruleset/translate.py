@@ -5,8 +5,12 @@ Design: models choose labels such as "desperate" and read labels such as
 module turns one into the other (ADR 0001).
 """
 
+from collections.abc import Iterable
+
 from pydantic import BaseModel, ConfigDict
 
+from tabletop_gm.core.outcome import HealthChange
+from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.ruleset.content import LabelSet, Measure, Ruleset
 
 HEALTH = "health"
@@ -17,6 +21,8 @@ BLOW = "blow"
 """The outbound set for how hard a hit landed, by fraction of max hp."""
 
 _PERCENT = 100
+_HP = "hp"
+_MAX_HP = "max_hp"
 
 
 class UnknownLabel(KeyError):
@@ -148,3 +154,51 @@ class Translator:
             Option(name=name, description=label.description)
             for name, label in self._set(set_name).labels.items()
         ]
+
+    def health(self, state: GameState, entity_id: str) -> str | None:
+        """Returns an entity's `health` label.
+
+        Args:
+            state: The state to read.
+            entity_id: The entity.
+
+        Returns:
+            The label of its hp out of its max hp, or None if it has no hp
+            or is not in the state.
+        """
+        try:
+            entity = state.get(entity_id)
+        except UnknownEntity:
+            return None
+        if _HP not in entity.attributes or _MAX_HP not in entity.attributes:
+            return None
+        return self.to_label(
+            HEALTH, entity.number(_HP), of=entity.number(_MAX_HP)
+        )
+
+    def health_changes(
+        self,
+        before: GameState,
+        after: GameState,
+        touched: Iterable[str],
+    ) -> dict[str, HealthChange]:
+        """Returns the health labels before and after for touched entities.
+
+        Design: the labels come from labels.yaml through this translator,
+        never from a separate calculation (ADR 0026).
+
+        Args:
+            before: The state before the resolution.
+            after: The state after it.
+            touched: Ids of the entities its effects changed.
+
+        Returns:
+            Health changes by id, for each touched entity with hp, sorted.
+        """
+        changes: dict[str, HealthChange] = {}
+        for entity_id in sorted(set(touched)):
+            old = self.health(before, entity_id)
+            new = self.health(after, entity_id)
+            if old is not None and new is not None:
+                changes[entity_id] = HealthChange(before=old, after=new)
+        return changes
