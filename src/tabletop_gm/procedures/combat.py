@@ -22,7 +22,11 @@ HOSTILE = "hostile"
 creature that fights the players."""
 COMBAT_START = "combat.start"
 COMBAT_END = "combat.end"
-# A hostile creature this close to a player starts a fight.
+TURNED_HOSTILE = "combat.turned_hostile"
+"""The kind of event recording that a hostile action turned its target."""
+_TARGET = "target"
+# A hostile creature this close to a participant takes part in a fight.
+# TODO(qing): M2.5 - replace with 30 ft and sight (ADR 0024, ADR 0029).
 _CLOSE = (Band.NEAR, Band.ENGAGED)
 
 
@@ -71,6 +75,16 @@ def _in(state: GameState, location: str | None) -> list[Entity]:
     ]
 
 
+def _is_hostile_event(event: Event) -> bool:
+    if event.kind.startswith(EFFECT_PREFIX):
+        name = event.kind.removeprefix(EFFECT_PREFIX)
+        return name in EFFECTS and HOSTILE in EFFECTS.get(name).categories
+    if event.kind == RESOLUTION:
+        name = str(event.data.get("procedure", ""))
+        return name in PROCEDURES and HOSTILE in PROCEDURES.get(name).categories
+    return False
+
+
 def was_hostile(events: Iterable[Event]) -> bool:
     """Whether any event is a hostile effect or procedure.
 
@@ -81,19 +95,86 @@ def was_hostile(events: Iterable[Event]) -> bool:
         True if an effect or a resolved procedure in the `hostile` category
         ran, hit or miss.
     """
+    return any(_is_hostile_event(event) for event in events)
+
+
+def hostile_targets_in(events: Iterable[Event]) -> list[str]:
+    """Returns who the hostile effects and procedures among events targeted.
+
+    Args:
+        events: Events of one action.
+
+    Returns:
+        Target ids in the order they were first targeted.
+    """
+    found: list[str] = []
     for event in events:
-        if event.kind.startswith(EFFECT_PREFIX):
-            name = event.kind.removeprefix(EFFECT_PREFIX)
-            if name in EFFECTS and HOSTILE in EFFECTS.get(name).categories:
-                return True
-        if event.kind == RESOLUTION:
-            name = str(event.data.get("procedure", ""))
-            if (
-                name in PROCEDURES
-                and HOSTILE in PROCEDURES.get(name).categories
+        target = event.data.get(_TARGET)
+        if (
+            _is_hostile_event(event)
+            and isinstance(target, str)
+            and target not in found
+        ):
+            found.append(target)
+    return found
+
+
+def turn_hostile(ctx: EffectContext, events: Iterable[Event]) -> list[str]:
+    """Makes each creature a hostile action targeted hostile (ADR 0024).
+
+    Args:
+        ctx: The turn's context, after the action ran.
+        events: The action's events.
+
+    Returns:
+        The ids of the creatures whose attitude changed.
+    """
+    turned: list[str] = []
+    for target in hostile_targets_in(events):
+        if target not in ctx.state.entities:
+            continue
+        entity = ctx.state.get(target)
+        if not can_act(entity) or entity.controller == Controller.PLAYER:
+            continue
+        before = entity.attributes.get(ATTITUDE)
+        if before == HOSTILE:
+            continue
+        # Design: written directly, like the combat state, because a
+        # creature need not have had an attitude before (ADR 0012).
+        ctx.state.replace(entity.with_attributes(**{ATTITUDE: HOSTILE}))
+        ctx.record(TURNED_HOSTILE, {"entity": target, "before": before})
+        turned.append(target)
+    return turned
+
+
+def participants(state: GameState, location: str) -> list[str]:
+    """Returns who takes part in a fight at a location (ADR 0024).
+
+    The players there who can act take part. A hostile creature joins when
+    it is near or engaged with someone taking part; the rule repeats until
+    nobody new qualifies, so a group joins together.
+
+    Args:
+        state: The current state.
+        location: Where the fight is.
+
+    Returns:
+        Participant ids, in state order.
+    """
+    here = [e for e in _in(state, location) if can_act(e)]
+    joined = {e.id for e in here if e.controller == Controller.PLAYER}
+    waiting = [e.id for e in here if is_hostile_creature(e)]
+    added = True
+    while added:
+        added = False
+        for creature in waiting:
+            if creature not in joined and any(
+                state.band_between(creature, other) in _CLOSE
+                for other in joined
             ):
-                return True
-    return False
+                joined.add(creature)
+                added = True
+    return [e.id for e in here if e.id in joined]
 
 
 def fight_location(state: GameState, actor: str, hostile: bool) -> str | None:
@@ -122,24 +203,28 @@ def fight_location(state: GameState, actor: str, hostile: bool) -> str | None:
     return None
 
 
-def fight_is_over(state: GameState) -> bool:
-    """Whether no hostile creature that can act is where any player is.
+def fight_is_over(state: GameState, combat: Combat) -> bool:
+    """Whether no hostile participant who can act is where a player is.
 
     Args:
         state: The current state.
+        combat: The fight in progress.
 
     Returns:
         True when combat should end (ADR 0024).
     """
+    player_locations = {
+        state.location_of(player.id) for player in _players(state)
+    }
     return not any(
-        is_hostile_creature(other)
-        for player in _players(state)
-        for other in _in(state, state.location_of(player.id))
+        is_hostile_creature(state.get(e))
+        and state.location_of(e) in player_locations
+        for e in combat.order
     )
 
 
 def start_combat(ctx: EffectContext, location: str) -> Combat:
-    """Starts a fight: rolls initiative for every character able to act.
+    """Starts a fight: rolls initiative for everyone taking part.
 
     Args:
         ctx: The turn's context; the combat is stored in its state.
@@ -148,8 +233,7 @@ def start_combat(ctx: EffectContext, location: str) -> Combat:
     Returns:
         The new combat, first in order to act.
     """
-    combatants = [e.id for e in _in(ctx.state, location) if can_act(e)]
-    order = roll_initiative(ctx, combatants)
+    order = roll_initiative(ctx, participants(ctx.state, location))
     combat = Combat(order=tuple(order), current=order[0])
     ctx.state.combat = combat
     ctx.record(COMBAT_START, {"location": location, "order": order})
@@ -170,18 +254,23 @@ def end_combat(ctx: EffectContext) -> None:
 def apply_combat_rules(
     ctx: EffectContext, actor: str, events: list[Event]
 ) -> None:
-    """Starts or ends combat after an action (ADR 0024).
+    """Applies the combat rules after an action (ADR 0024).
+
+    Creatures a hostile action targeted turn hostile first; then combat
+    starts or ends.
 
     Args:
         ctx: The turn's context, after the action ran.
         actor: Who acted.
         events: The action's events, to tell whether it was hostile.
     """
-    if ctx.state.combat is None:
+    turn_hostile(ctx, events)
+    combat = ctx.state.combat
+    if combat is None:
         location = fight_location(ctx.state, actor, was_hostile(events))
         if location is not None:
             start_combat(ctx, location)
-    elif fight_is_over(ctx.state):
+    elif fight_is_over(ctx.state, combat):
         end_combat(ctx)
 
 

@@ -425,3 +425,43 @@ def test_hostile_targets_include_both_branches_of_a_resolution():
     )
 
     assert hostile_targets(tree) == ["npc.goblin", "npc.odo"]
+
+
+def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
+    bandit = fighter(
+        "npc.bandit",
+        "gm",
+        attributes={"attitude": "neutral", "hp": 4, "max_hp": 4},
+        relations=HERE,
+    )
+    calm = world(*ENTITIES[:2], *ENTITIES[3:], bandit)
+    engine = Engine(RULESET, calm)
+    state = initial_state(calm)
+    state.set_band("pc.hero", "npc.bandit", Band.ENGAGED)
+
+    # d20 15 hits AC 12 and 1d8 shows 1: 2 damage. Initiative, rolled in
+    # id order: bandit 5, hero 10, so the hero goes first.
+    first = engine.act(
+        state,
+        "pc.hero",
+        "attack",
+        {"target": "npc.bandit"},
+        Dice(replay=[15, 1, 5, 10]),
+    )
+
+    assert first.refusal is None
+    assert first.state.get("npc.bandit").attributes["attitude"] == "hostile"
+    assert first.state.combat.order == ("pc.hero", "npc.bandit")
+    assert "combat.turned_hostile" in [e.kind for e in first.events]
+
+    # 1d8 shows 8: the bandit is defeated and the fight is over.
+    second = engine.act(
+        first.state,
+        "pc.hero",
+        "attack",
+        {"target": "npc.bandit"},
+        Dice(replay=[15, 8]),
+    )
+
+    assert second.state.get("npc.bandit").has_tag(DEFEATED)
+    assert second.state.combat is None
