@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.outcome import HealthChange
+from tabletop_gm.core.space.distance import distance_between
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.ruleset.content import LabelSet, Measure, Ruleset
 
@@ -19,6 +20,9 @@ MARGIN = "margin"
 """The outbound set for how far a roll beat or missed its difficulty."""
 BLOW = "blow"
 """The outbound set for how hard a hit landed, by fraction of max hp."""
+DISTANCE = "distance"
+"""The outbound set for how far apart two entities in a scene are, in feet
+(ADR 0028)."""
 
 _PERCENT = 100
 _HP = "hp"
@@ -175,6 +179,26 @@ class Translator:
         return self.to_label(
             HEALTH, entity.number(_HP), of=entity.number(_MAX_HP)
         )
+
+    def distance_label(self, state: GameState, x: str, y: str) -> str:
+        """Returns the `distance` label between two entities in a scene.
+
+        Design: models never see coordinates or feet, only this label
+        (ADR 0028).
+
+        Args:
+            state: The state to read.
+            x: One entity's id.
+            y: The other's.
+
+        Returns:
+            For example "near".
+
+        Raises:
+            DifferentLocations: If they are not in the same scene.
+            NoPosition: If either has no position.
+        """
+        return self.to_label(DISTANCE, distance_between(state, x, y))
 
     def health_changes(
         self,

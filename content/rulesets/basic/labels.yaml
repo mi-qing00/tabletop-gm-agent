@@ -94,3 +94,21 @@ blow:
       description: "a glancing hit"
       min: 0
       max: 24
+distance:
+  measure: value  # feet between two entities in one scene (ADR 0028)
+  labels:
+    distant:
+      description: "a long way off, beyond shouting range"
+      min: 121
+    far:
+      description: "across the room or down the road"
+      min: 31
+      max: 120
+    near:
+      description: "a few strides away"
+      min: 6
+      max: 30
+    engaged:
+      description: "within arm's reach"
+      min: 0
+      max: 5

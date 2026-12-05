@@ -16,6 +16,7 @@ from tabletop_gm.core.space.geometry import (
     neighbours,
     squares_in,
 )
+from tabletop_gm.core.space.scene import squares_of
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.ruleset.content import (
     LoadedEntity,
@@ -51,12 +52,6 @@ def _floor(scene: Entity) -> set[Point]:
     return {square for rect in scene.area for square in squares_in(rect)}
 
 
-def _feature_squares(feature: Entity) -> list[Point]:
-    if feature.footprint is not None:
-        return list(squares_in(feature.footprint))
-    return [feature.position] if feature.position is not None else []
-
-
 def _in_scene(world: World, scene: str) -> Iterator[LoadedEntity]:
     for loaded in world.entities:
         if loaded.entity.relations.get(LOCATION) == scene:
@@ -88,7 +83,7 @@ def _blocked(
         for loaded in _in_scene(world, scene)
         if loaded.entity.kind == Kind.FEATURE
         and _blocks_movement(loaded.entity, state)
-        for square in _feature_squares(loaded.entity)
+        for square in squares_of(loaded.entity)
     }
 
 
@@ -169,7 +164,7 @@ def _placement_problems(
 ) -> list[str]:
     entity, path = loaded.entity, loaded.path
     if entity.kind == Kind.FEATURE:
-        squares = _feature_squares(entity)
+        squares = squares_of(entity)
         if not squares:
             return [
                 f"{path}: feature '{entity.id}' has no position or footprint"
