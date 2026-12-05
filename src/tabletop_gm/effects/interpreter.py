@@ -10,7 +10,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from tabletop_gm.core.context import Context
-from tabletop_gm.effects.base import REGISTRY, EffectResult, Refusal
+from tabletop_gm.effects.base import EFFECTS, EffectResult, Refusal
 
 
 class TreeRefused(Exception):
@@ -57,14 +57,14 @@ def run(tree: dict[str, Any], ctx: Context) -> list[EffectResult]:
 
 def _run_leaf(node: dict[str, Any], ctx: Context) -> EffectResult:
     name = node.get("effect")
-    handler = REGISTRY.get(name) if isinstance(name, str) else None
-    if handler is None:
+    if not isinstance(name, str) or name not in EFFECTS:
         raise TreeRefused(
             Refusal(
                 reason="unknown_effect", message=f"no effect named {name!r}"
             ),
             node,
         )
+    handler = EFFECTS.get(name)
     try:
         params: BaseModel = handler.Params.model_validate(
             node.get("params", {})

@@ -2,7 +2,7 @@ import pytest
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.transaction import TurnTransaction
-from tabletop_gm.effects import REGISTRY
+from tabletop_gm.effects import EFFECTS
 from tabletop_gm.effects.interpreter import TreeRefused, run
 
 
@@ -30,7 +30,7 @@ def test_hp_never_goes_below_zero(state, amount):
 
 
 def test_damage_is_hostile_for_policy_checks():
-    assert "hostile" in REGISTRY["damage"].categories
+    assert "hostile" in EFFECTS.get("damage").categories
 
 
 @pytest.mark.parametrize(

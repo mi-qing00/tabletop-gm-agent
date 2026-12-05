@@ -12,6 +12,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.context import Context
+from tabletop_gm.core.registry import Registry
 
 
 class Refusal(BaseModel):
@@ -86,7 +87,8 @@ class Effect[P: BaseModel]:
         raise NotImplementedError
 
 
-REGISTRY: dict[str, Effect[Any]] = {}
+# Any: the registry holds effects with different parameter models.
+EFFECTS: Registry[Effect[Any]] = Registry("effect")
 
 
 def effect[E: Effect[Any]](
@@ -105,11 +107,11 @@ def effect[E: Effect[Any]](
     """
 
     def register(cls: type[E]) -> type[E]:
-        if name in REGISTRY:
+        if name in EFFECTS:
             raise ValueError(f"effect {name!r} is registered twice")
         cls.name = name
         cls.categories = categories
-        REGISTRY[name] = cls()
+        EFFECTS.add(name, cls())
         return cls
 
     return register
@@ -124,6 +126,6 @@ def parameter_schemas() -> dict[str, dict[str, Any]]:
         Schemas keyed by effect name, sorted by name.
     """
     return {
-        name: e.Params.model_json_schema()
-        for name, e in sorted(REGISTRY.items())
+        name: EFFECTS.get(name).Params.model_json_schema()
+        for name in EFFECTS.names()
     }

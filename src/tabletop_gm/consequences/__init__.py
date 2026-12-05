@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any, ClassVar
 
 from tabletop_gm.core.context import Context
+from tabletop_gm.core.registry import Registry
 
 
 class Consequence:
@@ -31,7 +32,7 @@ class Consequence:
         raise NotImplementedError
 
 
-REGISTRY: dict[str, Consequence] = {}
+CONSEQUENCES: Registry[Consequence] = Registry("consequence")
 
 
 def consequence[C: Consequence](name: str) -> Callable[[type[C]], type[C]]:
@@ -45,10 +46,8 @@ def consequence[C: Consequence](name: str) -> Callable[[type[C]], type[C]]:
     """
 
     def register(cls: type[C]) -> type[C]:
-        if name in REGISTRY:
-            raise ValueError(f"consequence {name!r} is registered twice")
+        CONSEQUENCES.add(name, cls())
         cls.name = name
-        REGISTRY[name] = cls()
         return cls
 
     return register

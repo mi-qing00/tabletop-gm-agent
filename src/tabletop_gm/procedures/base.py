@@ -10,6 +10,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel
 
 from tabletop_gm.core.context import Context
+from tabletop_gm.core.registry import Registry
 
 
 class Outcome(StrEnum):
@@ -61,7 +62,7 @@ class Procedure:
         raise NotImplementedError
 
 
-REGISTRY: dict[str, Procedure] = {}
+PROCEDURES: Registry[Procedure] = Registry("procedure")
 
 
 def procedure[P: Procedure](name: str) -> Callable[[type[P]], type[P]]:
@@ -75,10 +76,8 @@ def procedure[P: Procedure](name: str) -> Callable[[type[P]], type[P]]:
     """
 
     def register(cls: type[P]) -> type[P]:
-        if name in REGISTRY:
-            raise ValueError(f"procedure {name!r} is registered twice")
+        PROCEDURES.add(name, cls())
         cls.name = name
-        REGISTRY[name] = cls()
         return cls
 
     return register
