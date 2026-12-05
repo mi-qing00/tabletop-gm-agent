@@ -125,6 +125,7 @@ class Entity(BaseModel):
         tags: Named effects on it.
         notes: Free text read by agents, never by rules.
         relations: Named links to other entities, such as location.
+        inventory: Ids of the items a character carries (ADR 0022).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.
     """
@@ -139,6 +140,7 @@ class Entity(BaseModel):
     tags: tuple[Tag, ...] = ()
     notes: tuple[str, ...] = ()
     relations: Relations = Field(default_factory=_no_entries)
+    inventory: tuple[EntityRef, ...] = ()
     policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
 

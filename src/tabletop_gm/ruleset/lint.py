@@ -12,6 +12,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from tabletop_gm.core.conditions import Condition, names_in
 from tabletop_gm.core.entity import EXIT_PREFIX, LOCATION, Controller, Kind
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.ruleset.content import (
@@ -255,6 +256,47 @@ def check_exits_two_way(ruleset: Ruleset, world: World) -> list[str]:
         and target in exits
         and loaded.entity.id not in exits[target]
     ]
+
+
+def condition_problems(
+    condition: Condition,
+    where: str,
+    ruleset: Ruleset,
+    world: World,
+) -> list[str]:
+    """Reports names in a condition that the content doesn't define.
+
+    Design: conditions are shared by exits, actions and policies, so every
+    rule that finds one in content checks it with this function (ADR 0023).
+
+    Args:
+        condition: The condition to check.
+        where: Its file and place, e.g. "gate_road.yaml: exit 'east'".
+        ruleset: The ruleset, for tag names.
+        world: The world, for entity and item ids.
+
+    Returns:
+        One line per unknown entity, item or tag, starting with `where`.
+    """
+    kinds = {loaded.entity.id: loaded.entity.kind for loaded in world.entities}
+    names = names_in(condition)
+    found = [
+        f"{where}: condition names unknown entity '{entity}'"
+        for entity in sorted(names.entities)
+        if entity not in kinds
+    ]
+    found += [
+        f"{where}: condition names unknown item '{item}'"
+        for item in sorted(names.items)
+        if kinds.get(item) != Kind.ITEM
+    ]
+    found += [
+        f"{where}: condition names tag '{tag}', which is not defined in "
+        "the ruleset's tags.yaml"
+        for tag in sorted(names.tags)
+        if tag not in ruleset.tags
+    ]
+    return found
 
 
 def lint(content: Path) -> list[str]:

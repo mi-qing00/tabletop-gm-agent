@@ -1,0 +1,170 @@
+import json
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from tabletop_gm.core.conditions import (
+    Condition,
+    evaluate,
+    names_in,
+)
+from tabletop_gm.core.entity import Entity
+from tabletop_gm.core.state import GameState, UnknownEntity
+
+CONDITION: TypeAdapter[Condition] = TypeAdapter(Condition)
+
+
+def parse(data: object) -> Condition:
+    return CONDITION.validate_python(data)
+
+
+@pytest.fixture
+def state() -> GameState:
+    state = GameState()
+    for data in (
+        {
+            "id": "pc.hero",
+            "kind": "character",
+            "name": "hero",
+            "inventory": ["item.key"],
+            "tags": [{"name": "brave"}],
+        },
+        {"id": "npc.odo", "kind": "character", "name": "Odo"},
+        {"id": "item.key", "kind": "item", "name": "key"},
+        {
+            "id": "feat.gate",
+            "kind": "feature",
+            "name": "gate",
+            "attributes": {"open": False, "bars": 1},
+        },
+    ):
+        state.add(Entity.model_validate(data))
+    return state
+
+
+GATE_OPEN = {
+    "attribute": {"entity": "feat.gate", "name": "open", "equals": True}
+}
+GATE_SHUT = {
+    "attribute": {"entity": "feat.gate", "name": "open", "equals": False}
+}
+HAS_KEY = {"actor_has": {"item": "item.key"}}
+BRAVE = {"has_tag": {"entity": "actor", "tag": "brave"}}
+IS_HERO = {"actor_is": {"entity": "pc.hero"}}
+
+
+@pytest.mark.parametrize(
+    ("condition", "actor", "holds"),
+    [
+        (GATE_SHUT, "pc.hero", True),
+        (GATE_OPEN, "pc.hero", False),
+        (HAS_KEY, "pc.hero", True),
+        (HAS_KEY, "npc.odo", False),
+        (BRAVE, "pc.hero", True),
+        (BRAVE, "npc.odo", False),
+        (IS_HERO, "pc.hero", True),
+        (IS_HERO, "npc.odo", False),
+        ({"all": [HAS_KEY, BRAVE]}, "pc.hero", True),
+        ({"all": [HAS_KEY, GATE_OPEN]}, "pc.hero", False),
+        ({"any": [GATE_OPEN, HAS_KEY]}, "pc.hero", True),
+        ({"any": [GATE_OPEN, IS_HERO]}, "npc.odo", False),
+        ({"not": GATE_OPEN}, "pc.hero", True),
+        ({"not": GATE_SHUT}, "pc.hero", False),
+    ],
+)
+def test_each_condition_holds_or_fails(state, condition, actor, holds):
+    result = evaluate(parse(condition), state, actor)
+
+    assert result.holds is holds
+    assert (result.failed is None) is holds
+
+
+def test_a_failed_attribute_names_the_value(state):
+    failed = evaluate(parse(GATE_OPEN), state, "pc.hero").failed
+
+    assert failed is not None
+    assert failed.kind == "attribute"
+    assert "feat.gate.open is False, not True" in failed.message
+
+
+def test_an_integer_never_equals_a_boolean(state):
+    bars = {
+        "attribute": {"entity": "feat.gate", "name": "bars", "equals": True}
+    }
+
+    assert not evaluate(parse(bars), state, "pc.hero").holds
+
+
+def test_all_reports_its_first_failing_part(state):
+    condition = parse({"all": [HAS_KEY, GATE_OPEN, IS_HERO]})
+
+    failed = evaluate(condition, state, "npc.odo").failed
+
+    assert failed is not None
+    assert failed.kind == "actor_has"
+    assert failed.condition == parse(HAS_KEY)
+
+
+def test_all_reports_the_innermost_part(state):
+    condition = parse({"all": [HAS_KEY, {"all": [BRAVE, GATE_OPEN]}]})
+
+    failed = evaluate(condition, state, "pc.hero").failed
+
+    assert failed is not None and failed.condition == parse(GATE_OPEN)
+
+
+def test_any_reports_that_none_held(state):
+    condition = parse({"any": [GATE_OPEN, IS_HERO]})
+
+    failed = evaluate(condition, state, "npc.odo").failed
+
+    assert failed is not None
+    assert failed.kind == "any" and failed.condition == condition
+    assert "none of 2" in failed.message
+
+
+def test_not_reports_its_inner_part(state):
+    failed = evaluate(parse({"not": GATE_SHUT}), state, "pc.hero").failed
+
+    assert failed is not None
+    assert failed.kind == "attribute" and failed.condition == parse(GATE_SHUT)
+
+
+def test_an_unknown_entity_raises(state):
+    missing = {"has_tag": {"entity": "npc.nobody", "tag": "brave"}}
+
+    with pytest.raises(UnknownEntity):
+        evaluate(parse(missing), state, "pc.hero")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"atribute": {"entity": "feat.gate", "name": "open", "equals": True}},
+        {"actor_has": {"item": "item.key"}, "actor_is": {"entity": "pc.hero"}},
+        {"all": []},
+        {"actor_has": {"item": "key"}},
+        {"actor_has": {"item": "item.key", "count": 2}},
+    ],
+)
+def test_malformed_conditions_fail_to_parse(data):
+    with pytest.raises(ValidationError):
+        parse(data)
+
+
+def test_a_condition_round_trips_through_json():
+    condition = parse({"all": [{"not": GATE_OPEN}, {"any": [HAS_KEY, BRAVE]}]})
+
+    dumped = CONDITION.dump_python(condition, by_alias=True, mode="json")
+
+    assert parse(json.loads(json.dumps(dumped))) == condition
+
+
+def test_names_in_collects_entities_items_and_tags():
+    names = names_in(
+        parse({"all": [GATE_OPEN, HAS_KEY, {"not": BRAVE}, IS_HERO]})
+    )
+
+    assert names.entities == {"feat.gate", "pc.hero"}
+    assert names.items == {"item.key"}
+    assert names.tags == {"brave"}
