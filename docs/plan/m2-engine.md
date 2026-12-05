@@ -275,7 +275,8 @@ One module and one test file each. All return changed copies.
 
 **Build**
 
-- `src/tabletop_gm/ruleset/actions.py`: the action file model (`name`, `description`, `cost`,
+- `src/tabletop_gm/ruleset/actions.py` holds the action file model; `instantiate` lives in
+  `src/tabletop_gm/effects/actions.py`, because the tree types are in `effects` (the action file model (`name`, `description`, `cost`,
   typed `params`, `tree`), the binding-term union (`param`, `param` + `attribute`, `param` +
   `relation`, `holder_of`), and `instantiate(action, args, state) -> Node`.
 - `content/rulesets/basic/actions/`: `walk`, `go`, `open`, `buy`, `wield`, `attack`, `dash`,
@@ -357,6 +358,50 @@ One module and one test file each. All return changed copies.
 **Acceptance**
 
 - Seeded results are stable; ties go to the defender.
+
+---
+
+## T15 decisions (2026-12-05)
+
+- Neither `contest` nor `save` has criticals (as in 5e).
+- `contest` takes the defender's skill as its own parameter.
+- `success` is from the actor's side, as in every other procedure: the effect lands when the
+  target fails its save or loses the contest.
+- `save` takes the ability that sets the difficulty as a parameter: 8 + the actor's proficiency
+  + that ability's modifier.
+
+---
+
+## Review fixes (before merging M2)
+
+Found in review. Do these on `m2-engine-v2`, one commit each, before the pull request is merged.
+
+### R1. Append-only resolution events (ADR 0026 amendment)
+
+- Record `resolution` before the branch and `resolution_settled` after, sharing a
+  `resolution_id`. Never modify an appended event.
+- **Acceptance:** a test fails if any event in the log changes after it is appended. The golden
+  replay is re-recorded and passes.
+
+### R2. Creature refusals are returned (ADR 0025 amendment)
+
+- **Acceptance:** a behaviour that returns an illegal action produces a `TurnOutcome` from
+  `next_turn` carrying the refusal reason and the behaviour's name; the creature's turn still
+  ends.
+
+### R3. The policy hook calls `policy_for` (ADR 0026 amendment)
+
+- **Acceptance:**
+  - attacking Odo (`protected`) is refused with `not_allowed`, returns the original state and
+    starts no combat;
+  - attacking a defeated creature is refused the same way.
+
+### R4. Hostile actions make their targets hostile (ADR 0024)
+
+- An allowed hostile action sets each targeted creature's `attitude` to `hostile` before the
+  combat rules run. Until M2.5, "takes part" uses bands: `near` or `engaged`.
+- **Acceptance:** attacking a neutral, unprotected creature turns it hostile and starts combat,
+  which lasts until it is defeated.
 
 ---
 

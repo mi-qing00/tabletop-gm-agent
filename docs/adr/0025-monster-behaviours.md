@@ -22,3 +22,10 @@ engine must stay testable without a model.
 - Combat is fully playable and testable without models.
 - A GM agent can later replace a behaviour behind the same hook; recorded decisions keep replays
   exact (ADR 0006).
+
+## Amendment (2026-12-05)
+
+If the action a behaviour chooses is refused, the creature's turn still ends, but the refusal is
+not dropped: `next_turn` returns it in that turn's `TurnOutcome`, with the behaviour that chose
+it. A silent refusal would hide a behaviour that keeps choosing illegal actions, and the narrator
+can describe it ("the goblin hesitates").

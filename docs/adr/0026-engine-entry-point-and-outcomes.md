@@ -25,3 +25,17 @@ way in, and the narrator and checker need one stable description of what happene
 
 - The M4 pipeline, tests and replays all drive the engine the same way.
 - The narrator never sees raw numbers; it reads `Outcome` records.
+
+## Amendment (2026-12-05)
+
+- **The policy hook checks policies now.** Before anything runs, the hook calls `policy_for`
+  (ADR 0012) for each target of a `hostile` action; a forbidden one is refused with
+  `not_allowed`, changes nothing and cannot start combat. The M3 validator replaces the hook
+  behind the same call.
+- **The event log is append-only** (ADR 0005): no event changes after it is appended. A
+  resolution is recorded as two events sharing one `resolution_id`:
+  - `resolution`, before its branch runs: procedure, rolls, outcome, critical, margin, working;
+  - `resolution_settled`, after: the blow label, health labels before and after, and the ids of
+    the effect events.
+
+  The `Outcome` record is built from the two.
