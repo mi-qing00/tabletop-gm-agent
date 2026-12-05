@@ -2,3 +2,4 @@ id: loc.square
 kind: location
 name: the village square
 notes: ["Muddy, quiet, doors barred since the raids began."]
+relations: {exit_east: loc.gate_road}

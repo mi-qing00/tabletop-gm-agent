@@ -23,5 +23,6 @@ A decision is never edited away; a later ADR supersedes it and says so.
 | [0016](0016-ids-and-duplicate-keys.md) | Duplicate keys are rejected; the engine mints generated ids |
 | [0017](0017-code-style.md) | Google Python style, enforced by ruff |
 | [0018](0018-registry-class.md) | One Registry class for every registry |
+| [0019](0019-workflow-interface.md) | The turn workflow is an interface |
 
 New ADR: copy [`template.md`](template.md) to the next number.

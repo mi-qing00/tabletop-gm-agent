@@ -1,1 +1,4 @@
-"""Model roles (interpreter, adjudicator, NPC voice, narrator) and the model port they call through."""
+"""Model roles and the one model port they call through.
+
+Roles: interpreter, adjudicator, NPC voice and narrator.
+"""

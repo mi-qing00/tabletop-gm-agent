@@ -1,27 +1,160 @@
-"""The whole game state: entities by id, plus the turn counter."""
+"""The whole game state: entities, range bands and the turn counter."""
+
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from tabletop_gm.core.entity import Entity
+from tabletop_gm.core.entity import LOCATION, Entity
+
+_PAIR_SEPARATOR = "|"  # never part of an entity id
 
 
 class UnknownEntity(KeyError):
-    pass
+    """No entity with the given id exists in the state."""
+
+
+class DifferentLocations(ValueError):
+    """Two entities have no range band because they aren't in one location."""
+
+
+class Band(StrEnum):
+    """Rough distance between two entities in the same location.
+
+    Design: space is a location graph with range bands, not a grid, because
+    models reason well about labels and badly about coordinates (ADR 0011).
+    """
+
+    ENGAGED = "engaged"
+    NEAR = "near"
+    FAR = "far"
+
+
+def pair_key(first: str, second: str) -> str:
+    """Returns the key of an unordered pair of entity ids.
+
+    Args:
+        first: One id.
+        second: The other id.
+
+    Returns:
+        The same key whichever order the ids are given in.
+    """
+    return _PAIR_SEPARATOR.join(sorted((first, second)))
 
 
 class GameState(BaseModel):
+    """Entities by id, range bands and the number of the current turn.
+
+    Attributes:
+        turn: The current turn.
+        entities: Every entity, by id.
+        bands: Range bands by unordered pair (see `pair_key`). A pair with
+            no stored band is `far`.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
     turn: int = 0
     entities: dict[str, Entity] = Field(default_factory=dict[str, Entity])
+    bands: dict[str, Band] = Field(default_factory=dict[str, Band])
 
     def get(self, entity_id: str) -> Entity:
+        """Returns the entity with the given id.
+
+        Args:
+            entity_id: The id to look up.
+
+        Returns:
+            The entity.
+
+        Raises:
+            UnknownEntity: If no entity has this id.
+        """
         try:
             return self.entities[entity_id]
         except KeyError:
             raise UnknownEntity(entity_id) from None
 
     def add(self, entity: Entity) -> None:
+        """Adds a new entity.
+
+        Args:
+            entity: The entity to add.
+
+        Raises:
+            ValueError: If an entity with the same id already exists.
+        """
         if entity.id in self.entities:
             raise ValueError(f"entity {entity.id} already exists")
         self.entities[entity.id] = entity
+
+    def replace(self, entity: Entity) -> None:
+        """Swaps in a changed copy of an existing entity.
+
+        Design: effects return copies and the interpreter swaps them into the
+        turn's working state with this method (ADR 0014).
+
+        Args:
+            entity: The new version; its id must already be in the state.
+
+        Raises:
+            UnknownEntity: If no entity has this id.
+        """
+        if entity.id not in self.entities:
+            raise UnknownEntity(entity.id)
+        self.entities[entity.id] = entity
+
+    def location_of(self, entity_id: str) -> str | None:
+        """Returns the id of the location an entity is in.
+
+        Args:
+            entity_id: The entity.
+
+        Returns:
+            Its `location` relation, or None if it has none.
+
+        Raises:
+            UnknownEntity: If no entity has this id.
+        """
+        return self.get(entity_id).relations.get(LOCATION)
+
+    def band_between(self, first: str, second: str) -> Band:
+        """Returns the range band between two entities in the same location.
+
+        Args:
+            first: Id of one entity.
+            second: Id of the other entity.
+
+        Returns:
+            The stored band, or `Band.FAR` when none is stored.
+
+        Raises:
+            UnknownEntity: If either id is unknown.
+            DifferentLocations: If the entities are not in the same location.
+        """
+        self._ensure_same_location(first, second)
+        return self.bands.get(pair_key(first, second), Band.FAR)
+
+    def set_band(self, first: str, second: str, band: Band) -> None:
+        """Stores the range band between two entities in the same location.
+
+        Args:
+            first: Id of one entity.
+            second: Id of the other entity.
+            band: The band between them.
+
+        Raises:
+            UnknownEntity: If either id is unknown.
+            DifferentLocations: If the entities are not in the same location.
+        """
+        self._ensure_same_location(first, second)
+        self.bands[pair_key(first, second)] = band
+
+    def _ensure_same_location(self, first: str, second: str) -> None:
+        here, there = self.location_of(first), self.location_of(second)
+        if here is None or here != there:
+            raise DifferentLocations(
+                f"{first} is in {here or 'no location'} but {second} is in "
+                f"{there or 'no location'}: range bands exist only within "
+                "one location"
+            )

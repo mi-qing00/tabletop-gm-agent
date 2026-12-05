@@ -1,0 +1,4 @@
+# Starting range bands between entities in the same location (ADR 0011).
+# Any pair not listed starts far apart.
+- between: [pc.traveler, npc.odo]
+  band: near

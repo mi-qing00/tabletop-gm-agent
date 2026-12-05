@@ -4,9 +4,10 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: v6 skeleton. The core, the effect registry with one example effect, the content
-> linter and the architecture checks are in place. Procedures, consequences, the adjudicator
-> and the turn pipeline come next (see the milestones below).
+> Status: foundation hardened (milestone 1.5). Frozen entities, typed effect trees, one
+> `Registry` class, rule-carrying tags, a location map with range bands, a rule-based content
+> linter and the shared agent machinery are in place. Procedures, the translation layer and
+> the turn pipeline come next (see the milestones below).
 
 ## Design in one picture
 
@@ -37,19 +38,20 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 
 ```text
 src/tabletop_gm/
-  core/           entity, state, ids, dice, events, context, per-turn transaction
-  ruleset/        YAML content schemas and loader, content linter (translation layer next)
-  effects/        effect primitives + registry + interpreter for effect trees
+  core/           frozen entities, state (with range bands), ids and IdFactory, dice,
+                  events, context, per-turn transaction, the Registry class
+  ruleset/        content schemas and loader, strict YAML loader, linter rules
+  effects/        effect primitives + registry, typed effect trees, interpreter
   procedures/     check, attack, ... (registry in place)
   consequences/   harm, shift_attitude, ... (registry in place)
-  validate/       ruling and policy validation
-  agents/         model roles and the one model interface they call through
+  validate/       policy precedence (policy_for); ruling validation next
+  agents/         Agent base class, prompt blocks and builder, reply parser, model port
   context/        compact label-only views for each role
   turn/           the turn pipeline
   observe/        event log storage, decision records, trace viewer
 content/
-  rulesets/basic/     abilities, tags (more ruleset files as features land)
-  worlds/thornfield/  world.yaml and one YAML file per entity
+  rulesets/basic/     abilities, tags (with their rules), label sets
+  worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location
 tests/            unit tests, architecture tests (determinism, layering)
 docs/adr/         architecture decision records
 ```
@@ -64,13 +66,13 @@ Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync                      # install, about 10 seconds
 uv run pytest                # all tests, about 1 second
-uv run gm-lint content/      # check the YAML content: prints "content OK"
-uv run ruff check .          # style and common bugs
+uv run ruff check .          # Google style (docstrings, 80 columns) and common bugs
 uv run pyright               # strict type checking
 uv run lint-imports          # the layering rule: lower layers never import higher ones
+uv run gm-lint content/      # check the YAML content: prints "content OK"
 ```
 
-CI runs all of these on every push and pull request.
+All six must pass before a commit; CI runs the same checks on every push and pull request.
 
 ## Adding an effect
 
@@ -80,8 +82,12 @@ CI runs all of these on every push and pull request.
 class Heal(Effect[HealParams]):
     Params = HealParams
     def validate(self, ctx, params): ...   # may it run here? return a Refusal or None
-    def apply(self, ctx, params): ...      # change ctx.state, return an EffectResult
+    def apply(self, ctx, params): ...      # return Applied(changed=(copy,), result=...)
 ```
+
+Entities are frozen: `apply` returns changed copies (`entity.with_attributes(hp=3)`) and the
+interpreter swaps them into the turn's working state. A tree runs it as
+`{"kind": "effect", "effect": "heal", "params": {...}}`.
 
 Import it in `effects/__init__.py` and add `tests/unit/effects/test_heal.py`. Its parameter
 schema is exported automatically for prompts and docs.
@@ -89,8 +95,8 @@ schema is exported automatically for prompts and docs.
 ## Milestones
 
 1. Skeleton: core, effect registry, content linter, CI, ADRs ✓
-2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ← **next**
-3. Effects, procedures (`automatic`, `check`, `attack`) and the translation layer
+2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ✓
+3. Effects, procedures (`automatic`, `check`, `attack`) and the translation layer ← **next**
 4. Agents, consequences and the adjudicator
 5. Narrator on labels, decision records, replay from stored rulings, a playable CLI
 6. More procedures (`contest`, `save`, `progress`) and precedents

@@ -1,4 +1,7 @@
-"""The event log is the source of truth. State can be rebuilt by replaying events."""
+"""Events: the log is the source of truth.
+
+State can be rebuilt by replaying events (ADR 0005).
+"""
 
 from typing import Any
 
@@ -6,7 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class Versions(BaseModel):
-    """Stamped on every event so behaviour changes can be traced to what changed."""
+    """Versions stamped on every event.
+
+    Behaviour changes can then be traced to the content or prompt that changed.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -16,12 +22,25 @@ class Versions(BaseModel):
 
 
 class Event(BaseModel):
+    """One thing that happened in a turn.
+
+    Attributes:
+        id: Unique id, for example "t3.e0".
+        turn: The turn the event happened in.
+        kind: For example "effect.damage", "ruling", "narration".
+        data: The structured payload.
+        caused_by: Id of the event this one follows from.
+        rolls: Dice rolled for this event.
+        versions: Versions in force when it happened.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
     id: str
     turn: int
-    kind: str  # e.g. "effect.damage", "ruling", "narration"
+    kind: str
+    # Any: payloads differ by event kind and are only ever serialised.
     data: dict[str, Any] = Field(default_factory=dict[str, Any])
-    caused_by: str | None = None  # the event id this one follows from
+    caused_by: str | None = None
     rolls: list[int] = Field(default_factory=list[int])
     versions: Versions = Field(default_factory=Versions)
