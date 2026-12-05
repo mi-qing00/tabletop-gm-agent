@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ValidationError
 
 from tabletop_gm.core.registry import Registry
-from tabletop_gm.effects.base import Refusal
+from tabletop_gm.effects.base import Refusal, check_hostile_params
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.resolution import Resolved
 
@@ -61,10 +61,12 @@ def procedure[P: Procedure[Any]](
         categories: Labels such as "hostile".
 
     Returns:
-        The decorator.
+        The decorator. It raises ValueError if the procedure is hostile and
+        its params have no `target` field.
     """
 
     def register(cls: type[P]) -> type[P]:
+        check_hostile_params("procedure", name, categories, cls.Params)
         cls.name = name
         cls.categories = categories
         PROCEDURES.add(name, cls())

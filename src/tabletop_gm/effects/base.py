@@ -126,6 +126,40 @@ class Effect[P: BaseModel]:
         raise NotImplementedError
 
 
+HOSTILE = "hostile"
+"""The category of effects and procedures that harm their target."""
+TARGET = "target"
+"""The parameter that names who a hostile effect or procedure acts on."""
+
+
+def check_hostile_params(
+    kind: str,
+    name: str,
+    categories: frozenset[str],
+    params: type[BaseModel],
+) -> None:
+    """Checks that a hostile effect or procedure names its target `target`.
+
+    Design: the policy check and the rule that turns targets hostile find
+    the target by this name, so a hostile one without it would escape both
+    (ADR 0024, ADR 0026).
+
+    Args:
+        kind: "effect" or "procedure", for the message.
+        name: Its registered name.
+        categories: Its categories.
+        params: Its parameter model.
+
+    Raises:
+        ValueError: If it is hostile and `params` has no `target` field.
+    """
+    if HOSTILE in categories and TARGET not in params.model_fields:
+        raise ValueError(
+            f"{kind} {name!r} is {HOSTILE}, so its params "
+            f"{params.__name__} need a {TARGET!r} field"
+        )
+
+
 # Any: the registry holds effects with different parameter models.
 EFFECTS: Registry[Effect[Any]] = Registry("effect")
 
@@ -142,12 +176,14 @@ def effect[E: Effect[Any]](
         categories: Labels read by policy checks.
 
     Returns:
-        The decorator.
+        The decorator. It raises ValueError if the name is taken, or if the
+        effect is hostile and its params have no `target` field.
     """
 
     def register(cls: type[E]) -> type[E]:
         if name in EFFECTS:
             raise ValueError(f"effect {name!r} is registered twice")
+        check_hostile_params("effect", name, categories, cls.Params)
         cls.name = name
         cls.categories = categories
         EFFECTS.add(name, cls())

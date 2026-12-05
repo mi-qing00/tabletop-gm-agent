@@ -10,21 +10,21 @@ from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.entity import DEFEATED, Controller, Entity, Kind
 from tabletop_gm.core.events import Event
 from tabletop_gm.core.state import Band, GameState
-from tabletop_gm.effects.base import EFFECTS
+from tabletop_gm.effects.base import EFFECTS, TARGET
+from tabletop_gm.effects.base import HOSTILE as BASE_HOSTILE
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
 from tabletop_gm.procedures.base import PROCEDURES
 from tabletop_gm.procedures.initiative import roll_initiative
 from tabletop_gm.ruleset.content import ATTITUDE
 
-HOSTILE = "hostile"
-"""The category of hostile effects and procedures, and the attitude of a
-creature that fights the players."""
+# Design: the hostile category and the attitude of a creature that fights
+# the players share one name (ADR 0012, ADR 0024).
+HOSTILE = BASE_HOSTILE
 COMBAT_START = "combat.start"
 COMBAT_END = "combat.end"
 TURNED_HOSTILE = "combat.turned_hostile"
 """The kind of event recording that a hostile action turned its target."""
-_TARGET = "target"
 # A hostile creature this close to a participant takes part in a fight.
 # TODO(qing): M2.5 - replace with 30 ft and sight (ADR 0024, ADR 0029).
 _CLOSE = (Band.NEAR, Band.ENGAGED)
@@ -109,7 +109,7 @@ def hostile_targets_in(events: Iterable[Event]) -> list[str]:
     """
     found: list[str] = []
     for event in events:
-        target = event.data.get(_TARGET)
+        target = event.data.get(TARGET)
         if (
             _is_hostile_event(event)
             and isinstance(target, str)

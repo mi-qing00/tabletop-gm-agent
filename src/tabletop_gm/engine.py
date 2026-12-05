@@ -19,7 +19,7 @@ from tabletop_gm.core.outcome import Outcome
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.core.transaction import TurnTransaction
 from tabletop_gm.effects.actions import instantiate
-from tabletop_gm.effects.base import EFFECTS, Refusal
+from tabletop_gm.effects.base import EFFECTS, TARGET, Refusal
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, outcomes_in, run
 from tabletop_gm.effects.tree import (
@@ -51,7 +51,6 @@ DECISION = "decision"
 NOT_ALLOWED = "not_allowed"
 """The refusal reason when a policy forbids an action."""
 FORBID = "forbid"
-_TARGET = "target"
 TURN_END = "turn.end"
 """The kind of event recording that a creature's combat turn ended."""
 # A safety stop for `next_turn`: no fight needs this many creature steps
@@ -426,7 +425,7 @@ def hostile_targets(tree: Node) -> list[str]:
             hostile = node.procedure in PROCEDURES and (
                 HOSTILE in PROCEDURES.get(node.procedure).categories
             )
-        target = node.params.get(_TARGET)
+        target = node.params.get(TARGET)
         if hostile and isinstance(target, str) and target not in found:
             found.append(target)
     return found
