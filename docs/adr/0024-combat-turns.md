@@ -1,6 +1,7 @@
 # 0024. Combat turns: initiative, movement and an action
 
-- Status: accepted (amended 2026-12-05: movement in feet, who joins, hostile actions, turn end)
+- Status: accepted (amended 2026-12-05: movement in feet, who joins, hostile actions, turn end;
+  targets of hostile actions always take part)
 - Date: 2026-12-05
 
 ## Context
@@ -34,9 +35,11 @@ first (ADR 0012, ADR 0026); a forbidden one is refused and changes nothing, so i
 combat. An allowed one makes each creature it targets `hostile` (its `attitude`), if it was not
 already. Attacking a neutral guard turns the guard against you.
 
-**Who takes part.** A hostile creature takes part when it is in the player's scene, not
-`defeated`, within 30 ft of a participant and can see that participant (ADR 0029). The rule is
-applied repeatedly until nobody new qualifies, so a group of goblins joins together.
+**Who takes part.** Players in the scene take part, and so does every creature an allowed
+hostile action targeted, whatever the distance: a goblin shot from 60 ft is in the fight. Any
+other hostile creature takes part when it is in the player's scene, not `defeated`, within 30 ft
+of a participant and can see that participant (ADR 0029). The rule is applied repeatedly until
+nobody new qualifies, so a group of goblins joins together.
 
 **Combat starts** after an allowed hostile action, or when any hostile creature qualifies to take
 part. Out of combat, movement stops at the first square where combat would start (ADR 0029).

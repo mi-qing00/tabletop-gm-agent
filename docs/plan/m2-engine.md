@@ -403,6 +403,14 @@ Found in review. Do these on `m2-engine-v2`, one commit each, before the pull re
 - **Acceptance:** attacking a neutral, unprotected creature turns it hostile and starts combat,
   which lasts until it is defeated.
 
+### R5. Hostile effects and procedures name their target `target`
+
+- The policy check (R3) and the hostile-turning rule (R4) find the target by the parameter name
+  `target`. Registering an effect or procedure in the `hostile` category fails unless its params
+  model has a `target` field.
+- **Acceptance:** a test registers a hostile effect without `target` and expects an error at
+  registration.
+
 ---
 
 ## Finishing
