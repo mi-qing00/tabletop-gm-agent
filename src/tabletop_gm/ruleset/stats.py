@@ -4,8 +4,13 @@ Design: monsters, NPCs and the player use the same rules, so these work on
 any character entity (ADR 0021).
 """
 
+from typing import TYPE_CHECKING
+
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.ruleset.content import Ruleset
+
+if TYPE_CHECKING:
+    # Only for annotations: content imports formula, which imports this.
+    from tabletop_gm.ruleset.content import Ruleset
 
 LEVEL = "level"
 """The attribute holding a character's level."""
@@ -44,7 +49,7 @@ def ability_mod(entity: Entity, ability: str) -> int:
     return modifier(entity.number(ability, _AVERAGE_SCORE))
 
 
-def proficiency_bonus(entity: Entity, ruleset: Ruleset) -> int:
+def proficiency_bonus(entity: Entity, ruleset: "Ruleset") -> int:
     """Returns a character's proficiency bonus from the table by level.
 
     Args:
@@ -65,7 +70,7 @@ def proficiency_bonus(entity: Entity, ruleset: Ruleset) -> int:
     raise ValueError(f"{entity.id} has level {level}, outside the table")
 
 
-def skill_bonus(entity: Entity, skill: str, ruleset: Ruleset) -> int:
+def skill_bonus(entity: Entity, skill: str, ruleset: "Ruleset") -> int:
     """Returns a character's bonus for a skill.
 
     The skill's ability modifier, plus the proficiency bonus if the

@@ -7,17 +7,29 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.state import Band, GameState
+from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
 """The label set for how favourable an action's circumstances are."""
 ATTITUDE = "attitude"
 """The label set, in order, for how a character feels about others."""
+
+
+class ContentError(ValueError):
+    """A content file does not match its model; the message names it."""
 
 
 class CheckModifier(BaseModel):
@@ -210,12 +222,15 @@ class Ruleset(RulesetInfo):
         skills: Skill definitions by name.
         tags: Tag definitions by name.
         labels: Label sets by name.
+        difficulty: The check difficulty formulas, if the ruleset has
+            difficulty.yaml.
     """
 
     abilities: list[str]
     skills: dict[str, SkillDef] = Field(default_factory=dict[str, SkillDef])
     tags: dict[str, TagDef]
     labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
+    difficulty: Difficulty | None = None
 
     @model_validator(mode="after")
     def _check_label_sets(self) -> Self:
@@ -307,6 +322,7 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
     "skills": TypeAdapter(dict[str, SkillDef]),
     "tags": TypeAdapter(dict[str, TagDef]),
     "labels": TypeAdapter(dict[str, LabelSet]),
+    "difficulty": TypeAdapter(Difficulty),
 }
 """The model of each file in a ruleset folder, by file name without .yaml."""
 
@@ -328,15 +344,37 @@ def load_ruleset(folder: Path) -> Ruleset:
 
     Returns:
         The validated ruleset.
+
+    Raises:
+        ContentError: If a file does not match its model; names the file.
     """
     data: dict[str, Any] = {}
     for name, model in RULESET_FILES.items():
-        loaded = model.validate_python(load_yaml(folder / f"{name}.yaml"))
+        loaded = validate_file(model, folder / f"{name}.yaml")
         if isinstance(loaded, RulesetInfo):
             data.update(loaded.model_dump())
         else:
             data[name] = loaded
     return Ruleset.model_validate(data)
+
+
+def validate_file[T](model: TypeAdapter[T], path: Path) -> T:
+    """Loads a YAML file and validates it against its model.
+
+    Args:
+        model: The file's model.
+        path: The file.
+
+    Returns:
+        The validated content.
+
+    Raises:
+        ContentError: If it does not match; the message names the file.
+    """
+    try:
+        return model.validate_python(load_yaml(path))
+    except ValidationError as error:
+        raise ContentError(f"{path}: {error}") from None
 
 
 def load_world(folder: Path) -> World:

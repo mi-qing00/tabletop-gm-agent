@@ -1,0 +1,280 @@
+{
+  "$defs": {
+    "AbilityMod": {
+      "additionalProperties": false,
+      "description": "An ability modifier of the actor or the target.",
+      "properties": {
+        "ability_mod": {
+          "$ref": "#/$defs/AbilityModBody"
+        }
+      },
+      "required": [
+        "ability_mod"
+      ],
+      "title": "AbilityMod",
+      "type": "object"
+    },
+    "AbilityModBody": {
+      "additionalProperties": false,
+      "description": "The body of `ability_mod`.",
+      "properties": {
+        "ability": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/InputRef"
+            }
+          ],
+          "title": "Ability"
+        },
+        "of": {
+          "enum": [
+            "actor",
+            "target"
+          ],
+          "title": "Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "of",
+        "ability"
+      ],
+      "title": "AbilityModBody",
+      "type": "object"
+    },
+    "AttributeRef": {
+      "additionalProperties": false,
+      "description": "An attribute of the actor or the target.\n\nAttributes:\n    of: Whose attribute.\n    attribute: Its name.",
+      "properties": {
+        "attribute": {
+          "title": "Attribute",
+          "type": "string"
+        },
+        "of": {
+          "enum": [
+            "actor",
+            "target"
+          ],
+          "title": "Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "of",
+        "attribute"
+      ],
+      "title": "AttributeRef",
+      "type": "object"
+    },
+    "Const": {
+      "additionalProperties": false,
+      "description": "A fixed number.",
+      "properties": {
+        "const": {
+          "title": "Const",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "const"
+      ],
+      "title": "Const",
+      "type": "object"
+    },
+    "InputRef": {
+      "additionalProperties": false,
+      "description": "A value passed to the formula by its caller, e.g. a circumstance.\n\nAttributes:\n    input: The input's name.",
+      "properties": {
+        "input": {
+          "title": "Input",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "title": "InputRef",
+      "type": "object"
+    },
+    "Proficiency": {
+      "additionalProperties": false,
+      "description": "The proficiency bonus of the actor or the target.",
+      "properties": {
+        "proficiency": {
+          "$ref": "#/$defs/ProficiencyBody"
+        }
+      },
+      "required": [
+        "proficiency"
+      ],
+      "title": "Proficiency",
+      "type": "object"
+    },
+    "ProficiencyBody": {
+      "additionalProperties": false,
+      "description": "The body of `proficiency`.",
+      "properties": {
+        "of": {
+          "enum": [
+            "actor",
+            "target"
+          ],
+          "title": "Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "of"
+      ],
+      "title": "ProficiencyBody",
+      "type": "object"
+    },
+    "SkillBonus": {
+      "additionalProperties": false,
+      "description": "A skill bonus of the actor or the target.",
+      "properties": {
+        "skill_bonus": {
+          "$ref": "#/$defs/SkillBonusBody"
+        }
+      },
+      "required": [
+        "skill_bonus"
+      ],
+      "title": "SkillBonus",
+      "type": "object"
+    },
+    "SkillBonusBody": {
+      "additionalProperties": false,
+      "description": "The body of `skill_bonus`.",
+      "properties": {
+        "of": {
+          "enum": [
+            "actor",
+            "target"
+          ],
+          "title": "Of",
+          "type": "string"
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/InputRef"
+            }
+          ],
+          "title": "Skill"
+        }
+      },
+      "required": [
+        "of",
+        "skill"
+      ],
+      "title": "SkillBonusBody",
+      "type": "object"
+    },
+    "Table": {
+      "additionalProperties": false,
+      "description": "The modifier of a label, looked up in a label set.",
+      "properties": {
+        "table": {
+          "$ref": "#/$defs/TableBody"
+        }
+      },
+      "required": [
+        "table"
+      ],
+      "title": "Table",
+      "type": "object"
+    },
+    "TableBody": {
+      "additionalProperties": false,
+      "description": "The body of `table`: a label set looked up by a bound value.\n\nAttributes:\n    set: An inbound label set, e.g. \"attitude\".\n    key: Where the label comes from.",
+      "properties": {
+        "key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InputRef"
+            },
+            {
+              "$ref": "#/$defs/AttributeRef"
+            }
+          ],
+          "title": "Key"
+        },
+        "set": {
+          "title": "Set",
+          "type": "string"
+        }
+      },
+      "required": [
+        "set",
+        "key"
+      ],
+      "title": "TableBody",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "difficulty.yaml: the difficulty formulas of a check.\n\nAttributes:\n    opposed: When the check is made against a target.\n    unopposed: When it is made against the situation.",
+  "properties": {
+    "opposed": {
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Const"
+          },
+          {
+            "$ref": "#/$defs/AbilityMod"
+          },
+          {
+            "$ref": "#/$defs/SkillBonus"
+          },
+          {
+            "$ref": "#/$defs/Proficiency"
+          },
+          {
+            "$ref": "#/$defs/Table"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Opposed",
+      "type": "array"
+    },
+    "unopposed": {
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Const"
+          },
+          {
+            "$ref": "#/$defs/AbilityMod"
+          },
+          {
+            "$ref": "#/$defs/SkillBonus"
+          },
+          {
+            "$ref": "#/$defs/Proficiency"
+          },
+          {
+            "$ref": "#/$defs/Table"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Unopposed",
+      "type": "array"
+    }
+  },
+  "required": [
+    "opposed",
+    "unopposed"
+  ],
+  "title": "Difficulty",
+  "type": "object"
+}
