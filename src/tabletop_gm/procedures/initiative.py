@@ -58,12 +58,12 @@ def roll_initiative(ctx: EffectContext, combatants: list[str]) -> list[str]:
         )
     rolls.sort(key=lambda r: (-r.total.value, -r.dex, r.entity))
     order = [r.entity for r in rolls]
-    event = ctx.record(
+    ctx.record(
         INITIATIVE,
         {
             "order": order,
             "rolls": [r.model_dump(mode="json") for r in rolls],
         },
+        rolls=[r.total.working[0].value for r in rolls],
     )
-    event.rolls = [r.total.working[0].value for r in rolls]
     return order

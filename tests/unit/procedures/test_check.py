@@ -5,6 +5,7 @@ from tabletop_gm.core.entity import LOCATION
 from tabletop_gm.core.outcome import Verdict
 from tabletop_gm.effects.interpreter import (
     RESOLUTION,
+    RESOLUTION_SETTLED,
     TreeRefused,
     outcomes_in,
     run,
@@ -152,8 +153,11 @@ def test_branch_effects_join_the_outcome_with_health_labels():
         "before": "up",
         "after": "defeated",
     }
-    resolution, damage = ctx.events
+    resolution, damage, settled = ctx.events
     assert damage.caused_by == resolution.id
+    assert settled.kind == RESOLUTION_SETTLED
+    assert settled.data["resolution_id"] == resolution.id
+    assert settled.data["effect_events"] == [damage.id]
 
 
 @pytest.mark.parametrize(

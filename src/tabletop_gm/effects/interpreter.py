@@ -5,17 +5,30 @@ every node kind is handled (ADR 0015).
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from tabletop_gm.core.events import Event
 from tabletop_gm.core.outcome import EffectResult, Outcome, Verdict
 from tabletop_gm.effects.base import EFFECTS, Applied, Refusal
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.tree import Leaf, Node, Resolve, Sequence
 
 RESOLUTION = "resolution"
-"""The kind of event recorded for each `Resolve` node; it holds the
-`Outcome`."""
+"""The kind of event recorded for each `Resolve` node before its branch
+runs: procedure, rolls, outcome, critical, margin and working."""
+RESOLUTION_SETTLED = "resolution_settled"
+"""The kind of event recorded after a `Resolve` node's branch ran: the blow
+label, health labels and the ids of the effect events."""
+RESOLUTION_ID = "resolution_id"
+"""The key both resolution events share: the `resolution` event's id."""
+EFFECT_EVENTS = "effect_events"
+"""The key, in `resolution_settled`, listing the effect events' ids."""
+EFFECT_PREFIX = "effect."
+"""Effect events are named this plus the effect's name."""
+# The outcome fields known only once the branch has run.
+_SETTLED_FIELDS = frozenset({"blow", "effects", "health"})
 
 
 class TreeRefused(Exception):
@@ -43,18 +56,21 @@ class _Ran:
     """What running part of a tree produced."""
 
     results: list[EffectResult] = field(default_factory=list[EffectResult])
+    effect_events: list[str] = field(default_factory=list[str])
     touched: set[str] = field(default_factory=set[str])
 
     def add(self, other: "_Ran") -> None:
         self.results += other.results
+        self.effect_events += other.effect_events
         self.touched |= other.touched
 
 
 def run(tree: Node, ctx: EffectContext) -> list[EffectResult]:
     """Runs every node of a tree in order.
 
-    Each `Resolve` node records a `resolution` event holding its `Outcome`;
-    the effects that follow from it name that event as their cause.
+    Each `Resolve` node records a `resolution` event before its branch and
+    a `resolution_settled` event after it; the effects that follow from it
+    name the first as their cause. `outcomes_in` joins the two.
 
     Args:
         tree: A parsed effect tree (see `parse_tree`).
@@ -74,17 +90,57 @@ def run(tree: Node, ctx: EffectContext) -> list[EffectResult]:
 def outcomes_in(ctx: EffectContext) -> list[Outcome]:
     """Returns the outcome of every resolution recorded so far this turn.
 
+    Each `Outcome` is built from its `resolution` event, its
+    `resolution_settled` event and the effect events it lists (ADR 0026).
+
     Args:
         ctx: The turn's context.
 
     Returns:
         The outcomes, in the order their resolutions started.
     """
-    return [
-        Outcome.model_validate(event.data)
-        for event in ctx.events
-        if event.kind == RESOLUTION
-    ]
+    return outcomes_from(ctx.events)
+
+
+def outcomes_from(events: list[Event]) -> list[Outcome]:
+    """Returns the outcome of every resolution in a list of events.
+
+    Args:
+        events: Events in the order they were recorded.
+
+    Returns:
+        The outcomes, in the order their resolutions started.
+    """
+    by_id = {event.id: event for event in events}
+    settled = {
+        str(event.data[RESOLUTION_ID]): event
+        for event in events
+        if event.kind == RESOLUTION_SETTLED
+    }
+    outcomes: list[Outcome] = []
+    for event in events:
+        if event.kind != RESOLUTION:
+            continue
+        # Any: event payloads are plain JSON data.
+        data: dict[str, Any] = {
+            k: v for k, v in event.data.items() if k != RESOLUTION_ID
+        }
+        after = settled.get(event.id)
+        if after is not None:
+            data |= {
+                k: v for k, v in after.data.items() if k in _SETTLED_FIELDS
+            }
+            data["effects"] = [
+                _effect_result(by_id[i]) for i in after.data[EFFECT_EVENTS]
+            ]
+        outcomes.append(Outcome.model_validate(data))
+    return outcomes
+
+
+def _effect_result(event: Event) -> EffectResult:
+    return EffectResult(
+        effect=event.kind.removeprefix(EFFECT_PREFIX), data=event.data
+    )
 
 
 def _run(tree: Node, ctx: EffectContext, cause: str | None) -> _Ran:
@@ -119,9 +175,12 @@ def _run_leaf(node: Leaf, ctx: EffectContext, cause: str | None) -> _Ran:
         raise TreeRefused(refusal, node)
     applied = handler.apply(ctx, params)
     _swap_in(applied, ctx)
-    ctx.record(f"effect.{handler.name}", applied.result.data, cause)
+    event = ctx.record(
+        f"{EFFECT_PREFIX}{handler.name}", applied.result.data, cause
+    )
     return _Ran(
         results=[applied.result],
+        effect_events=[event.id],
         touched={entity.id for entity in applied.changed},
     )
 
@@ -140,24 +199,34 @@ def _run_resolve(node: Resolve, ctx: EffectContext, cause: str | None) -> _Ran:
     if isinstance(resolved, Refusal):
         raise TreeRefused(resolved, node)
     outcome = resolved.outcome
-    # Design: the resolution is logged before what follows from it, and
-    # completed with effects and health labels once they are known
-    # (ADR 0026).
-    event = ctx.record(RESOLUTION, {}, cause)
-    event.rolls = list(outcome.rolls)
+    # Design: the log is append-only, so a resolution is two events: what
+    # was rolled, recorded before what follows from it, and what that did,
+    # recorded after (ADR 0005, ADR 0026).
+    resolution_id = ctx.next_event_id
+    started = outcome.model_dump(mode="json", exclude=set(_SETTLED_FIELDS))
+    event = ctx.record(
+        RESOLUTION,
+        {RESOLUTION_ID: resolution_id, **started},
+        cause,
+        rolls=outcome.rolls,
+    )
     ran = _Ran()
     for extra in resolved.then:
         ran.add(_run(extra, ctx, event.id))
     ran.add(_run(_branch(node, outcome), ctx, event.id))
-    outcome = outcome.model_copy(
-        update={
-            "effects": tuple(ran.results),
-            "health": ctx.translator.health_changes(
-                before, ctx.state, ran.touched
-            ),
-        }
+    health = ctx.translator.health_changes(before, ctx.state, ran.touched)
+    ctx.record(
+        RESOLUTION_SETTLED,
+        {
+            RESOLUTION_ID: resolution_id,
+            "blow": outcome.blow,
+            "health": {
+                k: v.model_dump(mode="json") for k, v in health.items()
+            },
+            EFFECT_EVENTS: list(ran.effect_events),
+        },
+        event.id,
     )
-    event.data = outcome.model_dump(mode="json")
     return ran
 
 

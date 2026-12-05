@@ -39,11 +39,11 @@ def test_changing_damage_fails_naming_the_first_differing_event(monkeypatch):
 
     difference = first_difference(GOLDEN / "v5_adventure.jsonl")
 
-    # The goblin's attack is the first to deal damage; its resolution event
-    # comes before the damage event and already holds the damage result.
+    # The goblin's attack is the first to deal damage. Its resolution event
+    # holds only the roll, so the damage event is the first to differ.
     assert difference is not None
     first_line = difference.splitlines()[0]
-    assert "(t10.e2 resolution) differs" in first_line
+    assert "(t10.e3 effect.damage) differs" in first_line
     assert '"hp_after": 6' in difference or "'hp_after': 6" in difference
 
 

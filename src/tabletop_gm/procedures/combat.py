@@ -12,7 +12,7 @@ from tabletop_gm.core.events import Event
 from tabletop_gm.core.state import Band, GameState
 from tabletop_gm.effects.base import EFFECTS
 from tabletop_gm.effects.context import EffectContext
-from tabletop_gm.effects.interpreter import RESOLUTION
+from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
 from tabletop_gm.procedures.base import PROCEDURES
 from tabletop_gm.procedures.initiative import roll_initiative
 from tabletop_gm.ruleset.content import ATTITUDE
@@ -22,7 +22,6 @@ HOSTILE = "hostile"
 creature that fights the players."""
 COMBAT_START = "combat.start"
 COMBAT_END = "combat.end"
-_EFFECT_PREFIX = "effect."
 # A hostile creature this close to a player starts a fight.
 _CLOSE = (Band.NEAR, Band.ENGAGED)
 
@@ -83,8 +82,8 @@ def was_hostile(events: Iterable[Event]) -> bool:
         ran, hit or miss.
     """
     for event in events:
-        if event.kind.startswith(_EFFECT_PREFIX):
-            name = event.kind.removeprefix(_EFFECT_PREFIX)
+        if event.kind.startswith(EFFECT_PREFIX):
+            name = event.kind.removeprefix(EFFECT_PREFIX)
             if name in EFFECTS and HOSTILE in EFFECTS.get(name).categories:
                 return True
         if event.kind == RESOLUTION:
