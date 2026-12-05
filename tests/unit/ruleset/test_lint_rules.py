@@ -84,3 +84,32 @@ def test_player_controlled_entity():
     [problem] = problems_in(ruleset(), world(npc))
 
     assert problem == "world: no entity is controlled by the player"
+
+
+def test_check_modifier_labels():
+    rules = ruleset(
+        tags={
+            "charmed": {
+                "description": "c",
+                "check_modifier": {"against_source": "favorable"},
+            }
+        }
+    )
+
+    [problem] = problems_in(rules, world(character()))
+
+    assert "tag 'charmed' check_modifier uses 'favorable'" in problem
+
+
+def test_attitude_on_scale():
+    hero = character(attributes={"str": 10, "attitude": "grumpy"})
+
+    [problem] = problems_in(ruleset(), world(hero))
+
+    assert "attitude 'grumpy', which is not on the scale" in problem
+
+
+def test_an_attitude_on_the_scale_is_fine():
+    hero = character(attributes={"str": 10, "attitude": "friendly"})
+
+    assert problems_in(ruleset(), world(hero)) == []

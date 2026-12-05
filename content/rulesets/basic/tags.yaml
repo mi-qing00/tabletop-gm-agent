@@ -1,8 +1,12 @@
-# Named effects entities can carry. Modifiers per tag are added in milestone 2.
+# Named effects entities can carry. A tag's rules live here, once (ADR 0012):
+#   grants_policy:  policies every entity with the tag gets
+#   check_modifier: a circumstance label (labels.yaml) for checks
 charmed:
   description: "friendly towards the one who charmed it; will not attack them"
+  check_modifier: {against_source: favourable}
 enraged:
   description: "furious; attacks the one who angered it on sight"
   categories: [hostile]
 protected:
   description: "the story needs this character; hostile actions against it are refused"
+  grants_policy: {hostile: forbid}

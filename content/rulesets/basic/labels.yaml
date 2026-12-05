@@ -1,0 +1,21 @@
+# Label sets models choose from. Names and descriptions only: the numbers
+# each label stands for arrive with the translation layer in milestone 2.
+# Within a set, labels are listed in scale order.
+circumstance:
+  favourable:
+    description: "the situation helps: good tools, time, leverage or goodwill"
+  standard:
+    description: "nothing notable helps or hinders"
+  desperate:
+    description: "the situation works against the actor: haste, danger, poor odds"
+attitude:
+  hostile:
+    description: "wants the other harmed or gone; may attack"
+  wary:
+    description: "distrustful; gives little and watches closely"
+  neutral:
+    description: "no strong feelings either way"
+  friendly:
+    description: "well disposed; helps when it costs little"
+  charmed:
+    description: "devoted for now; will not act against the other"

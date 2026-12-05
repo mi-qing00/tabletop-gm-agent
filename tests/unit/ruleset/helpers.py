@@ -18,7 +18,18 @@ def ruleset(**changes: Any) -> Ruleset:
         "id": "basic",
         "version": "0",
         "abilities": ["str"],
-        "tags": {"protected": TagDef(description="kept safe")},
+        "tags": {
+            "protected": TagDef(
+                description="kept safe", grants_policy={"hostile": "forbid"}
+            ),
+        },
+        "labels": {
+            "circumstance": {"favourable": {"description": "helps"}},
+            "attitude": {
+                "hostile": {"description": "h"},
+                "friendly": {"description": "f"},
+            },
+        },
     }
     return Ruleset.model_validate({**data, **changes})
 

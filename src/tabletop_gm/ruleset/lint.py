@@ -14,7 +14,14 @@ from pydantic import ValidationError
 
 from tabletop_gm.core.entity import Controller, Kind
 from tabletop_gm.core.registry import Registry
-from tabletop_gm.ruleset.content import Ruleset, World, load_ruleset, load_world
+from tabletop_gm.ruleset.content import (
+    ATTITUDE,
+    CIRCUMSTANCE,
+    Ruleset,
+    World,
+    load_ruleset,
+    load_world,
+)
 
 LintRule = Callable[[Ruleset, World], list[str]]
 """A check: takes the loaded ruleset and world, returns one line per problem."""
@@ -143,6 +150,38 @@ def check_player_exists(ruleset: Ruleset, world: World) -> list[str]:
     if any(e.entity.controller == Controller.PLAYER for e in world.entities):
         return []
     return ["world: no entity is controlled by the player"]
+
+
+@lint_rule("check_modifier_labels")
+def check_modifier_labels(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a tag whose check_modifier names an unknown circumstance."""
+    circumstances = ruleset.label_set(CIRCUMSTANCE)
+    return [
+        f"tags.yaml: tag '{name}' check_modifier uses "
+        f"'{tag.check_modifier.against_source}', which is not a "
+        f"{CIRCUMSTANCE} label {circumstances}"
+        for name, tag in ruleset.tags.items()
+        if tag.check_modifier is not None
+        and tag.check_modifier.against_source not in circumstances
+    ]
+
+
+@lint_rule("attitude_on_scale")
+def check_attitude_scale(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a character whose attitude is not on the attitude scale."""
+    scale = ruleset.label_set(ATTITUDE)
+    found: list[str] = []
+    for loaded in world.entities:
+        entity = loaded.entity
+        attitude = entity.attributes.get(ATTITUDE)
+        if entity.kind != Kind.CHARACTER or attitude is None:
+            continue
+        if attitude not in scale:
+            found.append(
+                f"{loaded.path}: character '{entity.id}' has attitude "
+                f"{attitude!r}, which is not on the scale {scale}"
+            )
+    return found
 
 
 def lint(content: Path) -> list[str]:

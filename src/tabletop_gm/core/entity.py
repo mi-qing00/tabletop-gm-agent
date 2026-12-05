@@ -8,7 +8,7 @@ data only. All behaviour lives in effects, so each rule exists in one place
 from collections.abc import Mapping
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Annotated, Any, Never, Self
+from typing import Annotated, Any, Literal, Never, Self
 
 from pydantic import (
     AfterValidator,
@@ -21,6 +21,9 @@ from pydantic import (
 from tabletop_gm.core.ids import EntityRef
 
 Attribute = int | str | bool
+
+PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
+"""What a policy allows: refuse, allow, or allow but with consequences."""
 
 
 def freeze[K, V](mapping: Mapping[K, V]) -> Mapping[K, V]:
@@ -57,9 +60,9 @@ Relations = Annotated[
     PlainSerializer(dict, return_type=dict[str, str]),
 ]
 Policies = Annotated[
-    Mapping[str, str],
+    Mapping[str, PolicyValue],
     AfterValidator(freeze),
-    PlainSerializer(dict, return_type=dict[str, str]),
+    PlainSerializer(dict, return_type=dict[str, PolicyValue]),
 ]
 
 
