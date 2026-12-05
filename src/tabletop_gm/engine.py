@@ -19,18 +19,27 @@ from tabletop_gm.core.outcome import Outcome
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.core.transaction import TurnTransaction
 from tabletop_gm.effects.actions import instantiate
-from tabletop_gm.effects.base import Refusal
+from tabletop_gm.effects.base import EFFECTS, Refusal
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, outcomes_in, run
-from tabletop_gm.effects.tree import BadTree, Node, parse_tree
-from tabletop_gm.procedures.base import ProcedureTable
+from tabletop_gm.effects.tree import (
+    BadTree,
+    Leaf,
+    Node,
+    Resolve,
+    Sequence,
+    parse_tree,
+)
+from tabletop_gm.procedures.base import PROCEDURES, ProcedureTable
 from tabletop_gm.procedures.combat import (
+    HOSTILE,
     apply_combat_rules,
     can_act,
     next_turn,
 )
 from tabletop_gm.ruleset.actions import ACTOR, ActionFile, BindingFailed
 from tabletop_gm.ruleset.content import Ruleset, World
+from tabletop_gm.validate.policies import policy_for
 
 # Importing from effects, procedures and behaviours runs their package
 # __init__, which registers every built-in.
@@ -39,6 +48,10 @@ ACTION = "action"
 """The kind of event recording which action ran, by whom, with what."""
 DECISION = "decision"
 """The kind of event recording which behaviour chose a creature's action."""
+NOT_ALLOWED = "not_allowed"
+"""The refusal reason when a policy forbids an action."""
+FORBID = "forbid"
+_TARGET = "target"
 TURN_END = "turn.end"
 """The kind of event recording that a creature's combat turn ended."""
 # A safety stop for `next_turn`: no fight needs this many creature steps
@@ -134,6 +147,7 @@ class Engine:
                 action's tree is not a valid effect tree.
         """
         self.ruleset = ruleset
+        self.world = world
         self.versions = versions or Versions(
             ruleset=ruleset.version, world=world.info.version
         )
@@ -222,7 +236,11 @@ class Engine:
     def _policy(
         self, state: GameState, actor: str, action: ActionFile, tree: Node
     ) -> Refusal | None:
-        """Decides whether policy allows the action. Allows everything.
+        """Decides whether policy allows the action, before anything runs.
+
+        Each target of a hostile effect or procedure in the tree is checked
+        with `policy_for`; a forbidden one refuses the whole action, so it
+        changes nothing and cannot start combat (ADR 0012, ADR 0026).
 
         Args:
             state: The state before.
@@ -231,9 +249,22 @@ class Engine:
             tree: Its instantiated tree.
 
         Returns:
-            Always None for now.
+            A `not_allowed` refusal, or None if the action may run.
         """
         # TODO(qing): M3 - replace with the validator (ADR 0012).
+        for target in hostile_targets(tree):
+            if target not in state.entities:
+                continue  # the effect or procedure refuses unknown targets
+            entity = state.get(target)
+            value = policy_for(entity, HOSTILE, self.ruleset, self.world)
+            if value == FORBID:
+                return Refusal(
+                    reason=NOT_ALLOWED,
+                    message=f"{action.name} against {entity.name} is not "
+                    "allowed",
+                    constraint=f"policy {HOSTILE}: {FORBID}",
+                    details={"target": target, "policy": HOSTILE},
+                )
         return None
 
     def _run(
@@ -371,3 +402,52 @@ class Engine:
             events=committed.events,
             combat=CombatView.of(committed.state.combat),
         )
+
+
+def hostile_targets(tree: Node) -> list[str]:
+    """Returns the target of every hostile effect or procedure in a tree.
+
+    Both branches of a resolution are included: the stakes are fixed before
+    the roll, so a forbidden target is refused whichever way it goes.
+
+    Args:
+        tree: An instantiated effect tree.
+
+    Returns:
+        Target ids in tree order, without repeats.
+    """
+    found: list[str] = []
+    for node in _nodes(tree):
+        if isinstance(node, Leaf):
+            hostile = node.effect in EFFECTS and (
+                HOSTILE in EFFECTS.get(node.effect).categories
+            )
+        else:
+            hostile = node.procedure in PROCEDURES and (
+                HOSTILE in PROCEDURES.get(node.procedure).categories
+            )
+        target = node.params.get(_TARGET)
+        if hostile and isinstance(target, str) and target not in found:
+            found.append(target)
+    return found
+
+
+def _nodes(tree: Node) -> list[Leaf | Resolve]:
+    match tree:
+        case Sequence(steps=steps):
+            return [node for step in steps for node in _nodes(step)]
+        case Leaf():
+            return [tree]
+        case Resolve():
+            branches = (
+                tree.on_success,
+                tree.on_failure,
+                tree.on_critical_success,
+                tree.on_critical_failure,
+            )
+            return [tree] + [
+                node
+                for branch in branches
+                if branch is not None
+                for node in _nodes(branch)
+            ]

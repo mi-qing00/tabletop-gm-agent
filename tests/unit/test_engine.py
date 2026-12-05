@@ -9,9 +9,10 @@ from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import DEFEATED, LOCATION, WIELDING, Tag
 from tabletop_gm.core.state import Band
-from tabletop_gm.engine import DECISION, Engine
+from tabletop_gm.effects.tree import parse_tree
+from tabletop_gm.engine import DECISION, Engine, hostile_targets
 from tabletop_gm.ruleset.actions import ActionFile
-from tabletop_gm.ruleset.content import LoadedAction, initial_state
+from tabletop_gm.ruleset.content import LoadedAction, TagDef, initial_state
 from tests.unit.procedures.helpers import RULES
 from tests.unit.ruleset.helpers import world
 
@@ -56,8 +57,15 @@ ACTIONS = {
         "tree": NOTHING,
     },
 }
+TAGS = {
+    "defeated": TagDef(description="down", grants_policy={"hostile": "forbid"}),
+    "protected": TagDef(
+        description="kept safe", grants_policy={"hostile": "forbid"}
+    ),
+}
 RULESET = RULES.model_copy(
     update={
+        "tags": TAGS,
         "actions": {
             name: LoadedAction(
                 action=ActionFile.model_validate(
@@ -91,7 +99,7 @@ def fighter(entity_id: str, controller: str, **fields) -> dict:
     }
 
 
-WORLD = world(
+ENTITIES = (
     {"id": "loc.cave", "kind": "location", "name": "cave"},
     fighter(
         "pc.hero",
@@ -120,6 +128,7 @@ WORLD = world(
         "attributes": {"damage": "1d4", "finesse": True},
     },
 )
+WORLD = world(*ENTITIES)
 ENGINE = Engine(RULESET, WORLD)
 
 
@@ -336,3 +345,83 @@ def test_a_creature_action_records_its_behaviour():
     results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
 
     assert [r.decided_by for r in results] == ["aggressive", "aggressive"]
+
+
+ODO = fighter(
+    "npc.odo",
+    "gm",
+    attributes={"attitude": "friendly"},
+    tags=[{"name": "protected"}],
+    relations=HERE,
+)
+
+
+def with_odo_engaged():
+    odo_world = world(*ENTITIES, ODO)
+    state = initial_state(odo_world)
+    state.set_band("pc.hero", "npc.odo", Band.ENGAGED)
+    return Engine(RULESET, odo_world), state
+
+
+def test_attacking_a_protected_character_is_not_allowed():
+    engine, state = with_odo_engaged()
+
+    result = engine.act(
+        state, "pc.hero", "attack", {"target": "npc.odo"}, Dice(seed=1)
+    )
+
+    assert result.refusal.reason == "not_allowed"
+    assert result.refusal.details == {"target": "npc.odo", "policy": "hostile"}
+    assert result.state is state
+    assert result.events == []
+    assert result.state.combat is None
+
+
+def test_attacking_a_defeated_creature_is_not_allowed():
+    state = start(Band.ENGAGED)
+    goblin = state.get("npc.goblin")
+    state.replace(goblin.model_copy(update={"tags": (Tag(name=DEFEATED),)}))
+
+    result = ENGINE.act(
+        state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
+    )
+
+    assert result.refusal.reason == "not_allowed"
+    assert result.state is state
+    assert result.events == []
+    assert result.state.combat is None
+
+
+def test_an_entitys_own_policy_can_forbid_hostile_actions():
+    goblin = {**ENTITIES[2], "policies": {"hostile": "forbid"}}
+    strict = world(*ENTITIES[:2], goblin, *ENTITIES[3:])
+    state = initial_state(strict)
+    state.set_band("pc.hero", "npc.goblin", Band.ENGAGED)
+
+    result = Engine(RULESET, strict).act(
+        state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
+    )
+
+    assert result.refusal.reason == "not_allowed"
+
+
+def test_hostile_targets_include_both_branches_of_a_resolution():
+    tree = parse_tree(
+        {
+            "kind": "resolve",
+            "procedure": "check",
+            "params": {"actor": "pc.hero", "skill": "athletics"},
+            "on_success": {
+                "kind": "effect",
+                "effect": "damage",
+                "params": {"target": "npc.goblin", "amount": 1},
+            },
+            "on_failure": {
+                "kind": "effect",
+                "effect": "damage",
+                "params": {"target": "npc.odo", "amount": 1},
+            },
+        }
+    )
+
+    assert hostile_targets(tree) == ["npc.goblin", "npc.odo"]
