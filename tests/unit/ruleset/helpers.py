@@ -1,0 +1,47 @@
+"""Small in-code rulesets and worlds for linter tests (no content files)."""
+
+from pathlib import Path
+from typing import Any
+
+from tabletop_gm.core.entity import Entity
+from tabletop_gm.ruleset.content import (
+    LoadedEntity,
+    Ruleset,
+    TagDef,
+    World,
+    WorldInfo,
+)
+
+
+def ruleset(**changes: Any) -> Ruleset:
+    data: dict[str, Any] = {
+        "id": "basic",
+        "version": "0",
+        "abilities": ["str"],
+        "tags": {"protected": TagDef(description="kept safe")},
+    }
+    return Ruleset.model_validate({**data, **changes})
+
+
+def character(entity_id: str = "pc.hero", **fields: Any) -> dict[str, Any]:
+    return {
+        "id": entity_id,
+        "kind": "character",
+        "name": entity_id,
+        "controller": "player",
+        "attributes": {"str": 10},
+        **fields,
+    }
+
+
+def world(*entities: dict[str, Any], **info: Any) -> World:
+    loaded = [
+        LoadedEntity(
+            entity=Entity.model_validate(data), path=Path(f"{data['id']}.yaml")
+        )
+        for data in entities
+    ]
+    world_info = WorldInfo(
+        **{"id": "test", "version": "0", "ruleset": "basic", **info}
+    )
+    return World(info=world_info, entities=loaded)

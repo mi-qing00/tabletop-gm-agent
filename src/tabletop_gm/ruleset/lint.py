@@ -7,24 +7,48 @@ any.
 """
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from tabletop_gm.core.entity import Controller, Kind
+from tabletop_gm.core.registry import Registry
 from tabletop_gm.ruleset.content import Ruleset, World, load_ruleset, load_world
 
+LintRule = Callable[[Ruleset, World], list[str]]
+"""A check: takes the loaded ruleset and world, returns one line per problem."""
 
-def problems_in(ruleset: Ruleset, world: World) -> list[str]:
-    """Finds every problem in a loaded world.
+# Design: each check is a small registered function, tested on its own
+# (ADR 0018).
+LINT_RULES: Registry[LintRule] = Registry("lint rule")
+lint_rule = LINT_RULES.register
+
+
+def problems_in(
+    ruleset: Ruleset,
+    world: World,
+    rules: Registry[LintRule] = LINT_RULES,
+) -> list[str]:
+    """Runs every lint rule on a loaded world.
 
     Args:
         ruleset: The ruleset the world uses.
         world: The loaded world.
+        rules: The rules to run; the shared registry by default.
 
     Returns:
-        One line per problem, naming the file.
+        One line per problem, naming the file, in rule-name order.
     """
+    found: list[str] = []
+    for name in rules.names():
+        found += rules.get(name)(ruleset, world)
+    return found
+
+
+@lint_rule("duplicate_ids")
+def check_duplicate_ids(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports an entity id used by more than one file."""
     found: list[str] = []
     ids: dict[str, Path] = {}
     for loaded in world.entities:
@@ -34,46 +58,91 @@ def problems_in(ruleset: Ruleset, world: World) -> list[str]:
                 f"{path}: id '{entity.id}' is already used in {ids[entity.id]}"
             )
         ids[entity.id] = path
-    for loaded in world.entities:
-        entity, path = loaded.entity, loaded.path
-        for relation, target in entity.relations.items():
-            if target not in ids:
-                found.append(
-                    f"{path}: relation '{relation}' points to unknown "
-                    f"entity '{target}'"
-                )
-        for tag in entity.tags:
-            if tag.name not in ruleset.tags:
-                found.append(
-                    f"{path}: tag '{tag.name}' is not defined in the "
-                    "ruleset's tags.yaml"
-                )
-        if entity.kind == Kind.CHARACTER:
-            if entity.controller is None:
-                found.append(
-                    f"{path}: character '{entity.id}' needs a controller "
-                    "(player or gm)"
-                )
-            missing = [
-                a for a in ruleset.abilities if a not in entity.attributes
-            ]
-            if missing:
-                found.append(
-                    f"{path}: character '{entity.id}' is missing abilities "
-                    f"{missing}"
-                )
-        elif entity.controller is not None:
-            found.append(f"{path}: only characters have a controller")
-    if world.info.ruleset != ruleset.id:
-        found.append(
-            f"world.yaml: uses ruleset '{world.info.ruleset}', but "
-            f"'{ruleset.id}' was loaded"
-        )
-    if not any(
-        e.entity.controller == Controller.PLAYER for e in world.entities
-    ):
-        found.append("world: no entity is controlled by the player")
     return found
+
+
+@lint_rule("unknown_relation_targets")
+def check_relation_targets(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a relation that points to an entity that doesn't exist."""
+    ids = {loaded.entity.id for loaded in world.entities}
+    return [
+        f"{loaded.path}: relation '{relation}' points to unknown entity "
+        f"'{target}'"
+        for loaded in world.entities
+        for relation, target in loaded.entity.relations.items()
+        if target not in ids
+    ]
+
+
+@lint_rule("unknown_tags")
+def check_tags_defined(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a tag that the ruleset's tags.yaml doesn't define."""
+    return [
+        f"{loaded.path}: tag '{tag.name}' is not defined in the ruleset's "
+        "tags.yaml"
+        for loaded in world.entities
+        for tag in loaded.entity.tags
+        if tag.name not in ruleset.tags
+    ]
+
+
+@lint_rule("character_needs_controller")
+def check_characters_controlled(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a character without a controller."""
+    return [
+        f"{loaded.path}: character '{loaded.entity.id}' needs a controller "
+        "(player or gm)"
+        for loaded in world.entities
+        if loaded.entity.kind == Kind.CHARACTER
+        and loaded.entity.controller is None
+    ]
+
+
+@lint_rule("character_needs_abilities")
+def check_character_abilities(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a character missing any of the ruleset's abilities."""
+    found: list[str] = []
+    for loaded in world.entities:
+        entity = loaded.entity
+        if entity.kind != Kind.CHARACTER:
+            continue
+        missing = [a for a in ruleset.abilities if a not in entity.attributes]
+        if missing:
+            found.append(
+                f"{loaded.path}: character '{entity.id}' is missing "
+                f"abilities {missing}"
+            )
+    return found
+
+
+@lint_rule("controller_only_on_characters")
+def check_controller_kind(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a controller on something that isn't a character."""
+    return [
+        f"{loaded.path}: only characters have a controller"
+        for loaded in world.entities
+        if loaded.entity.kind != Kind.CHARACTER
+        and loaded.entity.controller is not None
+    ]
+
+
+@lint_rule("ruleset_mismatch")
+def check_ruleset_matches(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a world that names a different ruleset from the loaded one."""
+    if world.info.ruleset == ruleset.id:
+        return []
+    return [
+        f"world.yaml: uses ruleset '{world.info.ruleset}', but "
+        f"'{ruleset.id}' was loaded"
+    ]
+
+
+@lint_rule("player_controlled_entity")
+def check_player_exists(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a world where no entity is controlled by the player."""
+    if any(e.entity.controller == Controller.PLAYER for e in world.entities):
+        return []
+    return ["world: no entity is controlled by the player"]
 
 
 def lint(content: Path) -> list[str]:
