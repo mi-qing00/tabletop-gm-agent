@@ -19,6 +19,16 @@ menu: [talk, trade, give, refuse, flee]    # the only commands it may use
 ```
 
 - `execute` refuses a GM character's command that is not on its menu with `not_on_menu`.
+- Every character whose controller is not `player` must have a menu (lint). An unlimited GM
+  character is never the default.
+- **Narrative commands** (`talk`, `refuse`) change nothing in the state; they record what a
+  character did so the narrator can describe it.
+- **Controllers are names**: `player`, a registered behaviour, or a reserved agent name
+  (`gm_agent`, real from M3). `gm-lint` runs above every layer, so it checks controller names
+  and mode orders against the filled registries. Until M3, tests give the loop a stub `gm_agent`
+  that chooses nothing.
+- A refused scripted reaction is recorded in the results and the log, like a refused behaviour
+  choice (ADR 0025 amendment).
 - Some commands exist only for GM characters (`refuse`, `flee`, `call_for_help`); they are
   ordinary command files that only some menus list.
 - Menus are small, usually 3 to 6 commands, which also makes a model's choice faster and more

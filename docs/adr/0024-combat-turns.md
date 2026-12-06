@@ -43,7 +43,8 @@ other hostile creature takes part when it is in the player's location, not `defe
 `join_distance` (30 ft) of a **player character** taking part and can see them (ADR 0029).
 (Amended 2026-12-05: the rule anchors on player characters, so a goblin that sees only an
 attacked rat does not join; reacting to fights elsewhere is the `harmful_in_view` trigger,
-ADR 0033.) The rule is applied repeatedly until nobody new qualifies.
+ADR 0033.) Groups join through triggers: a goblin that sees its friend attack the player
+joins through `harmful_in_view: join_combat`, so no repeated joining step is needed.
 
 **Durations belong to one combat** (amended 2026-12-05). A timed tag stores `until_round`, a
 round of the current fight; the round counter restarts at 1 for each new combat. When combat

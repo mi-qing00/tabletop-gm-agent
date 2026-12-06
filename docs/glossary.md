@@ -50,6 +50,7 @@ accepted ADRs written earlier still use them.
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
 | **command** | An authored, named thing a character can do: `buy`, `attack`, `walk`. Formerly *action* (file) | `content/.../commands/*.yaml` | action |
+| **narrative command** | A command that changes nothing and records what a character did, for the narrator: `talk`, `refuse` | | |
 | **action** | The 5e per-turn action in combat; what `cost: action` spends | `cost: action` | command |
 | **cost** | What a command spends in a turn: `action` or `free`. Movement is spent in feet | `cost` | |
 | **menu** | The commands a GM character may use; anything else is refused with `not_on_menu`. No menu, no limit (ADR 0033) | `menu:`, `Entity.menu` | |
@@ -85,7 +86,7 @@ accepted ADRs written earlier still use them.
 | **turn order** | The current mode, who takes turns in what order, the round, whose turn it is and what it has spent; stored in the state | `TurnOrder`, `GameState.turn_order` | initiative |
 | **budget** | What one turn may spend: feet of movement and actions; `none` in freeform | `Budget`, `Used` | |
 | **turn view** | What `whose_turn` returns: actor, mode, round, feet and actions left | `TurnView` | turn order |
-| **controller** | What answers for a character: player, behaviour or agent. The entity's `controller` field names one | `controller:`, `Controller.choose`, `BehaviourController` | |
+| **controller** | What answers for a character: `player`, a registered behaviour, or an agent name such as `gm_agent` (M3). The entity's `controller` field names one | `controller:`, `Controller.choose`, `BehaviourController` | |
 | **command choice** | The command and arguments a controller picks | `CommandChoice` | ruling |
 | **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a turn when nothing is chosen or it is refused | `pipeline/loop.run` | |
 | **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
