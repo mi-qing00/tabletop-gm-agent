@@ -34,6 +34,9 @@ A decision is never edited away; a later ADR supersedes it and says so.
 | [0027](0027-action-bindings.md) | Authored actions bind parameters with structured terms |
 | [0028](0028-scales-and-scene-geometry.md) | Space at three scales; scenes have geometry |
 | [0029](0029-movement-paths-and-sight.md) | Movement, pathfinding and sight |
-| [0030](0030-naming.md) | One meaning per word; a glossary; the M2.5 renames |
+| [0030](0030-naming.md) | Naming: one meaning per word; a glossary |
+| [0031](0031-templates-and-layouts.md) | Templates and layouts |
+| [0032](0032-modes-turn-loop-and-controllers.md) | Modes, the turn loop and controllers |
+| [0033](0033-how-npcs-act.md) | How GM characters act: menus, tiers and triggers |
 
 New ADR: copy [`template.md`](template.md) to the next number.

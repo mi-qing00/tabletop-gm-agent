@@ -1,6 +1,6 @@
 # 0025. Monster turns come from scripted behaviours
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0032 (behaviours are controllers) and ADR 0033
 - Date: 2026-12-05
 
 ## Context

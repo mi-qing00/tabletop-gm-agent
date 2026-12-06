@@ -1,35 +1,36 @@
 # Glossary
 
 One meaning per word (ADR 0030). Use these terms in code, content, docs and prompts. A new term
-gets an entry here in the same pull request that introduces it. "Formerly" gives the name used
-before the M2.5 renames; accepted ADRs written earlier still use it.
+gets an entry here in the same pull request that introduces it. "Formerly" gives older names;
+accepted ADRs written earlier still use them.
 
 ## World and content
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **entity** | Anything in the game state with an id | `Entity` | |
-| **kind** | What an entity is: `character`, `item`, `feature` or `location` | `Entity.kind` | label set kind |
-| **character** | An entity that can act: the player character or a GM character | `kind: character` | |
+| **entity** | Anything in the game state with an id | `Entity` | template |
+| **type** | What an entity (or a tree node, or a label set) is. Entity types: `character`, `item`, `feature`, `location`. Formerly `kind` | `type` | |
+| **character** | An entity that can take turns: the player character or a GM character | `type: character` | |
 | **player character** | The character the player controls | `controller: player` | |
-| **GM character** | A character run by the GM side (a behaviour now, an agent later). ADRs may say "creature" or "NPC" for this | `controller: gm` | |
-| **item** | A thing that can be held or lie in a scene, such as the sword. Coins are an attribute, not items | `kind: item` | |
-| **feature** | A fixed part of a scene: a gate, a pillar, a table | `kind: feature` | |
-| **location** | A place: either a site or a scene | `kind: location` | |
-| **site** | A location that contains other locations (Thornfield); it has no geometry | `parent` relation points to it | scene |
-| **scene** | A location with no children; it has an area, positions and combat | location with `area` | site |
-| **area** | The rectangles, in feet, that make up a scene's floor; outside is wall | `area` | |
-| **position** | The north-west corner of the 5-ft square an entity occupies | `position: [x, y]` | distance label |
-| **footprint** | The rectangle a feature covers | `footprint` | |
-| **exit** | A way out of a scene: where it leads, its square, an optional requirement and blocker | `Exit`, `exits:` | |
-| **ruleset** | The rules as data: actions, tags, labels, formulas, tables | `content/rulesets/` | world |
-| **world** | One adventure's entities and places | `content/worlds/` | ruleset |
-| **attribute** | A named value on an entity: `hp`, `coins`, `open`, `attitude` | `attributes` | tag |
-| **relation** | A link from one entity to another: `location`, `wielding`, `parent` | `relations` | |
+| **GM character** | A character run by the GM side: a behaviour now, an agent later. Older ADRs say "creature" or "NPC" | `controller: <behaviour or agent>` | |
+| **item** | A thing that can be held or lie somewhere, such as the sword. Coins are an attribute, not items | `type: item` | |
+| **feature** | A fixed object in a location: a gate, a pillar, a table, a wall section | `type: feature` | |
+| **location** | A place. It may have a `parent` (the location containing it) and may have a `size` (then it holds things on a grid). Replaces "site", "scene" and "region" | `type: location` | |
+| **size** | A location's bounding box in feet; outside it is wall. Also a feature's footprint when facing north | `size: [width, depth]` | |
+| **template** | A reusable entity definition placed any number of times (ADR 0031) | `tpl.*`, `content/templates/` | entity |
+| **layout** | A location's starting placements: which template or entity, where, facing which way | `layout:` | live positions |
+| **placement** | One layout entry: `template` or `entity`, `at`, optional `facing`, `size`, `id`, `overrides` | | |
+| **position** | Where an entity is now: the north-west corner of its square. Lives in the game state | `position` | layout |
+| **facing** | A placement's rotation: `north`, `east`, `south`, `west` | `facing` | |
+| **exit** | A way out of a location: where it leads, its square, an optional requirement and blocker | `Exit`, `exits:` | |
+| **ruleset** | The rules as data: commands, tags, labels, modes, formulas, tables | `content/rulesets/` | world |
+| **world** | One adventure's locations, entities and templates | `content/worlds/` | ruleset |
+| **attribute** | A named value on an entity: `hp`, `coins`, `open`, `attitude`, `speed` | `attributes` | tag |
+| **relation** | A link to another entity: `location`, `wielding`, `parent`, `follows` | `relations` | |
 | **inventory** | The items a character holds | `inventory` | |
-| **tag** | A named state with rules attached: `protected`, `defeated`, `prone`. D&D's conditions (poisoned, prone) are tags | `tags`, `tags.yaml` | requirement |
-| **requirement** | A check that must hold, such as "the gate is open" or "the actor has the key". Formerly *condition* | `Requirement`, `core/requirements.py`, YAML `requires:` | tag |
-| **policy** | Whether a kind of action is allowed against an entity (`harmful: forbid`) | `policy_for` | precedent |
+| **tag** | A named state with rules attached: `protected`, `defeated`, `prone`. D&D's conditions are tags | `tags`, `tags.yaml` | requirement |
+| **requirement** | A check that must hold, such as "the gate is open". Formerly *condition* | `Requirement`, YAML `requires:` | tag |
+| **policy** | Whether a type of command is allowed against an entity (`harmful: forbid`) | `policy_for` | precedent |
 | **precedent** | A recorded past ruling the adjudicator reuses (M3) | | policy |
 
 ## Labels
@@ -38,76 +39,89 @@ before the M2.5 renames; accepted ADRs written earlier still use it.
 | --- | --- | --- | --- |
 | **label** | A word a model chooses or reads instead of a number | | tag |
 | **label set** | A named group of labels in `labels.yaml` | | |
-| **choice set** | A label set a model chooses from; each label has a modifier (`attitude`, `circumstance`) | `kind: choice` (formerly "inbound") | |
-| **range set** | A label set the engine computes from a number, with no gaps (`health`, `margin`, `distance`) | `kind: range` (formerly "outbound") | weapon range |
-| **category set** | A label set the engine assigns by name, with an optional modifier (`cover`, `visibility`) | `kind: category` | |
+| **choice set** | A model chooses from it; each label has a modifier (`attitude`, `circumstance`). Formerly "inbound" | `type: choice` | |
+| **range set** | The engine computes it from a number, with no gaps (`health`, `margin`, `blow`, `distance`). Formerly "outbound" | `type: range` | weapon range |
+| **category set** | The engine assigns it by name, with an optional modifier (`cover`, `visibility`) | `type: category` | |
 | **modifier** | The number a label adds; the code that reads it decides what it adds to | `modifier`, `Translator.modifier` | |
 | **attitude** | How a GM character feels toward the player: `hostile` to `charmed` | attribute `attitude` | harmful |
 
-## Actions and effects
+## Commands and effects
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **action** (file) | An authored, named thing a character can do: `buy`, `attack`, `walk` | `content/.../actions/*.yaml` | action (resource) |
-| **action** (resource) | The one action a character may take per combat turn; what `cost: action` spends | `cost: action`, `Used.action_used` | action (file) |
-| **cost** | What an action spends in combat: `action` or `free`. Movement is spent in feet | `cost` | |
-| **binding** | How an action's tree reads its arguments: `{param: item, attribute: price}` | binding terms | |
+| **command** | An authored, named thing a character can do: `buy`, `attack`, `walk`. Formerly *action* (file) | `content/.../commands/*.yaml` | action |
+| **action** | The 5e per-turn action in combat; what `cost: action` spends | `cost: action` | command |
+| **cost** | What a command spends in a turn: `action` or `free`. Movement is spent in feet | `cost` | |
+| **menu** | The commands a GM character may use (ADR 0033) | `menu:` | |
+| **binding** | How a command's tree reads its arguments: `{param: item, attribute: price}` | binding terms | |
 | **effect** | One primitive state change: `damage`, `move`, `pay`, `transfer` | `@effect`, `effects/` | consequence |
-| **effect tree** | The nodes an action runs: `effect` leaves, `sequence`, `resolve` | `Leaf`, `Sequence`, `Resolve` | |
-| **harmful** | The category of effects and procedures that harm their target; policies apply to them. Formerly *hostile* (category) | `HARMFUL` | hostile (attitude) |
-| **target** | The parameter naming who a harmful effect or procedure acts on (R5) | `target` | |
+| **effect tree** | The nodes a command runs: `effect` leaves, `sequence`, `resolve` | `Leaf`, `Sequence`, `Resolve` | |
+| **harmful** | The category of effects and procedures that harm their target; policies apply. Formerly *hostile* (category) | `HARMFUL` | hostile |
+| **target** | The parameter naming who a harmful effect or procedure acts on | `target` | |
 | **procedure** | A dice rule: `check`, `attack`, `contest`, `save`, `initiative` | `@procedure`, `procedures/` | |
-| **resolution** | The record of one procedure run: rolls, verdict, margin, effects, health before and after. Formerly *Outcome* | `Resolution`; events `resolution`, `resolution_settled` | action result |
-| **verdict** | `success` or `failure`. Formerly the `outcome` field | `Verdict` | resolution |
+| **resolution** | The record of one procedure run: rolls, verdict, margin, effects, health before and after. Formerly *Outcome* | `Resolution`; events `resolution`, `resolution_settled` | command result |
+| **verdict** | `success` or `failure`. Formerly the `outcome` field | `Verdict` | |
 | **critical** | A natural 20 or 1 on an attack or check | `critical` | |
 | **margin** | How far a roll beat or missed its difficulty, as a label | range set `margin` | |
 | **blow** | How hard a hit landed, as a label | range set `blow` | |
-| **refusal** | Why an action did not happen, with a reason code; nothing changes | `Refusal` | |
-| **consequence** | One entry on the adjudicator's menu: harm, cost, complication... (M3) | `consequences/` | effect |
+| **refusal** | Why a command did not happen, with a reason code; nothing changes | `Refusal` | |
+| **consequence** | One entry on the adjudicator's menu: harm, cost, complication (M3) | `consequences/` | effect |
 
-## Engine
+## Engine and time
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **engine** | The front door: runs actions and creature turns | `Engine.act`, `Engine.next_turn` | |
-| **action result** | What `Engine.act` returns: new state, events, resolutions, refusal, combat view. Formerly *TurnOutcome* | `ActionResult` | resolution |
-| **step** | One committed `act`; the counter in the state and event ids. Formerly `GameState.turn` | `GameState.step` | combat turn |
-| **transaction** | Runs one action all-or-nothing | `TurnTransaction` | |
-| **event** | One immutable entry in the log | `Event` | |
+| **engine** | Runs commands and keeps the turn order | `Engine.whose_turn`, `execute`, `end_turn` | pipeline |
+| **command result** | What `execute` returns: state, events, resolutions, refusal. Formerly *TurnOutcome*, *ActionResult* | `CommandResult` | resolution |
+| **command transaction** | Runs one command all or nothing | `CommandTransaction` | |
+| **command context** | What effects receive while a command runs: state, dice, events, ruleset | `CommandContext`, `EffectContext` | briefing |
+| **event** | One immutable log entry, id `e<n>`, with `command`, `round`, `turn_of`, `actor` | `Event` | |
 | **event log** | All events, append-only | | |
-| **turn context** | What effects receive: state, dice, events, ruleset. Formerly `Context` | `TurnContext`, `EffectContext` | briefing |
+| **message** | What the player typed; one or more commands (M4) | | command |
+| **round** | Everyone in the turn order goes once. Durations count rounds | `round`, `until_round` | turn |
+| **turn** | One character's go; what it may spend is set by the mode | `whose_turn`, `end_turn` | round |
+| **mode** | A set of turn rules: `freeform` (player-led, no budget) or `combat` (initiative, movement plus one action) | `modes.yaml` | |
+| **controller** | What answers for a character: player, behaviour or agent | `Controller.choose` | |
+| **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
 | **replay** | Re-running with recorded dice | `Dice(replay=...)` | |
 | **golden replay** | A recorded scenario compared event by event | `tests/replay/golden/` | |
-| **pipeline** | What handles one player message, from text to narration (M4). Formerly the `turn` package | `pipeline/` | combat turn |
 
 ## Combat and space
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **combat** | A fight with initiative order | `GameState.combat` | |
-| **participant** | A character taking part in combat | `participants` | |
-| **initiative** | The order characters act in | `procedures/initiative.py` | |
-| **round** | Everyone in combat acting once. Durations count rounds | `Combat.round`, `until_round` | step |
-| **combat turn** | One participant's go within a round | `Combat.current` | step, pipeline |
-| **hostile** | (attitude) a GM character that wants the player harmed. (relation) a player and a hostile GM character are hostile to each other, for paths | attitude `hostile` | harmful |
-| **defeated** | At 0 hp: cannot act; harmful actions against it are refused | tag `defeated` | |
-| **behaviour** | A scripted function that chooses a GM character's action | `behaviours/` | policy, agent |
+| **combat** | The mode with initiative order and a budget per turn | mode `combat` | |
+| **participant** | A character in the combat turn order | `participants` | |
+| **initiative** | The combat turn order | `procedures/initiative.py` | |
+| **hostile** | (attitude) a GM character that wants the player harmed; (relation) a player and a hostile GM character, for paths | attitude `hostile` | harmful |
+| **defeated** | At 0 hp: cannot act; harmful commands against it are refused | tag `defeated` | |
+| **behaviour** | A scripted controller choosing from a menu | `behaviours/` | agent |
 | **speed** | Feet a character may move per combat turn | attribute `speed` | |
-| **movement** | Feet moved or left this combat turn | `Used.feet_moved`, `feet_allowed` | move |
-| **move** | The effect that changes position; its modes are `toward`, `away_from`, `through` | effect `move` | intent |
+| **movement** | Feet moved and left this turn | `feet_moved`, `feet_allowed` | move |
+| **move** | The effect that changes position, with modes `toward`, `away_from`, `through` | effect `move` | intent |
 | **dash** | Spends the action for a second speed of movement | `grants_move` | |
 | **reach** | How close a melee attack must be (5 ft by default) | `reach` | range |
 | **range** (weapon) | How far a ranged weapon shoots | `range` | range set |
 | **distance label** | `engaged` (5 ft), `near` (30), `far` (120), `distant` | range set `distance` | position |
 | **path** | The squares a move steps through | `core/space/path.py` | route |
-| **route** | The exits a `travel` takes between scenes | | path |
+| **route** | The exits a `travel` takes between locations | | path |
 | **sight** | Whether one entity can see another, and with what cover | `sees`, `visible_from` | |
 | **cover** | How much an obstacle protects: `none`, `half`, `three_quarters` | category set `cover` | |
+
+## GM characters (ADR 0033)
+
+| Term | Meaning | In code | Not to be confused with |
+| --- | --- | --- | --- |
+| **trigger** | A rule that gives a GM character a reason to act: `addressed`, `harmful_in_view`, `item_taken`, `named` | `reacts_to:` keys | |
+| **reaction** | A GM character's turn caused by a trigger | | routine |
+| **scripted reaction** | A trigger mapped directly to a command, with no model | `reacts_to: {item_taken: refuse}` | agent reaction |
+| **agent reaction** | A trigger answered by a model choosing from a pre-checked menu, in its own call (M3) | `reacts_to: {addressed: agent}` | |
+| **routine** | A standing order the engine carries out with no decision: `follow`, `stay`, `guard` (after M3) | `follows` relation | behaviour |
 
 ## Agents (M3)
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **agent** | A model role with its own prompt: interpreter, adjudicator, narrator | `agents/` | behaviour |
-| **intent** | What the interpreter reads the player as wanting | | move mode |
-| **briefing** | What an agent is told about the state for one call. Formerly "context per agent" | | turn context |
+| **agent** | A model role with its own prompt: interpreter, adjudicator, narrator, GM character | `agents/` | behaviour |
+| **intent** | What the interpreter reads the player as wanting | | move |
+| **briefing** | What an agent is told about the state for one call. Formerly "context per agent" | | command context |

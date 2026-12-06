@@ -1,7 +1,8 @@
 # 0024. Combat turns: initiative, movement and an action
 
 - Status: accepted (amended 2026-12-05: movement in feet, who joins, hostile actions, turn end;
-  targets of hostile actions always take part)
+  targets of hostile actions always take part); superseded in part by ADR 0032 (turn structure
+  in every mode)
 - Date: 2026-12-05
 
 ## Context

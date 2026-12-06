@@ -1,6 +1,6 @@
 # 0028. Space at three scales; scenes have geometry
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0031 (`area`, `terrain`, positions) and ADR 0030 (site and scene)
 - Date: 2026-12-05
 - Supersedes: the range-band part of ADR 0011
 
