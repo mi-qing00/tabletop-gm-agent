@@ -11,9 +11,9 @@ from typing import Any, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from tabletop_gm.core.combat import Cost
 from tabletop_gm.core.entity import EntityType
 from tabletop_gm.core.state import GameState, UnknownEntity
+from tabletop_gm.core.turns import Cost
 
 ACTOR = "actor"
 """The parameter every command has: who acts. The engine supplies it."""

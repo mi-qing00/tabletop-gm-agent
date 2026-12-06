@@ -6,7 +6,7 @@ import pytest
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.core.state import Band, GameState
+from tabletop_gm.core.state import GameState
 from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.base import EffectResult
 from tabletop_gm.effects.context import EffectContext
@@ -31,14 +31,10 @@ def entity(
     )
 
 
-def make_state(
-    *entities: Entity, bands: dict[tuple[str, str], Band] | None = None
-) -> GameState:
+def make_state(*entities: Entity) -> GameState:
     state = GameState()
     for each in entities:
         state.add(each)
-    for (first, second), band in (bands or {}).items():
-        state.set_band(first, second, band)
     return state
 
 

@@ -63,10 +63,24 @@ RETIRED = {
         r"\bkind_of\b|\b_KINDS\b|\"kind\": \"|Event\([^)]*\bkind=|"
         r"\bkind: str\b"
     ),
+    # T7: bands and the combat state give way to positions and turn orders.
+    "bands": (
+        r"\b(band_between|set_band|pair_key|StartingBand)\b|"
+        r"\bstate\.bands\b|\bBand\.(ENGAGED|NEAR|FAR)\b|bands\.(yaml|json)"
+    ),
+    "combat state": (
+        r"\bstate\.combat\b|\bCombatView\b|\bclass Combat\b|"
+        r"\b(core|procedures)[./]combat\b|\bprocedures[./]initiative\b|"
+        r"\"combat\.turn\"|\bapply_combat_rules\b|\bresult\.combat\b"
+    ),
+    "next_turn": r"\bnext_turn\b",
+    "behaviour Choice": r"\bbehaviours(\.base)? import [^\n]*\bChoice\b",
 }
 
 RETIRED_PATHS = (
     "actions",
+    "bands.json",
+    "bands.yaml",
     "action.json",
     "conditions",
     "outcome",

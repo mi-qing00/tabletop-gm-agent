@@ -242,12 +242,6 @@ def _branch(node: Resolve, resolution: Resolution) -> Node:
 
 def _swap_in(applied: Applied, ctx: EffectContext) -> None:
     # Design: effects return copies; the interpreter swaps them into the
-    # turn's working state (ADR 0014). Entities first, so a band set after a
-    # move sees the new location.
+    # command's working state (ADR 0014).
     for entity in applied.changed:
         ctx.state.replace(entity)
-    for change in applied.bands:
-        if change.band is None:
-            ctx.state.clear_band(change.first, change.second)
-        else:
-            ctx.state.set_band(change.first, change.second, change.band)

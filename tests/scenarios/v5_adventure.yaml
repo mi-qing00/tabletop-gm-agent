@@ -1,6 +1,6 @@
 # The v5 adventure, played through Engine.execute with seeded dice (M2 plan,
-# T13). Only player commands are listed; creature turns come from
-# Engine.next_turn whenever it is not a player's turn.
+# T13). Only player commands are listed; GM turns come from the pipeline
+# loop whenever it is not a player's turn.
 world: thornfield
 seed: 1
 steps:
@@ -12,9 +12,10 @@ steps:
   - {actor: pc.traveler, command: go, args: {direction: east}, expect_refusal: exit_blocked}
   - {actor: pc.traveler, command: open, args: {target: feat.gate}}
   - {actor: pc.traveler, command: go, args: {direction: east}}
-  # Out of combat the walk is not cut short: it bends round the pillar to
-  # the goblin, who is hostile, so combat starts.
-  # TODO(qing): M2.5 T7 - stop where the goblin first sees the traveler.
+  # Out of combat the walk stops where the goblin, behind the pillar, first
+  # sees the traveler within 30 ft; combat starts there (ADR 0024).
+  - {actor: pc.traveler, command: walk, args: {toward: npc.goblin}}
+  # In combat the traveler closes in, then swings.
   - {actor: pc.traveler, command: walk, args: {toward: npc.goblin}}
   - {actor: pc.traveler, command: attack, args: {target: npc.goblin}}
   # Movement is left, so the turn ends only when the traveler says so.
@@ -28,4 +29,4 @@ expect:
   coins: {pc.traveler: 0, npc.odo: 10}
   attributes: {feat.gate: {open: true}}
   location: {pc.traveler: loc.cave}
-  combat: null
+  mode: freeform

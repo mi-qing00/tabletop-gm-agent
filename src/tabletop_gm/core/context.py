@@ -61,12 +61,13 @@ class CommandContext:
         Returns:
             The recorded event.
         """
-        # TODO(qing): M2.5 - stamp round and turn_of from the turn state
-        # once turns exist in every mode (T7, ADR 0032).
+        turns = self.state.turn_order
         event = Event(
             id=self.next_event_id,
             command=self.command,
             actor=self.actor,
+            round=turns.round if turns else None,
+            turn_of=turns.current if turns else None,
             type=type,
             data=data,
             caused_by=caused_by,

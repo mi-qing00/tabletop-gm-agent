@@ -2,9 +2,9 @@
 
 import pytest
 
-from tabletop_gm.core.combat import Combat, Used
 from tabletop_gm.core.entity import LOCATION
 from tabletop_gm.core.space.distance import feet_between
+from tabletop_gm.core.turns import TurnOrder, Used
 from tests.unit.effects.helpers import (
     apply,
     context,
@@ -70,7 +70,8 @@ def world(hero_at=(55, 15), odo_at=(10, 15), *extra):
 
 
 def in_combat(state, feet_left: int):
-    state.combat = Combat(
+    state.turn_order = TurnOrder(
+        mode="combat",
         order=("pc.hero", "npc.odo"),
         current="pc.hero",
         used=Used(feet_allowed=30, feet_moved=30 - feet_left),

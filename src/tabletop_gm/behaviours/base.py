@@ -6,9 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.core.state import GameState
+from tabletop_gm.ruleset.content import Ruleset
 
 
-class Choice(BaseModel):
+class CommandChoice(BaseModel):
     """The command a behaviour picks, with its arguments.
 
     Attributes:
@@ -22,8 +23,9 @@ class Choice(BaseModel):
     args: Mapping[str, str] = Field(default_factory=dict[str, str])
 
 
-Behaviour = Callable[[GameState, str], Choice | None]
-"""Given the state and a creature's id, its next command, or None to stop."""
+Behaviour = Callable[[GameState, str, Ruleset], CommandChoice | None]
+"""Given the state, a character's id and the ruleset, its next command, or
+None to stop."""
 
 BEHAVIOURS: Registry[Behaviour] = Registry("behaviour")
 behaviour = BEHAVIOURS.register

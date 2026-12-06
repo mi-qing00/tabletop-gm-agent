@@ -1,0 +1,7 @@
+# Turn modes (ADR 0032). `order` and `budget.movement` name registered code.
+freeform:                      # exploration and social play
+  order: player_led            # the player acts; triggered characters react
+  budget: none                 # one message may run several commands
+combat:
+  order: initiative            # d20 + dex; ties by dex score, then id
+  budget: {movement: speed, actions: 1}

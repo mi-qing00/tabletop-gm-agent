@@ -9,8 +9,8 @@ from tabletop_gm.behaviours import aggressive as aggressive
 from tabletop_gm.behaviours.base import (
     BEHAVIOURS,
     Behaviour,
-    Choice,
+    CommandChoice,
     behaviour,
 )
 
-__all__ = ["BEHAVIOURS", "Behaviour", "Choice", "behaviour"]
+__all__ = ["BEHAVIOURS", "Behaviour", "CommandChoice", "behaviour"]

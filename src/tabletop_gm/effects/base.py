@@ -14,13 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from tabletop_gm.core.entity import Entity
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.core.resolution import EffectResult
-from tabletop_gm.core.state import Band, UnknownEntity
+from tabletop_gm.core.state import UnknownEntity
 from tabletop_gm.effects.context import EffectContext
 
 __all__ = [
     "EFFECTS",
     "Applied",
-    "BandChange",
     "Effect",
     "EffectResult",
     "Refusal",
@@ -50,35 +49,17 @@ class Refusal(BaseModel):
     details: dict[str, Any] = Field(default_factory=dict[str, Any])
 
 
-class BandChange(BaseModel):
-    """A change to the range band between two entities.
-
-    Attributes:
-        first: One entity.
-        second: The other.
-        band: The new band, or None to forget it (they are `far`).
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    first: str
-    second: str
-    band: Band | None
-
-
 class Applied(BaseModel):
     """What applying an effect produced.
 
     Attributes:
         changed: Changed copies of entities, for the interpreter to swap in.
-        bands: Range band changes, applied after the entities.
         result: The record narrators and checkers read.
     """
 
     model_config = ConfigDict(frozen=True)
 
     changed: tuple[Entity, ...] = ()
-    bands: tuple[BandChange, ...] = ()
     result: EffectResult
 
 

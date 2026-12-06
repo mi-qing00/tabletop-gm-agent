@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Cost": {
-      "description": "What a command spends in a combat turn.",
+      "description": "What a command spends in a turn with a budget.",
       "enum": [
         "move",
         "action",

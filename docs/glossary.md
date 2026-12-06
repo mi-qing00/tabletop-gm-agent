@@ -80,8 +80,14 @@ accepted ADRs written earlier still use them.
 | **message** | What the player typed; one or more commands (M4) | | command |
 | **round** | Everyone in the turn order goes once. Durations count rounds | `round`, `until_round` | turn |
 | **turn** | One character's go; what it may spend is set by the mode | `whose_turn`, `end_turn` | round |
-| **mode** | A set of turn rules: `freeform` (player-led, no budget) or `combat` (initiative, movement plus one action) | `modes.yaml` | |
-| **controller** | What answers for a character: player, behaviour or agent | `Controller.choose` | |
+| **mode** | A set of turn rules: `freeform` (player-led, no budget) or `combat` (initiative, movement plus one action) | `modes.yaml`, `Mode` | |
+| **order strategy** | Registered code a mode names to order its turns: `player_led`, `initiative` | `ORDERS` | turn order |
+| **turn order** | The current mode, who takes turns in what order, the round, whose turn it is and what it has spent; stored in the state | `TurnOrder`, `GameState.turn_order` | initiative |
+| **budget** | What one turn may spend: feet of movement and actions; `none` in freeform | `Budget`, `Used` | |
+| **turn view** | What `whose_turn` returns: actor, mode, round, feet and actions left | `TurnView` | turn order |
+| **controller** | What answers for a character: player, behaviour or agent | `Controller.choose`, `BehaviourController` | |
+| **command choice** | The command and arguments a controller picks | `CommandChoice` | ruling |
+| **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a turn when nothing is chosen or it is refused | `pipeline/loop.run` | |
 | **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
 | **replay** | Re-running with recorded dice | `Dice(replay=...)` | |
 | **golden replay** | A recorded scenario compared event by event | `tests/replay/golden/` | |
@@ -91,8 +97,9 @@ accepted ADRs written earlier still use them.
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
 | **combat** | The mode with initiative order and a budget per turn | mode `combat` | |
-| **participant** | A character in the combat turn order | `participants` | |
-| **initiative** | The combat turn order | `procedures/initiative.py` | |
+| **participant** | A character in the combat turn order | `ruleset/participation.py` | |
+| **join distance** | How near a hostile character must be to a participant it can see to join a fight (30 ft) | `join_distance` in `ruleset.yaml` | reach |
+| **initiative** | The roll that orders a fight's turns; its totals are kept so latecomers can be placed | `ruleset/initiative.py`, `TurnOrder.initiative` | turn order |
 | **hostile** | (attitude) a GM character that wants the player harmed; (relation) a player and a hostile GM character, for paths | attitude `hostile` | harmful |
 | **defeated** | At 0 hp: cannot act; harmful commands against it are refused | tag `defeated` | |
 | **behaviour** | A scripted controller choosing from a menu | `behaviours/` | agent |

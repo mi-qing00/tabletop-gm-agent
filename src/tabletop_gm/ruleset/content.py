@@ -17,9 +17,8 @@ from pydantic import (
     model_validator,
 )
 
-from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
-from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.state import Band, GameState
+from tabletop_gm.core.entity import Entity, PolicyValue
+from tabletop_gm.core.state import GameState
 from tabletop_gm.ruleset.commands import CommandFile
 from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.layouts import (
@@ -27,6 +26,7 @@ from tabletop_gm.ruleset.layouts import (
     is_template_id,
     place_layouts,
 )
+from tabletop_gm.ruleset.modes import Mode, mode_problems
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
@@ -226,6 +226,8 @@ class RulesetInfo(BaseModel):
             attribute says otherwise (ADR 0029).
         default_reach: How close, in feet, a melee attack must be unless
             the weapon's `reach` says otherwise; also unarmed (ADR 0029).
+        join_distance: How close, in feet, a hostile character that can see
+            a participant must be to take part in a fight (ADR 0024).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -235,6 +237,7 @@ class RulesetInfo(BaseModel):
     proficiency: list[ProficiencyBand] = Field(min_length=1)
     default_speed: int = Field(gt=0, multiple_of=5)
     default_reach: int = Field(gt=0, multiple_of=5)
+    join_distance: int = Field(gt=0, multiple_of=5)
 
     @model_validator(mode="after")
     def _check_levels_contiguous(self) -> Self:
@@ -280,6 +283,7 @@ class Ruleset(RulesetInfo):
         difficulty: The check difficulty formulas, if the ruleset has
             difficulty.yaml.
         commands: Commands by name, from commands/*.yaml.
+        modes: Turn modes by name, from modes.yaml (ADR 0032).
     """
 
     abilities: list[str]
@@ -290,6 +294,14 @@ class Ruleset(RulesetInfo):
     commands: dict[str, LoadedCommand] = Field(
         default_factory=dict[str, LoadedCommand]
     )
+    modes: dict[str, Mode]
+
+    @model_validator(mode="after")
+    def _check_modes(self) -> Self:
+        problems = mode_problems(self.modes)
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
 
     @model_validator(mode="after")
     def _check_label_sets(self) -> Self:
@@ -388,20 +400,6 @@ class TemplateFile(EntityFile):
         return self
 
 
-class StartingBand(BaseModel):
-    """One entry of bands.yaml: the band between two entities at the start.
-
-    Attributes:
-        between: The two entity ids, in any order.
-        band: The range band between them.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    between: tuple[EntityRef, EntityRef]
-    band: Band
-
-
 class World(BaseModel):
     """A loaded world.
 
@@ -411,7 +409,6 @@ class World(BaseModel):
             the unique entities, then the template copies.
         templates: The templates it may place, by id.
         policies: World default policies from the optional policies.yaml.
-        bands: Starting range bands from the optional bands.yaml.
     """
 
     info: WorldInfo
@@ -419,7 +416,6 @@ class World(BaseModel):
     templates: dict[str, LoadedEntity] = Field(
         default_factory=dict[str, LoadedEntity]
     )
-    bands: list[StartingBand] = Field(default_factory=list[StartingBand])
     policies: dict[str, PolicyValue] = Field(
         default_factory=dict[str, PolicyValue]
     )
@@ -434,6 +430,7 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
     "tags": TypeAdapter(dict[str, TagDef]),
     "labels": TypeAdapter(dict[str, LabelSet]),
     "difficulty": TypeAdapter(Difficulty),
+    "modes": TypeAdapter(dict[str, Mode]),
 }
 """The model of each file in a ruleset folder, by file name without .yaml."""
 
@@ -445,7 +442,6 @@ WORLD_FILES: dict[str, TypeAdapter[Any]] = {
     "world": TypeAdapter(WorldInfo),
     "entity": TypeAdapter(EntityFile),
     "template": TypeAdapter(TemplateFile),
-    "bands": TypeAdapter(list[StartingBand]),
     "policies": TypeAdapter(dict[str, PolicyValue]),
 }
 """The model of each file in a world folder. "entity" is any file in
@@ -525,8 +521,6 @@ def load_world(folder: Path) -> World:
     Raises:
         ContentError: If a file does not match its model, or two templates
             share an id; names the file.
-        ValueError: If a starting band names an unknown entity or two
-            entities in different locations.
     """
     info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
     files = [
@@ -542,10 +536,8 @@ def load_world(folder: Path) -> World:
             "entities": apply_layouts(files, templates),
             "templates": templates,
             "policies": _load_optional(folder / "policies.yaml", {}),
-            "bands": _load_optional(folder / "bands.yaml", []),
         }
     )
-    _check_bands(world, folder / "bands.yaml")
     return world
 
 
@@ -620,23 +612,6 @@ def _load_optional(path: Path, default: Any) -> Any:
     return load_yaml(path) if path.exists() else default
 
 
-def _check_bands(world: World, path: Path) -> None:
-    locations = {
-        loaded.entity.id: loaded.entity.relations.get(LOCATION)
-        for loaded in world.entities
-    }
-    for entry in world.bands:
-        first, second = entry.between
-        for entity_id in entry.between:
-            if entity_id not in locations:
-                raise ValueError(f"{path}: unknown entity '{entity_id}'")
-        if locations[first] is None or locations[first] != locations[second]:
-            raise ValueError(
-                f"{path}: '{first}' and '{second}' are not in the same "
-                "location, so they have no range band"
-            )
-
-
 def initial_state(world: World) -> GameState:
     """Builds the state a game in this world starts from.
 
@@ -644,11 +619,10 @@ def initial_state(world: World) -> GameState:
         world: The loaded world.
 
     Returns:
-        Turn 0, with every entity and the starting range bands.
+        Every entity, before any command; the first command starts
+        freeform play (ADR 0032).
     """
     state = GameState()
     for loaded in world.entities:
         state.add(loaded.entity)
-    for entry in world.bands:
-        state.set_band(*entry.between, entry.band)
     return state

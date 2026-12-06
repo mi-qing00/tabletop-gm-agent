@@ -2,14 +2,15 @@
 
 Design: a model names an intent, never a square (ADR 0001); this effect
 turns the intent into a path over the location's grid and cuts it at the
-feet the mover has left in combat (ADR 0024).
+feet the mover has left in combat (ADR 0024). Out of combat a player's move
+stops on the first square where combat would start.
 """
 
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from tabletop_gm.core.entity import LOCATION, Entity, Exit
+from tabletop_gm.core.entity import LOCATION, Controller, Entity, Exit
 from tabletop_gm.core.events import Event
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.requirements import evaluate
@@ -33,6 +34,7 @@ from tabletop_gm.effects.base import (
     lookup,
 )
 from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.ruleset.participation import would_start_combat
 from tabletop_gm.ruleset.stats import reach, wielded
 
 MOVE_EVENT = "effect.move"
@@ -41,7 +43,6 @@ FEET = "feet"
 """The event field holding the feet a move spent."""
 MOVER = "mover"
 """The event field naming who moved."""
-
 
 
 class MoveParams(BaseModel):
@@ -96,15 +97,32 @@ def budget_of(ctx: EffectContext, mover: str) -> int | None:
         mover: The character.
 
     Returns:
-        In combat, on its turn: its feet left, less what earlier moves in
-        this command took. Otherwise None, for no limit.
+        On its turn in a mode with a budget: its feet left, less what
+        earlier moves in this command took. Otherwise None, for no limit.
     """
-    combat = ctx.state.combat
-    if combat is None or combat.current != mover:
-        # TODO(qing): M2.5 T7 - stop out-of-combat moves where combat
-        # would start (ADR 0024).
+    turns = ctx.state.turn_order
+    if turns is None or turns.current != mover or turns.used is None:
         return None
-    return max(0, combat.used.feet_left - spent_by(ctx.events, mover))
+    return max(0, turns.used.feet_left - spent_by(ctx.events, mover))
+
+
+def _until_combat(
+    ctx: EffectContext, grid: Grid, mover: Entity, path: Path
+) -> Path:
+    """Cuts an unlimited player move where combat would start.
+
+    Design: out of combat a move stops on the first square where a hostile
+    character would see the mover and join (ADR 0024, ADR 0029).
+    """
+    if mover.controller != Controller.PLAYER:
+        return path
+    for index, square in enumerate(path.squares):
+        if would_start_combat(ctx.state, ctx.ruleset, grid, mover.id, square):
+            return Path(
+                squares=path.squares[: index + 1],
+                costs=path.costs[: index + 1],
+            )
+    return path
 
 
 def _exit(ctx: EffectContext, mover: Entity, direction: str) -> Exit | None:
@@ -267,6 +285,8 @@ class Move(Effect[MoveParams]):
         unlimited = farthest_reachable(
             grid, mover.position, away, None, mover.id, ctx.state
         )
+        if budget is None:
+            path = _until_combat(ctx, grid, mover, path)
         return _Plan(path=path, stopped_short=unlimited.end != path.end)
 
     def _plan_through(
@@ -345,6 +365,9 @@ def _cut(
         return _no_movement_left(mover)
     occupied = Occupancy.of(ctx.state, grid.location, mover.id).occupied
     walked = cut_to_budget(path, budget, occupied)
+    if budget is None:
+        stopped = _until_combat(ctx, grid, mover, walked)
+        walked = cut_to_budget(stopped, stopped.feet, occupied)
     if path.squares and not walked.squares:
         return _no_movement_left(mover)
     return _Plan(path=walked, stopped_short=walked != path)

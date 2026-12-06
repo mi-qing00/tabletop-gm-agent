@@ -43,7 +43,7 @@ def test_changing_damage_fails_naming_the_first_differing_event(monkeypatch):
     # holds only the roll, so the damage event is the first to differ.
     assert difference is not None
     first_line = difference.splitlines()[0]
-    assert "(e26 effect.damage) differs" in first_line
+    assert "(e28 effect.damage) differs" in first_line
     assert '"hp_after": 6' in difference or "'hp_after': 6" in difference
 
 

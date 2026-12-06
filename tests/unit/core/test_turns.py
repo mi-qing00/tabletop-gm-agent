@@ -1,10 +1,14 @@
-"""The combat turn budget in feet (ADR 0024)."""
+"""The turn budget in feet and actions, and the turn order (ADR 0024)."""
 
-from tabletop_gm.core.combat import (
+import copy
+
+import pytest
+
+from tabletop_gm.core.turns import (
     NO_ACTION_LEFT,
     NO_MOVEMENT_LEFT,
-    Combat,
     Cost,
+    TurnOrder,
     Used,
 )
 
@@ -56,23 +60,30 @@ def test_free_commands_cost_nothing():
     assert used.spend(Cost.FREE) == used
 
 
-def test_advancing_skips_those_who_cannot_act_and_counts_rounds():
-    combat = Combat(
-        order=("a", "b", "c"),
+def test_a_mode_may_allow_more_than_one_action():
+    used = Used(feet_allowed=SPEED, actions_allowed=2).spend(Cost.ACTION)
+
+    assert used.actions_left == 1 and used.refusal(Cost.ACTION) is None
+
+
+def order() -> TurnOrder:
+    return TurnOrder(
+        mode="combat",
+        order=("a", "b"),
         current="a",
-        used=Used(action_used=True, feet_allowed=30, feet_moved=30),
+        initiative={"a": 15, "b": 9},
     )
-    speeds = {"a": 30, "b": 25, "c": 40}
-
-    second = combat.advance(lambda e: e != "b", speeds.__getitem__)
-    third = second.advance(lambda e: e != "b", speeds.__getitem__)
-
-    assert (second.current, second.round) == ("c", 1)
-    assert second.used == Used(feet_allowed=40)
-    assert (third.current, third.round) == ("a", 2)
 
 
-def test_advancing_when_nobody_can_act_changes_nothing():
-    combat = Combat(order=("a", "b"), current="a")
+def test_copying_a_state_shares_its_turn_order():
+    turns = order()
 
-    assert combat.advance(lambda e: False, lambda e: SPEED) == combat
+    assert copy.deepcopy(turns) is turns
+
+
+def test_initiative_totals_are_read_only_and_dump_as_a_dict():
+    turns = order()
+
+    with pytest.raises(TypeError):
+        turns.initiative["a"] = 1  # type: ignore[index]
+    assert turns.model_dump()["initiative"] == {"a": 15, "b": 9}

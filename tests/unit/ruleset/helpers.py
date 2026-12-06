@@ -21,6 +21,14 @@ def ruleset(**changes: Any) -> Ruleset:
         "version": "0",
         "default_speed": 30,
         "default_reach": 5,
+        "join_distance": 30,
+        "modes": {
+            "freeform": {"order": "player_led", "budget": "none"},
+            "combat": {
+                "order": "initiative",
+                "budget": {"movement": "speed", "actions": 1},
+            },
+        },
         "proficiency": [
             {"levels": [1, 4], "bonus": 2},
             {"levels": [5, 20], "bonus": 3},

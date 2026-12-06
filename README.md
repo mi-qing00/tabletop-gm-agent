@@ -4,9 +4,10 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: the engine works (milestone 2). Given an actor and a command, `Engine.execute`
-> resolves it completely (rolls, rules, state changes, resolution labels) with no model involved,
-> and `Engine.next_turn` plays scripted creature turns in combat. A scenario test plays the whole
+> Status: the engine works (milestone 2). Given an actor and a command, `Engine.execute` resolves it
+> completely (rolls, rules, state changes, resolution labels) with no model involved. The engine
+> keeps the turn order (`whose_turn`, `end_turn`); a small loop in the pipeline asks each
+> character's controller, such as a scripted behaviour, what to do. A scenario test plays the whole
 > v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
 > pipeline come next (see the milestones below).
 
@@ -40,30 +41,32 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 
 ```text
 src/tabletop_gm/
-  core/           frozen entities (exits, inventories), state (range bands, combat),
+  core/           frozen entities (exits, inventories), state, the turn order and budget,
                   space (geometry, layouts, the grid, paths, sight, distance),
                   requirements, ids and IdFactory, dice and dice notation, events, command
                   context, resolution records, command transaction, the Registry class
   ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
                   translation layer (labels <-> numbers), formulas, stats, commands
-                  and bindings, layouts (template copies), linter rules
+                  and bindings, layouts (template copies), modes (turn order strategies),
+                  initiative, who takes part in a fight, linter rules
   effects/        effect primitives (move, damage, pay, transfer, wield, tags,
                   set_attribute) + registry, typed effect trees with Resolve,
                   interpreter, command instantiation
-  procedures/     automatic, check, attack, initiative, combat start and end rules
-  behaviours/     scripted creature turns in combat (aggressive)
-  engine.py       Engine.execute and Engine.next_turn: the one way a command runs
+  procedures/     automatic, check, attack, turns, rounds and mode changes
+  behaviours/     scripted choices for GM characters (aggressive)
+  engine.py       whose_turn, execute and end_turn: the one way a command runs
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
   context/        compact label-only views for each role
-  pipeline/       the per-message pipeline (M4)
+  pipeline/       controllers and the turn loop; the per-message pipeline (M4)
   observe/        event log storage, decision records, trace viewer
 content/
   rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their
-                      rules), label sets with their numbers, difficulty formulas, commands/
+                      rules), label sets with their numbers, difficulty formulas, modes,
+                      commands/
   templates/          shared templates (tpl.*) that layouts place any number of times
-  worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location;
+  worlds/thornfield/  world.yaml, one YAML file per entity and location;
                       each location's layout places its templates and entities
 schemas/          JSON Schema of every content file, for editors
 tests/            unit tests, architecture tests (determinism, layering), scenarios
@@ -108,9 +111,9 @@ Red Hat YAML extension) and map the schemas to the files, for example in `.vscod
   "yaml.schemas": {
     "schemas/entity.json": "content/worlds/*/entities/*.yaml",
     "schemas/world.json": "content/worlds/*/world.yaml",
-    "schemas/bands.json": "content/worlds/*/bands.yaml",
     "schemas/policies.json": "content/worlds/*/policies.yaml",
     "schemas/ruleset.json": "content/rulesets/*/ruleset.yaml",
+    "schemas/modes.json": "content/rulesets/*/modes.yaml",
     "schemas/abilities.json": "content/rulesets/*/abilities.yaml",
     "schemas/tags.json": "content/rulesets/*/tags.yaml",
     "schemas/labels.json": "content/rulesets/*/labels.yaml"

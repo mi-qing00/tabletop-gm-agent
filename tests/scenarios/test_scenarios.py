@@ -58,7 +58,8 @@ def test_the_adventure_ends_as_expected(v5):
             assert state.get(entity_id).attributes[name] == value
     for entity_id, location in expect["location"].items():
         assert state.location_of(entity_id) == location
-    assert state.combat == expect["combat"]
+    assert state.turn_order is not None
+    assert state.turn_order.mode == expect["mode"]
 
 
 def test_the_goblin_took_its_turn(v5):

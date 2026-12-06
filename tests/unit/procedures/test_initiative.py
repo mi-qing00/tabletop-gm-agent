@@ -1,5 +1,5 @@
 from tabletop_gm.core.dice import Dice
-from tabletop_gm.procedures.initiative import INITIATIVE, roll_initiative
+from tabletop_gm.ruleset.initiative import INITIATIVE, roll_initiative
 from tests.unit.effects.helpers import entity, make_state
 from tests.unit.procedures.helpers import context
 
@@ -18,7 +18,10 @@ COMBATANTS = ["pc.hero", "npc.goblin", "npc.bat", "npc.ogre"]
 
 def test_the_same_seed_gives_the_same_order():
     orders = {
-        tuple(roll_initiative(context(state(), Dice(seed=7)), COMBATANTS))
+        tuple(
+            r.entity
+            for r in roll_initiative(context(state(), Dice(seed=7)), COMBATANTS)
+        )
         for _ in range(3)
     }
 
@@ -29,7 +32,7 @@ def test_ties_go_to_the_higher_dexterity_then_the_id():
     # Rolled in id order: bat, goblin, ogre, hero; every total is 12.
     ctx = context(state(), Dice(replay=[10, 10, 13, 10]))
 
-    order = roll_initiative(ctx, COMBATANTS)
+    order = [r.entity for r in roll_initiative(ctx, COMBATANTS)]
 
     assert order == ["npc.bat", "npc.goblin", "pc.hero", "npc.ogre"]
 

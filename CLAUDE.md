@@ -33,7 +33,9 @@ All six must pass before a commit. CI runs the same checks.
 
 1. **Layering (ADR 0007).** `core` imports nothing from the package; `ruleset` only `core`;
    `effects` only those two; `procedures`, `consequences` and `validate` sit above `effects`;
-   `pipeline` is the top. No engine package imports `agents`.
+   `engine` and `behaviours` sit above those and never import each other;
+   `pipeline` is the top and joins them (ADR 0032). No engine package imports
+   `agents`.
 2. **Determinism (ADR 0006).** Never import `random`, `time` or `datetime` outside
    `core/dice.py`. Effects get dice from the `CommandContext` argument.
 3. **Models choose labels, never numbers (ADR 0001).** Numbers come from ruleset YAML formulas.
