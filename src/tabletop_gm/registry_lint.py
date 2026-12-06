@@ -17,7 +17,7 @@ from tabletop_gm.pipeline.controllers import AGENT_NAMES
 from tabletop_gm.ruleset import lint
 from tabletop_gm.ruleset.content import Ruleset, World
 from tabletop_gm.ruleset.lint_registry import lint_rule
-from tabletop_gm.ruleset.modes import MOVEMENT_RULES, NO_BUDGET, ORDERS
+from tabletop_gm.ruleset.modes import registry_problems
 
 __all__ = ["main", "procedures"]
 
@@ -28,21 +28,10 @@ MODES_FILE = "modes.yaml"
 @lint_rule("registered_mode_rules")
 def check_mode_rules(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a mode whose order or movement rule is not registered."""
-    found: list[str] = []
-    for name, mode in ruleset.modes.items():
-        if mode.order not in ORDERS:
-            found.append(
-                f"{MODES_FILE}: mode '{name}': order '{mode.order}' is not "
-                f"registered {ORDERS.names()}"
-            )
-        budget = mode.budget
-        if budget != NO_BUDGET and budget.movement not in MOVEMENT_RULES:
-            found.append(
-                f"{MODES_FILE}: mode '{name}': movement rule "
-                f"'{budget.movement}' is not registered "
-                f"{MOVEMENT_RULES.names()}"
-            )
-    return found
+    return [
+        f"{MODES_FILE}: {problem}"
+        for problem in registry_problems(ruleset.modes)
+    ]
 
 
 @lint_rule("known_controllers")

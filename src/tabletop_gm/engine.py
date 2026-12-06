@@ -49,6 +49,7 @@ from tabletop_gm.ruleset.modes import (
     FREEFORM,
     MOVEMENT_RULES,
     NO_BUDGET,
+    registry_problems,
 )
 from tabletop_gm.validate.policies import policy_for
 
@@ -161,7 +162,9 @@ class Engine:
             versions: Stamped on events; taken from the content if None.
 
         Raises:
-            ValueError: If a command's tree is not a valid effect tree.
+            ValueError: If a command's tree is not a valid effect tree, or a
+                mode names an order or movement rule that is not
+                registered.
         """
         self.ruleset = ruleset
         self.world = world
@@ -169,6 +172,11 @@ class Engine:
             ruleset=ruleset.version, world=world.info.version
         )
         self._procedures = ProcedureTable()
+        # Design: gm-lint reports these to authors; the engine refuses
+        # them too, so a bad mode never reaches play (ADR 0032).
+        problems = registry_problems(ruleset.modes)
+        if problems:
+            raise ValueError("; ".join(problems))
         for loaded in ruleset.commands.values():
             try:
                 parse_tree(loaded.command.tree)

@@ -3,8 +3,9 @@
 Design: a mode is data in modes.yaml that names registered code: an order
 strategy and, for a budget, a movement rule. A new mode is content; a new
 way of ordering turns is one registered function. Strategies that are
-combat rules, such as `initiative`, register from `procedures`, so
-`gm-lint` checks the names from the top of the package (ADR 0033).
+combat rules, such as `initiative`, register from `procedures`, so the
+names are checked where every registry is filled: by `gm-lint` and when
+an `Engine` is built (ADR 0032, ADR 0033).
 """
 
 from collections.abc import Callable, Mapping
@@ -117,3 +118,32 @@ def mode_problems(modes: Mapping[str, Mode]) -> list[str]:
         for name in (FREEFORM, COMBAT)
         if name not in modes
     ]
+
+
+def registry_problems(modes: Mapping[str, Mode]) -> list[str]:
+    """Checks that each mode's order and movement rule are registered.
+
+    Call it once the registries are filled (after importing `procedures`):
+    `gm-lint` reports the problems and `Engine` refuses to start on them
+    (ADR 0032).
+
+    Args:
+        modes: The ruleset's modes by name.
+
+    Returns:
+        One message per problem, naming the mode.
+    """
+    found: list[str] = []
+    for name, mode in modes.items():
+        if mode.order not in ORDERS:
+            found.append(
+                f"mode '{name}': order '{mode.order}' is not registered "
+                f"{ORDERS.names()}"
+            )
+        budget = mode.budget
+        if budget != NO_BUDGET and budget.movement not in MOVEMENT_RULES:
+            found.append(
+                f"mode '{name}': movement rule '{budget.movement}' is not "
+                f"registered {MOVEMENT_RULES.names()}"
+            )
+    return found

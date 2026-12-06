@@ -145,3 +145,50 @@ def test_a_behaviour_controller_names_its_behaviour():
     assert controller.decided_by == "aggressive"
     with pytest.raises(ValueError, match="'flappy' is not registered"):
         BehaviourController("flappy", RULESET)
+
+
+class Steps:
+    """A player who makes the given choices in order, then stops."""
+
+    decided_by = None
+
+    def __init__(self, *choices: CommandChoice) -> None:
+        self.choices = list(choices)
+
+    def choose(self, state, actor):
+        return self.choices.pop(0) if self.choices else None
+
+
+OUT_OF_REACH = CommandChoice(command="attack", args={"target": "npc.goblin"})
+WALK = CommandChoice(command="walk", args={"toward": "npc.goblin"})
+
+
+def players_choices(state, player: Steps):
+    def chosen_all(_state) -> bool:
+        return not player.choices
+
+    return run(ENGINE, state, {"pc.hero": player}, Dice(seed=1), chosen_all)
+
+
+def test_a_refused_player_command_keeps_the_freeform_turn_open():
+    state = placed((0, 0), (100, 0))
+
+    refused, walked = players_choices(state, Steps(OUT_OF_REACH, WALK)).results
+
+    assert refused.refusal.reason == "out_of_reach"
+    assert refused.turn.actor == "pc.hero" and refused.turn.round == 1
+    assert walked.refusal is None
+    assert "turn.end" not in [e.type for e in walked.events]
+    assert walked.turn.actor == "pc.hero" and walked.turn.round == 1
+
+
+def test_a_refused_player_command_in_combat_spends_nothing():
+    state = hero_turn(placed((0, 0), (60, 0)))
+
+    refused, walked = players_choices(state, Steps(OUT_OF_REACH, WALK)).results
+
+    assert refused.refusal.reason == "out_of_reach"
+    assert refused.turn.actor == "pc.hero"
+    assert refused.turn.feet_left == SPEED and refused.turn.actions_left == 1
+    assert walked.turn.actor == "pc.hero"
+    assert walked.turn.feet_left == 0 and walked.turn.actions_left == 1

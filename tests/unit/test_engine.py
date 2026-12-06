@@ -7,6 +7,7 @@ from tabletop_gm.core.entity import DEFEATED, Tag
 from tabletop_gm.effects.tree import parse_tree
 from tabletop_gm.engine import NOT_YOUR_TURN, Engine, harmful_targets
 from tabletop_gm.ruleset.content import initial_state
+from tabletop_gm.ruleset.modes import Mode
 from tests.unit.engine_helpers import (
     ENGINE,
     ENTITIES,
@@ -267,3 +268,15 @@ def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
     assert second.state.get("npc.bandit").has_tag(DEFEATED)
     assert second.state.turn_order.mode == "freeform"
 
+
+
+def test_building_an_engine_with_a_misspelt_mode_order_fails():
+    misspelt = Mode(order="initiativ", budget="none")
+    ruleset = RULESET.model_copy(
+        update={"modes": {**RULESET.modes, "combat": misspelt}}
+    )
+
+    with pytest.raises(
+        ValueError, match="mode 'combat': order 'initiativ' is not registered"
+    ):
+        Engine(ruleset, ENGINE.world)

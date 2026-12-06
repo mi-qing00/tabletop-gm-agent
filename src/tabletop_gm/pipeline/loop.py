@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from tabletop_gm.core.dice import Dice
+from tabletop_gm.core.entity import Controller as ControlledBy
 from tabletop_gm.core.state import GameState
 from tabletop_gm.engine import CommandResult, Engine
 from tabletop_gm.pipeline.controllers import Controller
@@ -47,10 +48,11 @@ def run(
 ) -> Ran:
     """Drives turns until a predicate holds or nobody can act.
 
-    A turn ends when its controller chooses nothing, when its choice is
-    refused, or when the engine ends it because the budget is spent. A
-    refusal is kept in the results so a controller that keeps choosing
-    illegal commands shows up (ADR 0025).
+    A turn ends when its controller chooses nothing or when the engine
+    ends it (`end_turn`, or the budget spent). A refused choice ends a GM
+    character's turn, so a controller that keeps choosing refused commands
+    cannot loop; a player's turn stays open, since a refusal spends
+    nothing (ADR 0032). Every refusal is kept in the results (ADR 0025).
 
     Args:
         engine: The engine.
@@ -90,7 +92,10 @@ def run(
             ).model_copy(update={"decided_by": controller.decided_by})
             ran.results.append(result)
             ran.state = result.state
-            if result.refusal is None:
+            is_player = (
+                ran.state.get(turn.actor).controller == ControlledBy.PLAYER
+            )
+            if result.refusal is None or is_player:
                 continue
         if engine.whose_turn(ran.state) == turn:
             ended = engine.end_turn(ran.state, dice)
