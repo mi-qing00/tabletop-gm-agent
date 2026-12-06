@@ -105,7 +105,7 @@ blow:
       max: 24
 distance:
   type: range
-  measure: value  # feet between two entities in one scene (ADR 0028)
+  measure: value  # feet between two entities in one location (ADR 0028)
   labels:
     distant:
       description: "a long way off, beyond shouting range"

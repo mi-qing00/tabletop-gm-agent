@@ -1,8 +1,9 @@
-"""A scene as a read-only grid of 5-ft squares (ADR 0028).
+"""A location's grid of 5-ft squares, read-only (ADR 0028, ADR 0031).
 
-Design: walls and terrain belong to the location and rarely change, so they
-are cached per location; features are laid over on every build, because a
-door's state (`blocks_while`) changes in play.
+Design: the floor is the location's `size` box and never changes, so it is
+cached per location; features, walls included, are laid over on every
+build, because they live in the state and a door's state (`blocks_while`)
+changes in play.
 """
 
 from collections.abc import Mapping
@@ -16,23 +17,18 @@ from tabletop_gm.core.space.geometry import (
     Cover,
     Point,
     Rect,
-    bounds,
     squares_in,
 )
 from tabletop_gm.core.state import GameState
-
-DIFFICULT_COST = 2 * SQUARE
-"""Feet it costs to step into a square of difficult terrain (ADR 0029)."""
 
 _COVER_ORDER: tuple[Cover, ...] = ("half", "three_quarters")
 
 
 @dataclass(frozen=True)
 class _Ground:
-    """What a location alone decides: the floor and its terrain."""
+    """What a location alone decides: its floor and the box around it."""
 
     floor: frozenset[Point]
-    difficult: frozenset[Point]
     bounds: Rect
 
 
@@ -45,15 +41,11 @@ def _ground(location: Entity) -> _Ground:
     cached = _GROUND.get(location.id)
     if cached is not None and cached[0] is location:
         return cached[1]
+    width, depth = location.size or (0, 0)
+    box: Rect = (0, 0, width, depth)
     ground = _Ground(
-        floor=frozenset(p for r in location.area for p in squares_in(r)),
-        difficult=frozenset(
-            p
-            for terrain in location.terrain
-            if terrain.type == "difficult"
-            for p in squares_in(terrain.rect)
-        ),
-        bounds=bounds(location.area) if location.area else (0, 0, 0, 0),
+        floor=frozenset(squares_in(box)) if location.size else frozenset(),
+        bounds=box,
     )
     _GROUND[location.id] = (location, ground)
     return ground
@@ -66,7 +58,7 @@ def squares_of(entity: Entity) -> list[Point]:
         entity: Any entity.
 
     Returns:
-        Its footprint's squares, or its position, or nothing.
+        Its footprint's squares, or its position's square, or nothing.
     """
     if entity.footprint is not None:
         return list(squares_in(entity.footprint))
@@ -91,16 +83,15 @@ def _higher(new: Cover, old: Cover | None) -> Cover:
 
 
 @dataclass(frozen=True)
-class Scene:
-    """The squares of one scene and what each one does.
+class Grid:
+    """The squares of one location and what each one does.
 
     Attributes:
-        location: The scene's id.
-        floor: Every square inside the area; the rest is wall.
-        bounds: The rectangle around the area.
+        location: The location's id.
+        floor: Every square inside its size; the rest is wall.
+        bounds: The size as a rectangle from `[0, 0]`.
         movement_blocked: Floor squares a feature blocks movement on.
         sight_blocked: Floor squares a feature blocks sight on.
-        difficult: Squares of difficult terrain.
         cover: The cover a feature gives on each square it covers.
     """
 
@@ -109,19 +100,18 @@ class Scene:
     bounds: Rect
     movement_blocked: frozenset[Point]
     sight_blocked: frozenset[Point]
-    difficult: frozenset[Point]
     cover: Mapping[Point, Cover]
 
     @classmethod
-    def build(cls, state: GameState, location: str) -> "Scene":
-        """Builds the grid of a scene in its current state.
+    def build(cls, state: GameState, location: str) -> "Grid":
+        """Builds the grid of a location in its current state.
 
         Args:
             state: The state to read.
-            location: The scene's id.
+            location: The location's id; one without a size has no floor.
 
         Returns:
-            The scene.
+            The grid.
 
         Raises:
             UnknownEntity: If the location or a requirement's entity is
@@ -150,7 +140,6 @@ class Scene:
             bounds=ground.bounds,
             movement_blocked=frozenset(movement),
             sight_blocked=frozenset(sight),
-            difficult=ground.difficult,
             cover=MappingProxyType(cover),
         )
 
@@ -171,5 +160,9 @@ class Scene:
         return self.cover.get(square)
 
     def cost(self, square: Point) -> int:
-        """Feet it costs to step into a square (ADR 0029)."""
-        return DIFFICULT_COST if square in self.difficult else SQUARE
+        """Feet it costs to step into a square (ADR 0029).
+
+        Every square costs the same until a template makes rubble that
+        costs double (ADR 0031).
+        """
+        return SQUARE

@@ -48,9 +48,25 @@ RETIRED = {
     "ActionResult": r"\bActionResult\b",
     "TurnTransaction": r"\bTurn(Transaction|Context)\b|turn context",
     "step": r"\bstate\.step\b|\"step\":|\bstep=\d|\bs\d+\.e\d+\b",
+    "scene": (
+        r"\bScene\b|\bscene_(lint|of|size)\b|\bMAX_SCENE\w*|"
+        r"\bscenes_have_area\b|\bsites_have_no_geometry\b"
+    ),
+    "area and terrain": (
+        r"\bTerrain(Type)?\b|\bDIFFICULT_COST\b|\"area\": \[|"
+        r"^\s*area: \[|^\s*terrain:|\bentity\.(area|terrain)\b"
+    ),
+    "kind_prefix": r"\bkind_prefix\b",
 }
 
-RETIRED_PATHS = ("actions", "action.json", "conditions", "outcome")
+RETIRED_PATHS = (
+    "actions",
+    "action.json",
+    "conditions",
+    "outcome",
+    "scene",
+    "scene_lint",
+)
 
 
 def scanned_files() -> list[Path]:

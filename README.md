@@ -41,11 +41,12 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 ```text
 src/tabletop_gm/
   core/           frozen entities (exits, inventories), state (range bands, combat),
+                  space (geometry, layouts, the grid, paths, sight, distance),
                   requirements, ids and IdFactory, dice and dice notation, events, command
                   context, resolution records, command transaction, the Registry class
   ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
                   translation layer (labels <-> numbers), formulas, stats, commands
-                  and bindings, linter rules
+                  and bindings, layouts (template copies), linter rules
   effects/        effect primitives (move, damage, pay, transfer, wield, tags,
                   set_attribute) + registry, typed effect trees with Resolve,
                   interpreter, command instantiation
@@ -61,7 +62,9 @@ src/tabletop_gm/
 content/
   rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their
                       rules), label sets with their numbers, difficulty formulas, commands/
-  worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location
+  templates/          shared templates (tpl.*) that layouts place any number of times
+  worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location;
+                      each location's layout places its templates and entities
 schemas/          JSON Schema of every content file, for editors
 tests/            unit tests, architecture tests (determinism, layering), scenarios
                   (whole adventures through the engine), golden replays

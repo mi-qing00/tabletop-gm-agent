@@ -1,16 +1,16 @@
-"""Small scenes built in code for the space tests."""
+"""Small locations built in code for the space tests."""
 
 from typing import Any
 
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.core.space.scene import Scene
+from tabletop_gm.core.space.grid import Grid
 from tabletop_gm.core.state import GameState
 
 ROOM = "loc.room"
 
 
 def room(
-    area: tuple[tuple[int, int, int, int], ...] = ((0, 0, 60, 40),),
+    size: tuple[int, int] | None = (60, 40),
     room_id: str = ROOM,
     **fields: Any,
 ) -> Entity:
@@ -19,7 +19,7 @@ def room(
             "id": room_id,
             "type": "location",
             "name": room_id,
-            "area": [list(rect) for rect in area],
+            "size": None if size is None else list(size),
             **fields,
         }
     )
@@ -57,12 +57,29 @@ def feature(entity_id: str, room_id: str = ROOM, **fields: Any) -> Entity:
     )
 
 
-def pillar(footprint=(25, 15, 10, 10), entity_id="feat.pillar") -> Entity:
+def placed(
+    entity_id: str,
+    rect: tuple[int, int, int, int],
+    room_id: str = ROOM,
+    **fields: Any,
+) -> Entity:
+    """A feature covering a rectangle `[x, y, width, depth]`."""
+    x, y, width, depth = rect
     return feature(
         entity_id,
-        footprint=list(footprint),
-        blocks={"movement": True, "sight": True},
+        room_id,
+        position=[x, y],
+        size=[width, depth],
+        **fields,
     )
+
+
+def pillar(rect=(25, 15, 10, 10), entity_id="feat.pillar") -> Entity:
+    return placed(entity_id, rect, blocks={"movement": True, "sight": True})
+
+
+def wall(rect: tuple[int, int, int, int], entity_id: str) -> Entity:
+    return placed(entity_id, rect, blocks={"movement": True, "sight": True})
 
 
 def state_of(*entities: Entity) -> GameState:
@@ -82,5 +99,5 @@ def cave(*extra: Entity) -> GameState:
     )
 
 
-def scene_of(state: GameState, room_id: str = ROOM) -> Scene:
-    return Scene.build(state, room_id)
+def grid_of(state: GameState, room_id: str = ROOM) -> Grid:
+    return Grid.build(state, room_id)

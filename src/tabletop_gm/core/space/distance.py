@@ -5,7 +5,7 @@ distance is the larger of the two axis gaps.
 """
 
 from tabletop_gm.core.space.geometry import Point
-from tabletop_gm.core.space.scene import squares_of
+from tabletop_gm.core.space.grid import squares_of
 from tabletop_gm.core.state import DifferentLocations, GameState
 
 
@@ -27,7 +27,7 @@ def feet_between(a: Point, b: Point) -> int:
 
 
 def distance_between(state: GameState, x: str, y: str) -> int:
-    """Returns the distance between two entities in one scene, in feet.
+    """Returns the distance between two entities in one location, in feet.
 
     A feature with a footprint is measured from its nearest square.
 
@@ -40,13 +40,13 @@ def distance_between(state: GameState, x: str, y: str) -> int:
         The shortest distance between their squares.
 
     Raises:
-        DifferentLocations: If they are not in the same scene.
+        DifferentLocations: If they are not in the same location.
         NoPosition: If either has no position or footprint.
         UnknownEntity: If either does not exist.
     """
     where = state.location_of(x)
     if where is None or where != state.location_of(y):
-        raise DifferentLocations(f"{x} and {y} are not in the same scene")
+        raise DifferentLocations(f"{x} and {y} are not in the same location")
     first, second = squares_of(state.get(x)), squares_of(state.get(y))
     if not first or not second:
         missing = x if not first else y

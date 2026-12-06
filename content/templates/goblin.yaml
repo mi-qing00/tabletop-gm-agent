@@ -1,4 +1,6 @@
-id: npc.goblin
+# Copies wield their own knife: the relation names the inventory template,
+# and each copy gets its own instance of it (ADR 0031).
+id: tpl.goblin
 type: character
 name: the goblin
 controller: gm
@@ -6,6 +8,5 @@ behaviour: aggressive
 attributes: {hp: 7, max_hp: 7, ac: 13, str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8, level: 1, coins: 0, attitude: hostile}
 proficiencies: [stealth]
 notes: ["Small, quick and cornered; it has been raiding Thornfield for bacon."]
-relations: {location: loc.cave, wielding: item.knife}
-inventory: [item.knife]
-position: [50, 20]
+relations: {wielding: tpl.knife}
+inventory: [tpl.knife]

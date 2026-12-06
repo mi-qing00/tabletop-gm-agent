@@ -60,11 +60,11 @@ class IdFactory:
     (ADR 0016).
     """
 
-    def mint(self, kind_prefix: str, name: str, state: "GameState") -> str:
+    def mint(self, type_prefix: str, name: str, state: "GameState") -> str:
         """Returns a new id `<prefix>.<slug>_<n>` not used in `state`.
 
         Args:
-            kind_prefix: Lowercase letters, e.g. "npc".
+            type_prefix: Lowercase letters, e.g. "npc".
             name: The display name the slug is made from.
             state: The state the id must be new in.
 
@@ -75,14 +75,14 @@ class IdFactory:
             ValueError: If the prefix is not lowercase letters, or the name
                 has no usable characters.
         """
-        if not _PREFIX.match(kind_prefix):
+        if not _PREFIX.match(type_prefix):
             raise ValueError(
-                f"id prefix {kind_prefix!r} must be lowercase letters"
+                f"id prefix {type_prefix!r} must be lowercase letters"
             )
         slug = slugify(name)
         if not slug:
             raise ValueError(f"name {name!r} gives an empty id slug")
         n = 1
-        while f"{kind_prefix}.{slug}_{n}" in state.entities:
+        while f"{type_prefix}.{slug}_{n}" in state.entities:
             n += 1
-        return f"{kind_prefix}.{slug}_{n}"
+        return f"{type_prefix}.{slug}_{n}"

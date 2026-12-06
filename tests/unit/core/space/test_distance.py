@@ -46,7 +46,7 @@ def test_distance_between_entities_uses_their_squares():
     assert distance_between(state, "pc.hero", "feat.pillar") == 20
 
 
-def test_entities_in_different_scenes_have_no_distance():
+def test_entities_in_different_locations_have_no_distance():
     state = cave(
         room(room_id="loc.yard"),
         creature("pc.hero", (5, 5), controller="player", room_id="loc.yard"),
@@ -76,7 +76,7 @@ def test_an_entity_without_a_position_has_no_distance():
 )
 def test_feet_map_to_distance_labels(x, label):
     translator = Translator(ruleset(labels={"distance": DISTANCE}))
-    wide = room(area=((0, 0, 300, 10),))
+    wide = room(size=(300, 10))
     state = state_of(
         wide,
         creature("pc.hero", (0, 0), controller="player"),

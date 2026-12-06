@@ -8,8 +8,10 @@ from tabletop_gm.ruleset.content import (
     LoadedEntity,
     Ruleset,
     TagDef,
+    TemplateFile,
     World,
     WorldInfo,
+    apply_layouts,
 )
 
 
@@ -59,14 +61,28 @@ def character(entity_id: str = "pc.hero", **fields: Any) -> dict[str, Any]:
     }
 
 
-def world(*entities: dict[str, Any], **info: Any) -> World:
-    loaded = [
-        LoadedEntity(
-            entity=Entity.model_validate(data), path=Path(f"{data['id']}.yaml")
-        )
+def world(
+    *entities: dict[str, Any],
+    templates: tuple[dict[str, Any], ...] = (),
+    **info: Any,
+) -> World:
+    """A world whose layouts are applied, as the loader does (ADR 0031)."""
+    files = [
+        (Entity.model_validate(data), Path(f"{data['id']}.yaml"))
         for data in entities
     ]
+    loaded_templates = {
+        data["id"]: LoadedEntity(
+            entity=TemplateFile.model_validate(data),
+            path=Path(f"templates/{data['id']}.yaml"),
+        )
+        for data in templates
+    }
     world_info = WorldInfo(
         **{"id": "test", "version": "0", "ruleset": "basic", **info}
     )
-    return World(info=world_info, entities=loaded)
+    return World(
+        info=world_info,
+        entities=apply_layouts(files, loaded_templates),
+        templates=loaded_templates,
+    )

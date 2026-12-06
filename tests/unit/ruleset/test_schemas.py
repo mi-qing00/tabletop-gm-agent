@@ -46,6 +46,7 @@ def test_every_content_file_has_a_schema():
         "labels.json",
         "world.json",
         "entity.json",
+        "template.json",
         "bands.json",
         "policies.json",
     }

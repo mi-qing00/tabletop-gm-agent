@@ -1,4 +1,5 @@
-# A site: the village and its surroundings, made of scenes (ADR 0028).
+# The village and its surroundings: it has no size, so it only groups
+# the locations inside it (ADR 0031).
 id: loc.thornfield
 type: location
 name: Thornfield

@@ -1,7 +1,0 @@
-id: feat.pillar
-type: feature
-name: a rock pillar
-notes: ["A thick column of wet stone in the middle of the cave."]
-relations: {location: loc.cave}
-footprint: [25, 15, 10, 10]
-blocks: {movement: true, sight: true}

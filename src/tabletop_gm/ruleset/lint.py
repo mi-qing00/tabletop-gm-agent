@@ -15,8 +15,8 @@ from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, EntityType
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.core.requirements import Requirement, names_in
 
-# Importing the module registers the scene rules (ADR 0028).
-from tabletop_gm.ruleset import scene_lint as scene_lint
+# Importing the module registers the layout rules (ADR 0031).
+from tabletop_gm.ruleset import layout_lint as layout_lint
 from tabletop_gm.ruleset.commands import NAME, bindings_in, params_named
 from tabletop_gm.ruleset.content import (
     ATTITUDE,

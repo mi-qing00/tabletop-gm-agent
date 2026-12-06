@@ -22,12 +22,16 @@ from pydantic import (
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.requirements import Requirement
 from tabletop_gm.core.space.geometry import (
+    NORTH,
     Blocks,
     Cover,
+    Facing,
     Point,
     Rect,
-    Terrain,
+    Size,
+    footprint,
 )
+from tabletop_gm.core.space.layout import Placement
 
 Attribute = int | str | bool
 
@@ -38,7 +42,7 @@ DEFEATED = "defeated"
 WIELDING = "wielding"
 """The relation naming the item a character fights with (ADR 0021)."""
 PARENT = "parent"
-"""The relation naming the site a location belongs to (ADR 0028)."""
+"""The relation naming the location that contains a location (ADR 0031)."""
 
 PolicyValue = Literal["forbid", "allow", "allow_with_consequences"]
 """What a policy allows: refuse, allow, or allow but with consequences."""
@@ -94,8 +98,8 @@ class Exit(BaseModel):
         to: The location it leads to.
         requires: What must hold for someone to pass; None if always open.
         blocked_by: The entity in the way when `requires` fails, if any.
-        at: In a scene, the square on the edge of its area where the exit
-            is (ADR 0028).
+        at: In a location with a size, the square on its edge where the
+            exit is (ADR 0028).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -175,11 +179,14 @@ class Entity(BaseModel):
             that decides their combat turns (ADR 0025).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.
-        position: In a scene, the square it stands or lies on, in feet;
-            not for locations (ADR 0028).
-        area: For scenes: the rectangles whose union is the floor.
-        terrain: For scenes: rectangles of special ground.
-        footprint: For features: the rectangle they cover.
+        position: Where it is now: the north-west corner of its square, or
+            of its footprint, in feet. Set from a layout when the world
+            loads; not for locations (ADR 0031).
+        size: For locations: the box in feet that holds things on a grid;
+            outside it is wall. For features: the footprint when facing
+            north. Others occupy one square.
+        facing: For features with a size: which way they were placed.
+        layout: For locations with a size: their starting placements.
         blocks: For features: whether they stop movement or sight.
         cover: For features: the cover they give to someone behind them.
         blocks_while: For features: they block only while this holds,
@@ -205,9 +212,9 @@ class Entity(BaseModel):
     policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
     position: Point | None = None
-    area: tuple[Rect, ...] = ()
-    terrain: tuple[Terrain, ...] = ()
-    footprint: Rect | None = None
+    size: Size | None = None
+    facing: Facing = NORTH
+    layout: tuple[Placement, ...] = ()
     blocks: Blocks | None = None
     cover: Cover | None = None
     blocks_while: Requirement | None = None
@@ -215,11 +222,16 @@ class Entity(BaseModel):
     @model_validator(mode="after")
     def _geometry_fits_type(self) -> Self:
         if self.type == EntityType.LOCATION and self.position is not None:
-            raise ValueError("a location has an area, not a position")
-        if self.type != EntityType.LOCATION and (self.area or self.terrain):
-            raise ValueError("only locations have an area or terrain")
+            raise ValueError("a location has a size, not a position")
+        if self.type != EntityType.LOCATION and self.layout:
+            raise ValueError("only locations have a layout")
+        if self.layout and self.size is None:
+            raise ValueError("a location with a layout needs a size")
+        if self.type in (EntityType.CHARACTER, EntityType.ITEM) and (
+            self.size is not None
+        ):
+            raise ValueError("characters and items occupy one square")
         feature_only = {
-            "footprint": self.footprint,
             "blocks": self.blocks,
             "cover": self.cover,
             "blocks_while": self.blocks_while,
@@ -228,9 +240,16 @@ class Entity(BaseModel):
             for name, value in feature_only.items():
                 if value is not None:
                     raise ValueError(f"only features have `{name}`")
-        if self.position is not None and self.footprint is not None:
-            raise ValueError("a feature has a position or a footprint")
         return self
+
+    @property
+    def footprint(self) -> Rect | None:
+        """The rectangle a placed feature with a size covers, if any."""
+        if self.type != EntityType.FEATURE:
+            return None
+        if self.position is None or self.size is None:
+            return None
+        return footprint(self.position, self.size, self.facing)
 
     def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
         """Returns this entity itself.

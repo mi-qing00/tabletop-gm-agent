@@ -1,4 +1,4 @@
-"""Points, rectangles and the squares they cover (ADR 0028).
+"""Points, sizes, rectangles and the squares they cover (ADR 0028, 0031).
 
 Design: authors write feet and every coordinate is a multiple of 5, so the
 engine works with whole numbers only. `x` grows east, `y` grows south, and
@@ -26,25 +26,24 @@ def _has_size(rect: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
 Rect = Annotated[tuple[int, int, int, int], AfterValidator(_has_size)]
 """A rectangle in feet: `[x, y, width, depth]`."""
 
-TerrainType = Literal["difficult"]
-"""The kinds of terrain; difficult terrain costs double (ADR 0029)."""
+
+def _positive(size: tuple[int, int]) -> tuple[int, int]:
+    if size[0] <= 0 or size[1] <= 0:
+        raise ValueError(f"size {list(size)} needs a width and depth")
+    return size
+
+
+Size = Annotated[tuple[int, int], AfterValidator(_positive)]
+"""A width (east-west) and depth (north-south) in feet: `[width, depth]`."""
+
+Facing = Literal["north", "east", "south", "west"]
+"""Which way a placed footprint faces; east and west swap width and depth."""
+
+NORTH: Facing = "north"
+"""The facing a size is written for (ADR 0031)."""
 
 Cover = Literal["half", "three_quarters"]
 """How much cover a feature gives (ADR 0029)."""
-
-
-class Terrain(BaseModel):
-    """A rectangle of special ground in a scene.
-
-    Attributes:
-        rect: Where it is.
-        type: What it is.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    rect: Rect
-    type: TerrainType
 
 
 class Blocks(BaseModel):
@@ -90,20 +89,34 @@ def contains(rect: Rect, point: Point) -> bool:
     return x <= point[0] < x + width and y <= point[1] < y + depth
 
 
-def bounds(rects: tuple[Rect, ...]) -> Rect:
-    """Returns the smallest rectangle around several.
+def turned(size: Size, facing: Facing) -> Size:
+    """Returns a size as placed: east and west swap width and depth.
 
     Args:
-        rects: At least one rectangle.
+        size: The size when facing north.
+        facing: The way it is placed.
 
     Returns:
-        Their bounding rectangle.
+        The width and depth it covers.
     """
-    west = min(r[0] for r in rects)
-    north = min(r[1] for r in rects)
-    east = max(r[0] + r[2] for r in rects)
-    south = max(r[1] + r[3] for r in rects)
-    return (west, north, east - west, south - north)
+    if facing in ("east", "west"):
+        return (size[1], size[0])
+    return size
+
+
+def footprint(at: Point, size: Size, facing: Facing = NORTH) -> Rect:
+    """Returns the rectangle a placed thing covers (ADR 0031).
+
+    Args:
+        at: The north-west corner of the placed footprint.
+        size: The size when facing north.
+        facing: The way it is placed.
+
+    Returns:
+        `[x, y, width, depth]` after rotation.
+    """
+    width, depth = turned(size, facing)
+    return (at[0], at[1], width, depth)
 
 
 def neighbours(point: Point) -> list[Point]:

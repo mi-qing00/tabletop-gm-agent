@@ -25,10 +25,14 @@ def test_a_misspelt_tag_is_reported_with_its_file(tmp_path):
 
 def test_an_unknown_relation_target_is_reported(tmp_path):
     content = copy_content(tmp_path)
-    square = content / "worlds/thornfield/entities/square.yaml"
-    square.unlink()
+    # Design: a placement sets `location`, so the parent relation is the
+    # one a content file still declares (ADR 0031).
+    town = content / "worlds/thornfield/entities/thornfield.yaml"
+    town.unlink()
     problems = lint(content)
-    assert any("points to unknown entity 'loc.square'" in p for p in problems)
+    assert any(
+        "points to unknown entity 'loc.thornfield'" in p for p in problems
+    )
 
 
 def test_the_command_exits_non_zero_on_problems(tmp_path, capsys):

@@ -1,8 +1,8 @@
-"""Who can see whom in a scene, and through how much cover (ADR 0029).
+"""Who can see whom in a location, and through how much cover (ADR 0029).
 
 Design: a line is drawn between the centres of two squares with whole-number
 steps (Bresenham over the grid), always from the lower square to the higher
-one, so `sees(a, b)` and `sees(b, a)` always agree. In M2.5 every scene is
+one, so `sees(a, b)` and `sees(b, a)` always agree. In M2.5 every location is
 lit and sight has no range; only walls and features matter.
 """
 
@@ -11,7 +11,7 @@ from typing import Literal
 
 from tabletop_gm.core.entity import LOCATION
 from tabletop_gm.core.space.geometry import SQUARE, Cover, Point
-from tabletop_gm.core.space.scene import Scene, squares_of
+from tabletop_gm.core.space.grid import Grid, squares_of
 from tabletop_gm.core.state import DifferentLocations, GameState
 
 SightCover = Literal["none", "half", "three_quarters"]
@@ -76,11 +76,11 @@ def _higher(new: Cover | None, old: SightCover) -> SightCover:
     return new
 
 
-def sight_between(scene: Scene, a: Point, b: Point) -> Sight:
+def sight_between(grid: Grid, a: Point, b: Point) -> Sight:
     """Whether one square sees another, and through how much cover.
 
     Args:
-        scene: The scene's grid.
+        grid: The location's grid.
         a: One square.
         b: The other.
 
@@ -91,14 +91,14 @@ def sight_between(scene: Scene, a: Point, b: Point) -> Sight:
     """
     cover: SightCover = "none"
     for square in line_between(a, b):
-        if scene.blocks_sight(square):
+        if grid.blocks_sight(square):
             return NOT_VISIBLE
-        cover = _higher(scene.cover_at(square), cover)
+        cover = _higher(grid.cover_at(square), cover)
     return Sight(visible=True, cover=cover)
 
 
 def sees(state: GameState, a: str, b: str) -> Sight:
-    """What one entity sees of another in the same scene.
+    """What one entity sees of another in the same location.
 
     An entity covering several squares is seen if any of them is; the
     least cover among the visible ones applies.
@@ -112,17 +112,17 @@ def sees(state: GameState, a: str, b: str) -> Sight:
         The sight; not visible if either has no square.
 
     Raises:
-        DifferentLocations: If they are not in the same scene.
+        DifferentLocations: If they are not in the same location.
     """
     where = state.location_of(a)
     if where is None or where != state.location_of(b):
-        raise DifferentLocations(f"{a} and {b} are not in the same scene")
-    return _sees(Scene.build(state, where), state, a, b)
+        raise DifferentLocations(f"{a} and {b} are not in the same location")
+    return _sees(Grid.build(state, where), state, a, b)
 
 
-def _sees(scene: Scene, state: GameState, a: str, b: str) -> Sight:
+def _sees(grid: Grid, state: GameState, a: str, b: str) -> Sight:
     sights = [
-        sight_between(scene, x, y)
+        sight_between(grid, x, y)
         for x in squares_of(state.get(a))
         for y in squares_of(state.get(b))
     ]
@@ -133,7 +133,7 @@ def _sees(scene: Scene, state: GameState, a: str, b: str) -> Sight:
 
 
 def visible_from(state: GameState, viewer: str) -> frozenset[str]:
-    """Returns every entity in the viewer's scene that the viewer sees.
+    """Returns every entity in the viewer's location that the viewer sees.
 
     Args:
         state: The state to read.
@@ -141,16 +141,16 @@ def visible_from(state: GameState, viewer: str) -> frozenset[str]:
 
     Returns:
         Ids of the visible entities, the viewer excluded; empty if the
-        viewer is in no scene.
+        viewer is in no location.
     """
     where = state.location_of(viewer)
     if where is None:
         return frozenset()
-    scene = Scene.build(state, where)
+    grid = Grid.build(state, where)
     return frozenset(
         entity.id
         for entity in state.entities.values()
         if entity.id != viewer
         and entity.relations.get(LOCATION) == where
-        and _sees(scene, state, viewer, entity.id).visible
+        and _sees(grid, state, viewer, entity.id).visible
     )

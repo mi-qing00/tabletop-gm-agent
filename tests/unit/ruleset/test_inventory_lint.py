@@ -13,7 +13,7 @@ def room(location_id: str = "loc.room") -> dict:
         "id": location_id,
         "type": "location",
         "name": location_id,
-        "area": [[0, 0, 20, 20]],
+        "size": [20, 20],
     }
 
 

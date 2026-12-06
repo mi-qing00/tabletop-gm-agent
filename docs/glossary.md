@@ -103,6 +103,8 @@ accepted ADRs written earlier still use them.
 | **reach** | How close a melee attack must be (5 ft by default) | `reach` | range |
 | **range** (weapon) | How far a ranged weapon shoots | `range` | range set |
 | **distance label** | `engaged` (5 ft), `near` (30), `far` (120), `distant` | range set `distance` | position |
+| **grid** | A sized location's 5-ft squares, with what blocks movement and sight on them now; built from the state, never stored | `Grid`, `core/space/grid.py` | layout |
+| **footprint** | The squares a feature covers: its `position`, `size` and `facing` | `Entity.footprint` | size |
 | **path** | The squares a move steps through | `core/space/path.py` | route |
 | **route** | The exits a `travel` takes between locations | | path |
 | **sight** | Whether one entity can see another, and with what cover | `sees`, `visible_from` | |

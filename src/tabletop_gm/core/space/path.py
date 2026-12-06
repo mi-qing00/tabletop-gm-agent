@@ -1,10 +1,10 @@
-"""Paths over a scene's squares (ADR 0029).
+"""Paths over a location's squares (ADR 0029).
 
 Design: models choose intents ("toward the goblin"), never squares, so the
 engine turns an intent into a path with A* over 5-ft squares. The rules are
 the D&D 5e defaults:
 
-- eight directions; every step costs 5 ft, or 10 ft into difficult terrain;
+- eight directions; every step costs what `Grid.cost` says, 5 ft for now;
 - walls and blocking features can't be entered, and a diagonal step may not
   cut the corner of one;
 - a mover passes through creatures not hostile to it, never hostile ones,
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from tabletop_gm.core.entity import LOCATION, Controller, Entity, EntityType
 from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.geometry import SQUARE, Point, neighbours
-from tabletop_gm.core.space.scene import Scene
+from tabletop_gm.core.space.grid import Grid
 from tabletop_gm.core.state import GameState
 
 # The attitude that makes a GM creature an enemy of the players. Named here
@@ -95,11 +95,11 @@ class Occupancy:
 
     @classmethod
     def of(cls, state: GameState, location: str, mover: str) -> "Occupancy":
-        """Finds the other creatures in a scene.
+        """Finds the other creatures in a location.
 
         Args:
             state: The state to read.
-            location: The scene.
+            location: The location.
             mover: Who is moving; their own square is free.
 
         Returns:
@@ -123,25 +123,25 @@ class Occupancy:
 
 
 def _can_step(
-    scene: Scene, start: Point, end: Point, occupancy: Occupancy
+    grid: Grid, start: Point, end: Point, occupancy: Occupancy
 ) -> bool:
-    if scene.blocks_movement(end) or end in occupancy.impassable:
+    if grid.blocks_movement(end) or end in occupancy.impassable:
         return False
     if start[0] == end[0] or start[1] == end[1]:
         return True
     # Design: a diagonal step may not cut the corner of a wall or blocking
     # feature (ADR 0029).
-    return not scene.blocks_movement(
+    return not grid.blocks_movement(
         (end[0], start[1])
-    ) and not scene.blocks_movement((start[0], end[1]))
+    ) and not grid.blocks_movement((start[0], end[1]))
 
 
 def _steps(
-    scene: Scene, square: Point, occupancy: Occupancy
+    grid: Grid, square: Point, occupancy: Occupancy
 ) -> Iterable[tuple[Point, int]]:
     for step in neighbours(square):
-        if _can_step(scene, square, step, occupancy):
-            yield step, scene.cost(step)
+        if _can_step(grid, square, step, occupancy):
+            yield step, grid.cost(step)
 
 
 def _rebuild(
@@ -159,7 +159,7 @@ def _rebuild(
 
 
 def find_path(
-    scene: Scene,
+    grid: Grid,
     start: Point,
     goal_squares: Collection[Point],
     mover: str,
@@ -168,7 +168,7 @@ def find_path(
     """Finds the cheapest path from a square to any of several (A*).
 
     Args:
-        scene: The scene's grid.
+        grid: The location's grid.
         start: Where the mover stands.
         goal_squares: Where it may end, e.g. every square within reach of
             a target; occupied and blocked ones are skipped.
@@ -179,12 +179,12 @@ def find_path(
         The cheapest path, ties broken by neighbour order; an empty path if
         the start is a goal; None if no goal can be reached.
     """
-    occupancy = Occupancy.of(state, scene.location, mover)
+    occupancy = Occupancy.of(state, grid.location, mover)
     goals = {
         g
         for g in goal_squares
         if g == start
-        or not (scene.blocks_movement(g) or g in occupancy.occupied)
+        or not (grid.blocks_movement(g) or g in occupancy.occupied)
     }
     if not goals:
         return None
@@ -205,7 +205,7 @@ def find_path(
         if square in goals:
             return _rebuild(came_from, square)
         closed.add(square)
-        for step, cost in _steps(scene, square, occupancy):
+        for step, cost in _steps(grid, square, occupancy):
             spent = best[square] + cost
             if step in closed or spent >= best.get(step, spent + 1):
                 continue
@@ -217,12 +217,12 @@ def find_path(
 
 
 def squares_within(
-    scene: Scene, target: Collection[Point], reach: int
+    grid: Grid, target: Collection[Point], reach: int
 ) -> frozenset[Point]:
     """Returns the floor squares within reach of a target.
 
     Args:
-        scene: The scene's grid.
+        grid: The location's grid.
         target: The squares the target occupies.
         reach: In feet, e.g. 5 for an ordinary weapon.
 
@@ -235,13 +235,13 @@ def squares_within(
         for dx in range(-reach, reach + SQUARE, SQUARE):
             for dy in range(-reach, reach + SQUARE, SQUARE):
                 square = (tx + dx, ty + dy)
-                if not scene.blocks_movement(square):
+                if not grid.blocks_movement(square):
                     found.add(square)
     return frozenset(found - set(target))
 
 
 def farthest_reachable(
-    scene: Scene,
+    grid: Grid,
     start: Point,
     away_from: Collection[Point],
     budget: int | None,
@@ -251,7 +251,7 @@ def farthest_reachable(
     """Finds the path to the reachable square farthest from something.
 
     Args:
-        scene: The scene's grid.
+        grid: The location's grid.
         start: Where the mover stands.
         away_from: The squares to get away from.
         budget: The most feet to spend; None for no limit.
@@ -263,7 +263,7 @@ def farthest_reachable(
         to the cheaper path and then to the square found first. An empty
         path if no square is farther than the start.
     """
-    occupancy = Occupancy.of(state, scene.location, mover)
+    occupancy = Occupancy.of(state, grid.location, mover)
 
     def gap(square: Point) -> int:
         return min(feet_between(square, there) for there in away_from)
@@ -280,7 +280,7 @@ def farthest_reachable(
             continue
         seen.add(square)
         closed.append(square)
-        for step, cost in _steps(scene, square, occupancy):
+        for step, cost in _steps(grid, square, occupancy):
             total = spent + cost
             if budget is not None and total > budget:
                 continue
@@ -299,10 +299,10 @@ def farthest_reachable(
 
 
 def exit_square(location: Entity, direction: str) -> Point | None:
-    """Returns the square of a scene's exit.
+    """Returns the square of a location's exit.
 
     Args:
-        location: The scene.
+        location: The location.
         direction: The exit's direction, e.g. "east".
 
     Returns:

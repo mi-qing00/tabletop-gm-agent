@@ -21,7 +21,7 @@ MARGIN = "margin"
 BLOW = "blow"
 """The range set for how hard a hit landed, by fraction of max hp."""
 DISTANCE = "distance"
-"""The range set for how far apart two entities in a scene are, in feet
+"""The range set for how far apart two entities in a location are, in feet
 (ADR 0028)."""
 COVER = "cover"
 """The category set for how much an obstacle protects; its modifier is
@@ -201,7 +201,7 @@ class Translator:
         )
 
     def distance_label(self, state: GameState, x: str, y: str) -> str:
-        """Returns the `distance` label between two entities in a scene.
+        """Returns the `distance` label between two entities in a location.
 
         Design: models never see coordinates or feet, only this label
         (ADR 0028).
@@ -215,7 +215,7 @@ class Translator:
             For example "near".
 
         Raises:
-            DifferentLocations: If they are not in the same scene.
+            DifferentLocations: If they are not in the same location.
             NoPosition: If either has no position.
         """
         return self.to_label(DISTANCE, distance_between(state, x, y))

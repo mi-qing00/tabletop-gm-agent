@@ -14,7 +14,7 @@ from tests.unit.ruleset.helpers import character, ruleset, world
 THORNFIELD = ROOT / "content/worlds/thornfield"
 
 
-# Each exit sits on the matching edge of a 20 by 20 ft scene.
+# Each exit sits on the matching edge of a 20 by 20 ft location.
 EDGE = {"east": [15, 10], "west": [0, 10], "north": [10, 0], "south": [10, 15]}
 
 
@@ -23,7 +23,7 @@ def location(entity_id: str, **exits: object) -> dict:
         "id": entity_id,
         "type": "location",
         "name": entity_id,
-        "area": [[0, 0, 20, 20]],
+        "size": [20, 20],
         "exits": {
             direction: {
                 "at": EDGE[direction],

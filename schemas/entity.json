@@ -237,7 +237,7 @@
     },
     "Exit": {
       "additionalProperties": false,
-      "description": "A way out of a location.\n\nDesign: exits are objects with a shared requirement, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.\n    at: In a scene, the square on the edge of its area where the exit\n        is (ADR 0028).",
+      "description": "A way out of a location.\n\nDesign: exits are objects with a shared requirement, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.\n    at: In a location with a size, the square on its edge where the\n        exit is (ADR 0028).",
       "properties": {
         "at": {
           "anyOf": [
@@ -397,6 +397,124 @@
       "title": "NotRequirement",
       "type": "object"
     },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "One entry of a location's layout.\n\nAttributes:\n    template: A template to copy, e.g. \"tpl.goblin\".\n    entity: A unique entity, defined in its own file, to place.\n    at: The north-west corner of the placed footprint, after rotation.\n    facing: Which way it faces; east and west swap width and depth.\n    size: For features: the footprint when facing north, replacing the\n        template's (walls).\n    id: The copy's id; minted from the template's name if None.\n    overrides: For copies: `name`, `notes`, or attributes to set.",
+      "properties": {
+        "at": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entity"
+        },
+        "facing": {
+          "default": "north",
+          "enum": [
+            "north",
+            "east",
+            "south",
+            "west"
+          ],
+          "title": "Facing",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "overrides": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "default": {},
+          "title": "Overrides",
+          "type": "object"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "title": "Placement",
+      "type": "object"
+    },
     "Provenance": {
       "description": "Whether an entity was written by an author or generated in play.",
       "enum": [
@@ -444,72 +562,11 @@
       ],
       "title": "Tag",
       "type": "object"
-    },
-    "Terrain": {
-      "additionalProperties": false,
-      "description": "A rectangle of special ground in a scene.\n\nAttributes:\n    rect: Where it is.\n    type: What it is.",
-      "properties": {
-        "rect": {
-          "maxItems": 4,
-          "minItems": 4,
-          "prefixItems": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            }
-          ],
-          "title": "Rect",
-          "type": "array"
-        },
-        "type": {
-          "const": "difficult",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "rect",
-        "type"
-      ],
-      "title": "Terrain",
-      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    type: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    inventory: Ids of the items a character carries (ADR 0022).\n    exits: For locations: ways out, by direction (ADR 0023).\n    proficiencies: For characters: skills they are proficient in.\n    behaviour: For GM-controlled creatures: the registered behaviour\n        that decides their combat turns (ADR 0025).\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.\n    position: In a scene, the square it stands or lies on, in feet;\n        not for locations (ADR 0028).\n    area: For scenes: the rectangles whose union is the floor.\n    terrain: For scenes: rectangles of special ground.\n    footprint: For features: the rectangle they cover.\n    blocks: For features: whether they stop movement or sight.\n    cover: For features: the cover they give to someone behind them.\n    blocks_while: For features: they block only while this holds,\n        e.g. a door while it is closed.",
+  "description": "A file in a world's entities/ folder.\n\nDesign: a file has no `position`; where things start is the job of\ntheir location's layout (ADR 0031).",
   "properties": {
-    "area": {
-      "default": [],
-      "items": {
-        "maxItems": 4,
-        "minItems": 4,
-        "prefixItems": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "type": "integer"
-          }
-        ],
-        "type": "array"
-      },
-      "title": "Area",
-      "type": "array"
-    },
     "attributes": {
       "additionalProperties": {
         "anyOf": [
@@ -618,33 +675,16 @@
       "title": "Exits",
       "type": "object"
     },
-    "footprint": {
-      "anyOf": [
-        {
-          "maxItems": 4,
-          "minItems": 4,
-          "prefixItems": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            }
-          ],
-          "type": "array"
-        },
-        {
-          "type": "null"
-        }
+    "facing": {
+      "default": "north",
+      "enum": [
+        "north",
+        "east",
+        "south",
+        "west"
       ],
-      "default": null,
-      "title": "Footprint"
+      "title": "Facing",
+      "type": "string"
     },
     "id": {
       "title": "Id",
@@ -656,6 +696,14 @@
         "type": "string"
       },
       "title": "Inventory",
+      "type": "array"
+    },
+    "layout": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Placement"
+      },
+      "title": "Layout",
       "type": "array"
     },
     "name": {
@@ -682,28 +730,6 @@
       "title": "Policies",
       "type": "object"
     },
-    "position": {
-      "anyOf": [
-        {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            }
-          ],
-          "type": "array"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Position"
-    },
     "proficiencies": {
       "default": [],
       "items": {
@@ -723,20 +749,34 @@
       "title": "Relations",
       "type": "object"
     },
+    "size": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Size"
+    },
     "tags": {
       "default": [],
       "items": {
         "$ref": "#/$defs/Tag"
       },
       "title": "Tags",
-      "type": "array"
-    },
-    "terrain": {
-      "default": [],
-      "items": {
-        "$ref": "#/$defs/Terrain"
-      },
-      "title": "Terrain",
       "type": "array"
     },
     "type": {
@@ -748,6 +788,6 @@
     "type",
     "name"
   ],
-  "title": "Entity",
+  "title": "EntityFile",
   "type": "object"
 }
