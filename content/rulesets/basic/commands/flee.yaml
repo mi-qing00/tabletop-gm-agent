@@ -1,0 +1,10 @@
+# Run from someone or something here. Only GM characters' menus list it
+# (ADR 0033); it moves like `retreat` (ADR 0029).
+name: flee
+description: "run away from someone or something here"
+cost: move
+params: {actor: character, away_from: entity}
+tree:
+  type: effect
+  effect: move
+  params: {mover: {param: actor}, away_from: {param: away_from}}

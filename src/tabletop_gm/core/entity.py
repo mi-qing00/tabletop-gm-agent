@@ -88,6 +88,34 @@ Policies = Annotated[
 ]
 
 
+class Trigger(StrEnum):
+    """What makes a GM character react (ADR 0033).
+
+    The other triggers in ADR 0033 (`item_taken`, `named`) come later.
+    """
+
+    ADDRESSED = "addressed"
+    HARMFUL_IN_VIEW = "harmful_in_view"
+
+
+JOIN_COMBAT = "join_combat"
+"""The response that makes a character take part in the fight (ADR 0024)."""
+AGENT = "agent"
+"""The response that gives a character a reaction turn its controller
+decides (ADR 0033)."""
+
+ReactsTo = Annotated[
+    Mapping[Trigger, str],
+    AfterValidator(freeze),
+    PlainSerializer(dict, return_type=dict[str, str]),
+]
+"""Trigger to response: a command name, `join_combat` or `agent`."""
+
+
+def _no_reactions() -> Mapping[Trigger, str]:
+    return freeze({})
+
+
 class Exit(BaseModel):
     """A way out of a location.
 
@@ -127,13 +155,14 @@ class EntityType(StrEnum):
 
 
 class Controller(StrEnum):
-    """Who decides what a character does.
+    """The controller names the engine itself knows (ADR 0032).
 
-    There is no hard-coded player: more players means more entities.
+    A character's `controller` is any name: `player`, or the name of a
+    behaviour or agent the pipeline answers with. There is no hard-coded
+    player: more players means more entities.
     """
 
     PLAYER = "player"
-    GM = "gm"
 
 
 class Provenance(StrEnum):
@@ -149,8 +178,8 @@ class Tag(BaseModel):
     Attributes:
         name: The tag's name, defined in the ruleset's tags.yaml.
         source: The entity that caused it, if any.
-        until_round: The last combat round it lasts, if limited; it
-            ends when that round ends (ADR 0030).
+        until_round: The last round of the current combat it lasts, if
+            limited; it ends when that round or the combat ends (ADR 0024).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -169,13 +198,14 @@ class Overrides(BaseModel):
 
     Attributes:
         name: The copy's name.
-        controller: Who controls it.
+        controller: What answers for it.
         attributes: Attributes to set; the others are kept.
         tags: Its tags.
         notes: Its notes.
         relations: Relations to set; the others are kept.
         proficiencies: Its proficiencies.
-        behaviour: Its behaviour.
+        menu: The commands it may use.
+        reacts_to: Its reactions.
         policies: Policies to set; the others are kept.
         blocks: What it blocks, for features.
         cover: The cover it gives, for features.
@@ -185,13 +215,14 @@ class Overrides(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str | None = None
-    controller: Controller | None = None
+    controller: str | None = None
     attributes: Attributes | None = None
     tags: tuple[Tag, ...] | None = None
     notes: tuple[str, ...] | None = None
     relations: Relations | None = None
     proficiencies: tuple[str, ...] | None = None
-    behaviour: str | None = None
+    menu: tuple[str, ...] | None = None
+    reacts_to: ReactsTo | None = None
     policies: Policies | None = None
     blocks: Blocks | None = None
     cover: Cover | None = None
@@ -211,7 +242,8 @@ class Entity(BaseModel):
         id: Unique id such as "npc.odo".
         type: What sort of thing it is.
         name: The name shown to players.
-        controller: Who controls it; characters only.
+        controller: What answers for it, characters only: `player`, or a
+            behaviour or agent the pipeline knows by name (ADR 0032).
         attributes: Numbers and labels such as hp, str and attitude.
         tags: Named effects on it.
         notes: Free text read by agents, never by rules.
@@ -219,8 +251,9 @@ class Entity(BaseModel):
         inventory: Ids of the items a character carries (ADR 0022).
         exits: For locations: ways out, by direction (ADR 0023).
         proficiencies: For characters: skills they are proficient in.
-        behaviour: For GM-controlled creatures: the registered behaviour
-            that decides their combat turns (ADR 0025).
+        menu: For GM characters: the only commands they may use; None
+            for no limit (ADR 0033).
+        reacts_to: For GM characters: trigger to response (ADR 0033).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.
         position: Where it is now: the north-west corner of its square, or
@@ -244,7 +277,7 @@ class Entity(BaseModel):
     # for what an object is (ADR 0030).
     type: EntityType
     name: str
-    controller: Controller | None = None
+    controller: str | None = None
     attributes: Attributes = Field(default_factory=_no_entries)
     tags: tuple[Tag, ...] = ()
     notes: tuple[str, ...] = ()
@@ -252,7 +285,8 @@ class Entity(BaseModel):
     inventory: tuple[EntityRef, ...] = ()
     exits: Exits = Field(default_factory=_no_entries)
     proficiencies: tuple[str, ...] = ()
-    behaviour: str | None = None
+    menu: tuple[str, ...] | None = None
+    reacts_to: ReactsTo = Field(default_factory=_no_reactions)
     policies: Policies = Field(default_factory=_no_entries)
     provenance: Provenance = Provenance.AUTHORED
     position: Point | None = None

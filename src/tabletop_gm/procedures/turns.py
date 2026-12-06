@@ -8,7 +8,7 @@ from collections.abc import Iterable
 
 from tabletop_gm.core.entity import Controller
 from tabletop_gm.core.events import Event
-from tabletop_gm.core.turns import TurnOrder, Used
+from tabletop_gm.core.turns import Reaction, TurnOrder, Used
 from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
@@ -254,7 +254,10 @@ def _fight_location(
 
 
 def apply_mode_rules(
-    ctx: EffectContext, actor: str, events: list[Event]
+    ctx: EffectContext,
+    actor: str,
+    events: list[Event],
+    joiners: Iterable[str] = (),
 ) -> None:
     """Applies the mode changes after a command (ADR 0024, ADR 0032).
 
@@ -267,16 +270,24 @@ def apply_mode_rules(
         ctx: The command context, after the command ran.
         actor: Who acted.
         events: The command's events.
+        joiners: Characters whose `join_combat` reaction fired; they take
+            part in a fight that is on or starting (ADR 0033).
     """
     turn_hostile(ctx, events)
     turns = ctx.state.turn_order
     if turns is not None and turns.mode == COMBAT:
+        newcomers = {j for j in joiners if j not in turns.order}
+        if newcomers:
+            turns = add_to_fight(ctx, turns, newcomers)
+            ctx.state.turn_order = turns
         if fight_is_over(ctx, turns):
             end_combat(ctx)
         return
     location = _fight_location(ctx, actor, events)
     if location is not None:
-        start_combat(ctx, location, harmful_targets_in(events))
+        start_combat(
+            ctx, location, [*harmful_targets_in(events), *joiners]
+        )
 
 
 def expire_tags(
@@ -324,6 +335,22 @@ def _join_at_round_end(ctx: EffectContext, turns: TurnOrder) -> TurnOrder:
         newcomers |= joining(ctx.state, ctx.ruleset, location, set(turns.order))
     if not newcomers:
         return turns
+    return add_to_fight(ctx, turns, newcomers)
+
+
+def add_to_fight(
+    ctx: EffectContext, turns: TurnOrder, newcomers: set[str]
+) -> TurnOrder:
+    """Places newcomers in a fight's order by their own initiative.
+
+    Args:
+        ctx: The command context; supplies the dice.
+        turns: The combat turn order.
+        newcomers: Characters joining, none of them in the order yet.
+
+    Returns:
+        The turn order with them placed (ADR 0024).
+    """
     rolled = roll_initiative(ctx, sorted(newcomers))
     totals = {**turns.initiative, **{r.entity: r.total.value for r in rolled}}
     dex = {r.entity: r.dex for r in rolled}
@@ -355,10 +382,22 @@ def end_turn(ctx: EffectContext) -> TurnOrder | None:
     if turns is None:
         return None
     state = ctx.state
-    after = turns.order[turns.order.index(turns.current) + 1 :]
-    following = [e for e in after if can_act(state.get(e))]
-    if following:
-        return _begin(ctx, turns, following[0], turns.round)
+    if turns.reacting is None:
+        after = turns.order[turns.order.index(turns.current) + 1 :]
+        following = [e for e in after if can_act(state.get(e))]
+        if following:
+            return _begin(ctx, turns, following[0], turns.round)
+    # Design: reaction turns follow everyone in the order (ADR 0032).
+    owed = [r for r in turns.reactions if can_act(state.get(r.character))]
+    if owed:
+        return _begin(
+            ctx,
+            turns.model_copy(update={"reactions": tuple(owed[1:])}),
+            owed[0].character,
+            turns.round,
+            reacting=owed[0],
+        )
+    turns = turns.model_copy(update={"reactions": ()})
     expire_tags(ctx, ended=turns.round)
     if turns.mode == COMBAT:
         if fight_is_over(ctx, turns):
@@ -371,7 +410,11 @@ def end_turn(ctx: EffectContext) -> TurnOrder | None:
 
 
 def _begin(
-    ctx: EffectContext, turns: TurnOrder, actor: str, round_number: int
+    ctx: EffectContext,
+    turns: TurnOrder,
+    actor: str,
+    round_number: int,
+    reacting: Reaction | None = None,
 ) -> TurnOrder:
     mode = ctx.ruleset.modes[turns.mode]
     begun = turns.model_copy(
@@ -379,8 +422,12 @@ def _begin(
             "current": actor,
             "round": round_number,
             "used": budget_for(ctx, mode, actor),
+            "reacting": reacting,
         }
     )
     ctx.state.turn_order = begun
-    ctx.record(TURN_START, {"current": actor, "round": round_number})
+    data: dict[str, object] = {"current": actor, "round": round_number}
+    if reacting is not None:
+        data["reacting_to"] = reacting.trigger
+    ctx.record(TURN_START, data)
     return begun

@@ -9,7 +9,6 @@ from collections.abc import Mapping
 from typing import Protocol
 
 from tabletop_gm.behaviours import BEHAVIOURS, CommandChoice
-from tabletop_gm.core.entity import Controller as ControlledBy
 from tabletop_gm.core.state import GameState
 from tabletop_gm.ruleset.content import Ruleset
 
@@ -75,7 +74,11 @@ class BehaviourController:
 def behaviour_controllers(
     state: GameState, ruleset: Ruleset
 ) -> Mapping[str, Controller]:
-    """Returns a controller for every GM character that names a behaviour.
+    """Returns a controller for each character naming a behaviour.
+
+    Design: `controller` may also name an agent (M3) or the player, which
+    this cannot tell from a typo; a character nobody answers for is
+    reported by the loop when its turn comes (ADR 0032).
 
     Args:
         state: The state.
@@ -83,17 +86,9 @@ def behaviour_controllers(
 
     Returns:
         Controllers by character id.
-
-    Raises:
-        ValueError: If a character names a behaviour that is not
-            registered; the message names the character.
     """
-    found: dict[str, Controller] = {}
-    for entity in sorted(state.entities.values(), key=lambda e: e.id):
-        if entity.controller != ControlledBy.GM or entity.behaviour is None:
-            continue
-        try:
-            found[entity.id] = BehaviourController(entity.behaviour, ruleset)
-        except ValueError as error:
-            raise ValueError(f"{entity.id}: {error}") from None
-    return found
+    return {
+        entity.id: BehaviourController(entity.controller, ruleset)
+        for entity in sorted(state.entities.values(), key=lambda e: e.id)
+        if entity.controller is not None and entity.controller in BEHAVIOURS
+    }

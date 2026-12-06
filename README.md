@@ -7,7 +7,8 @@ and narrates**. A deterministic engine **owns the rules and the state**.
 > Status: the engine works (milestone 2). Given an actor and a command, `Engine.execute` resolves it
 > completely (rolls, rules, state changes, resolution labels) with no model involved. The engine
 > keeps the turn order (`whose_turn`, `end_turn`); a small loop in the pipeline asks each
-> character's controller, such as a scripted behaviour, what to do. A scenario test plays the whole
+> character's controller, such as a scripted behaviour, what to do. GM characters are limited to
+> their menus, and triggers give them reaction turns. A scenario test plays the whole
 > v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
 > pipeline come next (see the milestones below).
 
@@ -53,7 +54,7 @@ src/tabletop_gm/
                   set_attribute) + registry, typed effect trees with Resolve,
                   interpreter, command instantiation
   procedures/     automatic, check, attack, turns, rounds and mode changes,
-                  initiative, who takes part in a fight
+                  initiative, who takes part in a fight, triggers and reactions
   behaviours/     scripted choices for GM characters (aggressive)
   engine.py       whose_turn, execute and end_turn: the one way a command runs
   consequences/   harm, shift_attitude, ... (registry in place)

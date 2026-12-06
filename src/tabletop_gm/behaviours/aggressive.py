@@ -1,4 +1,4 @@
-"""`aggressive`: close in on the nearest player, then attack."""
+"""`aggressive`: close in on the nearest visible player, then attack."""
 
 from tabletop_gm.behaviours.base import CommandChoice, behaviour
 from tabletop_gm.core.entity import DEFEATED, Controller
@@ -19,42 +19,39 @@ def _feet(state: GameState, a: str, b: str) -> int | None:
         return None
 
 
-def nearest_player(state: GameState, character: str) -> str | None:
-    """Returns the nearest player character not defeated.
+def nearest_visible_player(state: GameState, character: str) -> str | None:
+    """Returns the nearest player character the character can see.
 
     Args:
         state: The state.
         character: The character looking.
 
     Returns:
-        The id of the closest one in the character's location, ties broken
-        by id; one without a position counts as farthest. None if there is
-        none.
+        The id of the closest visible player character not defeated in the
+        character's location, ties broken by id; None if it sees none.
     """
     here = state.location_of(character)
-    targets = [
-        e.id
-        for e in state.entities.values()
-        if e.controller == Controller.PLAYER
-        and not e.has_tag(DEFEATED)
-        and here is not None
-        and state.location_of(e.id) == here
-    ]
-    if not targets:
+    if here is None:
         return None
-
-    def key(target: str) -> tuple[bool, int, str]:
-        feet = _feet(state, character, target)
-        return (feet is None, feet or 0, target)
-
-    return min(targets, key=key)
+    seen: list[tuple[int, str]] = []
+    for entity in state.entities.values():
+        if (
+            entity.controller != Controller.PLAYER
+            or entity.has_tag(DEFEATED)
+            or state.location_of(entity.id) != here
+        ):
+            continue
+        feet = _feet(state, character, entity.id)
+        if feet is not None and sees(state, character, entity.id).visible:
+            seen.append((feet, entity.id))
+    return min(seen)[1] if seen else None
 
 
 @behaviour("aggressive")
 def aggressive(
     state: GameState, character: str, ruleset: Ruleset
 ) -> CommandChoice | None:
-    """Walks toward the nearest player until in reach, then attacks.
+    """Attacks the nearest visible player in reach, or walks toward them.
 
     Args:
         state: The state.
@@ -62,20 +59,16 @@ def aggressive(
         ruleset: Supplies the default reach.
 
     Returns:
-        `attack` once the target is within reach and in sight, `walk`
-        toward it otherwise, or None when there is nobody to fight or the
+        `attack` once the target is within reach, `walk` toward it
+        otherwise, or None to end the turn: no player is visible, or the
         turn can't pay for what it would do next.
     """
-    target = nearest_player(state, character)
+    target = nearest_visible_player(state, character)
     if target is None:
         return None
     feet = _feet(state, character, target)
     weapon = wielded(state, state.get(character))
-    in_reach = (
-        feet is not None
-        and feet <= reach(weapon, ruleset)
-        and sees(state, character, target).visible
-    )
+    in_reach = feet is not None and feet <= reach(weapon, ruleset)
     # Design: stop rather than choose what the budget refuses, so a turn
     # ends quietly once it is spent (ADR 0024, ADR 0032).
     turns = state.turn_order

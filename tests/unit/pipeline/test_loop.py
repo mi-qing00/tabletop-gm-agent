@@ -98,13 +98,15 @@ def test_a_refused_choice_is_returned_and_the_turn_ends(monkeypatch):
     assert ended.turn.actor == "pc.hero"
 
 
-def test_an_unknown_behaviour_is_reported_with_its_character():
-    state = placed((0, 0), (5, 0))
-    odd = state.get("npc.goblin").model_copy(update={"behaviour": "flappy"})
+def test_a_controller_that_is_no_behaviour_gets_none_and_is_reported():
+    state = goblins_turn((0, 0), (20, 0))
+    odd = state.get("npc.goblin").model_copy(update={"controller": "flappy"})
     state.replace(odd)
+    controllers = behaviour_controllers(state, RULESET)
 
-    with pytest.raises(ValueError, match=r"npc\.goblin: behaviour 'flappy'"):
-        behaviour_controllers(state, RULESET)
+    assert "npc.goblin" not in controllers
+    with pytest.raises(NoController, match=r"npc\.goblin \(controller: flappy"):
+        run(ENGINE, state, controllers, Dice(seed=1), until=lambda s: False)
 
 
 def test_a_turn_with_no_controller_fails_loudly():

@@ -11,7 +11,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, EntityType
+from tabletop_gm.core.entity import (
+    AGENT,
+    JOIN_COMBAT,
+    LOCATION,
+    WIELDING,
+    Controller,
+    EntityType,
+)
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.core.requirements import Requirement, names_in
 
@@ -103,7 +110,7 @@ def check_characters_controlled(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a character without a controller."""
     return [
         f"{loaded.path}: character '{loaded.entity.id}' needs a controller "
-        "(player or gm)"
+        "(player, or a behaviour or agent)"
         for loaded in world.entities
         if loaded.entity.type == EntityType.CHARACTER
         and loaded.entity.controller is None
@@ -136,6 +143,30 @@ def check_controller_type(ruleset: Ruleset, world: World) -> list[str]:
         if loaded.entity.type != EntityType.CHARACTER
         and loaded.entity.controller is not None
     ]
+
+
+@lint_rule("unknown_menu_commands")
+def check_menu_commands(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a menu entry or scripted reaction naming no command.
+
+    Entities and templates are both checked (ADR 0033).
+    """
+    found: list[str] = []
+    for loaded in [*world.entities, *world.templates.values()]:
+        entity = loaded.entity
+        named = [*(entity.menu or ())]
+        named += [
+            response
+            for response in entity.reacts_to.values()
+            if response not in (JOIN_COMBAT, AGENT)
+        ]
+        found += [
+            f"{loaded.path}: '{entity.id}' names command "
+            f"'{name}', which the ruleset does not have"
+            for name in named
+            if name not in ruleset.commands
+        ]
+    return found
 
 
 @lint_rule("ruleset_mismatch")

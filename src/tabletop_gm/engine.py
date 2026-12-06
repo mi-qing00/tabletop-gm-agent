@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.dice import Dice
+from tabletop_gm.core.entity import AGENT, JOIN_COMBAT, Controller, Entity
 from tabletop_gm.core.events import Event, Versions
 from tabletop_gm.core.resolution import Resolution
 from tabletop_gm.core.state import GameState, UnknownEntity
@@ -35,6 +36,7 @@ from tabletop_gm.procedures.participation import (
     players,
     stop_where_combat_starts,
 )
+from tabletop_gm.procedures.triggers import fired, joiners, queue_reactions
 from tabletop_gm.procedures.turns import (
     apply_mode_rules,
     end_turn,
@@ -62,7 +64,11 @@ NOT_ALLOWED = "not_allowed"
 """The refusal reason when a policy forbids a command."""
 NOT_YOUR_TURN = "not_your_turn"
 """The refusal reason when someone acts out of turn."""
+NOT_ON_MENU = "not_on_menu"
+"""The refusal reason when a GM character uses a command not on its menu."""
 FORBID = "forbid"
+REACTS_TO = "reacts_to"
+"""Recorded as `decided_by` for a scripted reaction, with its trigger."""
 TURN_END = "turn.end"
 """The type of event recording that a turn ended."""
 
@@ -218,10 +224,12 @@ class Engine:
     ) -> CommandResult:
         """Runs one command, whole or not at all.
 
-        Checks it is the actor's turn and the mode's budget can pay, asks the
-        policy hook, runs the tree in a `CommandTransaction`, spends the
-        budget, ends the turn if it is spent, applies the mode changes, then
-        commits; any refusal rolls back (ADR 0005, 0026, 0032).
+        Checks it is the actor's turn, that a GM character has the command
+        on its menu and that the mode's budget can pay, asks the policy
+        hook, runs the tree in a `CommandTransaction`, checks triggers,
+        spends the budget, ends the turn if it is spent, applies the mode
+        changes, then commits; any refusal rolls back (ADR 0005, 0026,
+        0032, 0033). Scripted reaction turns it leads to are played too.
 
         Args:
             state: The state before; never changed.
@@ -235,6 +243,22 @@ class Engine:
             The new state, events and resolutions; or, on a refusal, the
             original state object, no events and the refusal.
         """
+        result = self._execute(
+            state, actor, command, args, dice, decided_by=decided_by
+        )
+        return self._play_scripted(result, dice)
+
+    def _execute(
+        self,
+        state: GameState,
+        actor: str,
+        command: str,
+        args: Mapping[str, str],
+        dice: Dice,
+        *,
+        decided_by: str | None = None,
+    ) -> CommandResult:
+        """`execute` without playing scripted reaction turns after it."""
         loaded = self.ruleset.commands.get(command)
         if loaded is None:
             return self._refuse(
@@ -248,6 +272,10 @@ class Engine:
         if not can_act(acting):
             return self._refuse(
                 state, "actor_defeated", f"{acting.name} cannot act"
+            )
+        if not on_menu(acting, command):
+            return self._refuse(
+                state, NOT_ON_MENU, f"{acting.name} does not {command}"
             )
         turn = self.whose_turn(state)
         if turn is None or turn.actor != actor:
@@ -345,8 +373,14 @@ class Engine:
                 refusal=refused.refusal,
                 turn=self.whose_turn(original),
             )
+        # Design: triggers are checked after each command, before its
+        # turn can end, so reaction turns follow it (ADR 0032, ADR 0033).
+        reactions = fired(ctx.state, actor, args, list(ctx.events))
+        queue_reactions(ctx, reactions)
         self._spend(ctx, command, actor)
-        apply_mode_rules(ctx, actor, list(ctx.events))
+        apply_mode_rules(
+            ctx, actor, list(ctx.events), joiners=joiners(reactions)
+        )
         resolutions = resolutions_in(ctx)
         committed = tx.commit()
         return CommandResult(
@@ -383,7 +417,8 @@ class Engine:
         """Ends the current turn: the next character in order goes.
 
         A new round begins when the order wraps; mode changes and joining
-        (ADR 0024) are applied here too (ADR 0032).
+        (ADR 0024) are applied here too (ADR 0032). Scripted reaction
+        turns that follow are played as well (ADR 0033).
 
         Args:
             state: The state before; never changed.
@@ -392,6 +427,41 @@ class Engine:
         Returns:
             The new state and its events.
         """
+        return self._play_scripted(self._end_turn(state, dice), dice)
+
+    def _play_scripted(
+        self, result: CommandResult, dice: Dice
+    ) -> CommandResult:
+        """Plays every scripted reaction turn that is now due (ADR 0033).
+
+        Design: a scripted reaction needs no controller, so the engine
+        runs its command and ends its turn; only `agent` reactions wait
+        for the pipeline to ask a controller.
+        """
+        while True:
+            turns = result.state.turn_order
+            due = turns.reacting if turns is not None else None
+            if due is None or due.response in (AGENT, JOIN_COMBAT):
+                return result
+            command = self.ruleset.commands.get(due.response)
+            takes_target = command is not None and (
+                TARGET in command.command.params
+            )
+            ran = self._execute(
+                result.state,
+                due.character,
+                due.response,
+                {TARGET: due.source} if takes_target else {},
+                dice,
+                decided_by=f"{REACTS_TO}.{due.trigger}",
+            )
+            result = _merged(result, ran)
+            after = result.state.turn_order
+            if after is not None and after.reacting == due:
+                result = _merged(result, self._end_turn(result.state, dice))
+
+    def _end_turn(self, state: GameState, dice: Dice) -> CommandResult:
+        """`end_turn` without playing scripted reaction turns after it."""
         turn = self.whose_turn(state)
         tx = CommandTransaction(
             state,
@@ -411,6 +481,34 @@ class Engine:
             events=committed.events,
             turn=self.whose_turn(committed.state),
         )
+
+
+def _merged(first: CommandResult, then: CommandResult) -> CommandResult:
+    """Joins two engine calls made one after the other into one result."""
+    return CommandResult(
+        state=then.state,
+        events=[*first.events, *then.events],
+        resolutions=[*first.resolutions, *then.resolutions],
+        refusal=first.refusal,
+        turn=then.turn,
+        decided_by=first.decided_by,
+    )
+
+
+def on_menu(actor: Entity, command: str) -> bool:
+    """Whether a character may use a command (ADR 0033).
+
+    Args:
+        actor: Who acts.
+        command: The command's name.
+
+    Returns:
+        True for a player character, a GM character with no menu, or a
+        command on its menu.
+    """
+    if actor.controller == Controller.PLAYER or actor.menu is None:
+        return True
+    return command in actor.menu
 
 
 def harmful_targets(tree: Node) -> list[str]:

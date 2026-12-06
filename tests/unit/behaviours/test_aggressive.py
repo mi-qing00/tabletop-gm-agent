@@ -1,4 +1,4 @@
-"""`aggressive`: close in on the nearest player, then attack."""
+"""`aggressive`: close in on the nearest visible player, then attack."""
 
 from tabletop_gm.behaviours import BEHAVIOURS, CommandChoice
 from tabletop_gm.core.entity import DEFEATED, LOCATION, Tag
@@ -41,10 +41,27 @@ def test_aggressive_walks_until_in_reach_then_attacks():
     assert aggressive(state((5, 0)), "npc.goblin", RULES) == ATTACK
 
 
-def test_aggressive_does_not_attack_what_it_cannot_see():
+def test_aggressive_ends_its_turn_when_it_sees_no_player():
     hidden = state((10, 0), wall=True)
 
-    assert aggressive(hidden, "npc.goblin", RULES) == WALK
+    assert aggressive(hidden, "npc.goblin", RULES) is None
+
+
+def test_aggressive_targets_the_nearest_player_it_can_see():
+    # The hero is nearer but behind the screen; Aaron is in plain view.
+    aaron = entity("pc.aaron", controller="player", position=(40, 0), **CAVE)
+
+    chosen = aggressive(state((10, 0), aaron, wall=True), "npc.goblin", RULES)
+
+    assert chosen == CommandChoice(command="walk", args={"toward": "pc.aaron"})
+
+
+def test_equally_near_players_are_chosen_by_id():
+    aaron = entity("pc.aaron", controller="player", position=(40, 0), **CAVE)
+
+    chosen = aggressive(state((20, 0), aaron), "npc.goblin", RULES)
+
+    assert chosen == CommandChoice(command="walk", args={"toward": "pc.aaron"})
 
 
 def test_aggressive_picks_the_nearest_player():

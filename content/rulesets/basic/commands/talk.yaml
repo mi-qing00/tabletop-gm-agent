@@ -1,0 +1,7 @@
+# Speak to someone. The engine only records it; what is said is for the
+# narrator, and the one spoken to may react (ADR 0033).
+name: talk
+description: "speak to someone here"
+cost: free
+params: {actor: character, target: character}
+tree: {type: sequence, steps: []}

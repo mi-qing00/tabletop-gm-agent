@@ -26,6 +26,8 @@ FREEFORM = "freeform"
 """The mode play starts in, and returns to when combat ends."""
 COMBAT = "combat"
 """The mode a fight switches to (ADR 0024)."""
+PLAYER_LED = "player_led"
+"""The order where players act, then reaction turns follow (ADR 0032)."""
 NO_BUDGET = "none"
 """The budget of a mode where a turn may run any number of commands."""
 
@@ -81,7 +83,7 @@ ORDERS: Registry[OrderStrategy] = Registry("order strategy")
 MOVEMENT_RULES: Registry[MovementRule] = Registry("movement rule")
 
 
-@ORDERS.register("player_led")
+@ORDERS.register(PLAYER_LED)
 def player_led(ctx: CommandContext, players: list[str]) -> Ordered:
     """Orders the player characters by id; reactions follow (ADR 0032).
 

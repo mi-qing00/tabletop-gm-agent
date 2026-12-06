@@ -52,7 +52,7 @@ accepted ADRs written earlier still use them.
 | **command** | An authored, named thing a character can do: `buy`, `attack`, `walk`. Formerly *action* (file) | `content/.../commands/*.yaml` | action |
 | **action** | The 5e per-turn action in combat; what `cost: action` spends | `cost: action` | command |
 | **cost** | What a command spends in a turn: `action` or `free`. Movement is spent in feet | `cost` | |
-| **menu** | The commands a GM character may use (ADR 0033) | `menu:` | |
+| **menu** | The commands a GM character may use; anything else is refused with `not_on_menu`. No menu, no limit (ADR 0033) | `menu:`, `Entity.menu` | |
 | **binding** | How a command's tree reads its arguments: `{param: item, attribute: price}` | binding terms | |
 | **effect** | One primitive state change: `damage`, `move`, `pay`, `transfer` | `@effect`, `effects/` | consequence |
 | **effect tree** | The nodes a command runs: `effect` leaves, `sequence`, `resolve` | `Leaf`, `Sequence`, `Resolve` | |
@@ -85,7 +85,7 @@ accepted ADRs written earlier still use them.
 | **turn order** | The current mode, who takes turns in what order, the round, whose turn it is and what it has spent; stored in the state | `TurnOrder`, `GameState.turn_order` | initiative |
 | **budget** | What one turn may spend: feet of movement and actions; `none` in freeform | `Budget`, `Used` | |
 | **turn view** | What `whose_turn` returns: actor, mode, round, feet and actions left | `TurnView` | turn order |
-| **controller** | What answers for a character: player, behaviour or agent | `Controller.choose`, `BehaviourController` | |
+| **controller** | What answers for a character: player, behaviour or agent. The entity's `controller` field names one | `controller:`, `Controller.choose`, `BehaviourController` | |
 | **command choice** | The command and arguments a controller picks | `CommandChoice` | ruling |
 | **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a turn when nothing is chosen or it is refused | `pipeline/loop.run` | |
 | **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
@@ -122,8 +122,9 @@ accepted ADRs written earlier still use them.
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **trigger** | A rule that gives a GM character a reason to act: `addressed`, `harmful_in_view`, `item_taken`, `named` | `reacts_to:` keys | |
-| **reaction** | A GM character's turn caused by a trigger | | routine |
+| **trigger** | A rule that gives a GM character a reason to act: `addressed`, `harmful_in_view` (built); `item_taken`, `named` (later) | `reacts_to:` keys, `Trigger`, `procedures/triggers.py` | |
+| **reaction** | A GM character's turn caused by a trigger; in `player_led` order it follows the players' turns, one per character per round | `Reaction`, `TurnOrder.reactions` | routine |
+| **join_combat** | The response that puts a character in a fight that is on or starting, wherever it stands | `reacts_to: {harmful_in_view: join_combat}` | join distance |
 | **scripted reaction** | A trigger mapped directly to a command, with no model | `reacts_to: {item_taken: refuse}` | agent reaction |
 | **agent reaction** | A trigger answered by a model choosing from a pre-checked menu, in its own call (M3) | `reacts_to: {addressed: agent}` | |
 | **routine** | A standing order the engine carries out with no decision: `follow`, `stay`, `guard` (after M3) | `follows` relation | behaviour |

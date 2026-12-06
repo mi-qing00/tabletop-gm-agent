@@ -65,6 +65,21 @@ COMMANDS = {
         "params": {"actor": "character"},
         "tree": NOTHING,
     },
+    "talk": {
+        "cost": "free",
+        "params": {"actor": "character", "target": "character"},
+        "tree": NOTHING,
+    },
+    "refuse": {
+        "cost": "free",
+        "params": {"actor": "character", "target": "character"},
+        "tree": NOTHING,
+    },
+    "buy": {
+        "cost": "action",
+        "params": {"actor": "character", "item": "item"},
+        "tree": NOTHING,
+    },
 }
 TAGS = {
     "defeated": TagDef(description="down", grants_policy={"harmful": "forbid"}),
@@ -118,8 +133,7 @@ ENTITIES = (
     ),
     fighter(
         "npc.goblin",
-        "gm",
-        behaviour="aggressive",
+        "aggressive",
         attributes={"attitude": "hostile", "hp": 7, "max_hp": 7, "ac": 13},
         inventory=["item.knife"],
         relations={**HERE, WIELDING: "item.knife"},
@@ -153,8 +167,7 @@ def goblin(entity_id: str = "npc.goblin", **fields: Any) -> dict:
     """Another hostile goblin in the cave, with the aggressive behaviour."""
     return fighter(
         entity_id,
-        "gm",
-        behaviour="aggressive",
+        "aggressive",
         attributes={"attitude": "hostile", "hp": 7, "max_hp": 7, "ac": 13},
         relations=HERE,
         **fields,

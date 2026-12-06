@@ -123,6 +123,24 @@ Totals = Annotated[
 """Initiative totals by character: read-only, serialised as a dict."""
 
 
+class Reaction(BaseModel):
+    """A reaction turn owed to a GM character whose trigger fired (ADR 0033).
+
+    Attributes:
+        character: Who reacts.
+        trigger: What fired, e.g. "addressed".
+        response: What its `reacts_to` says: a command name or `agent`.
+        source: Who acted to fire it.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    character: str
+    trigger: str
+    response: str
+    source: str
+
+
 class TurnOrder(BaseModel):
     """Who acts when, in the current mode (ADR 0032).
 
@@ -135,6 +153,10 @@ class TurnOrder(BaseModel):
             budget.
         initiative: Each participant's initiative total, so a character
             joining later can be placed among them (ADR 0024).
+        reactions: Reaction turns still owed this round, in order; in
+            `player_led` order they follow the players' turns (ADR 0032).
+        reacting: The reaction whose turn it is, if it is one; its
+            character is then `current` though not in `order`.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -145,6 +167,8 @@ class TurnOrder(BaseModel):
     current: str
     used: Used | None = None
     initiative: Totals = Field(default_factory=lambda: freeze({}))
+    reactions: tuple[Reaction, ...] = ()
+    reacting: Reaction | None = None
 
     def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
         """Returns this turn order itself.

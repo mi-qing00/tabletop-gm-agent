@@ -74,7 +74,10 @@ def run(
             return ran
         controller = controllers.get(turn.actor)
         if controller is None:
-            raise NoController(f"nobody answers for {turn.actor}")
+            named = ran.state.get(turn.actor).controller
+            raise NoController(
+                f"nobody answers for {turn.actor} (controller: {named})"
+            )
         choice = controller.choose(ran.state, turn.actor)
         if choice is not None:
             result = engine.execute(

@@ -26,7 +26,7 @@ def state() -> GameState:
             id="npc.goblin",
             type=EntityType.CHARACTER,
             name="goblin",
-            controller=Controller.GM,
+            controller="gm",
             attributes={"hp": 7, "max_hp": 7},
         )
     )
