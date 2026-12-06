@@ -4,15 +4,38 @@ Design: effects get state and dice from a CommandContext rather than globals, so
 tests build one with fixed dice and a small hand-made state (ADR 0006).
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.events import Event, Versions
+from tabletop_gm.core.space.geometry import Point
 from tabletop_gm.core.state import GameState
 
 EVENT_PREFIX = "e"
 """Event ids are this plus a number, one sequence per game (ADR 0030)."""
+
+StopMoving = Callable[[GameState, str, Point], bool]
+"""Whether a mover walking a path should stop on a square (ADR 0007).
+
+Design: `move` asks; a higher layer answers (out of combat: would combat
+start here?), so effects never import the combat rules (ADR 0007).
+"""
+
+
+def never_stop(state: GameState, mover: str, square: Point) -> bool:
+    """The default `stop_moving`: a path is walked to its end.
+
+    Args:
+        state: The working state.
+        mover: Who moves.
+        square: The square reached.
+
+    Returns:
+        False.
+    """
+    del state, mover, square  # every square is fine
+    return False
 
 
 @dataclass
@@ -26,6 +49,7 @@ class CommandContext:
         events: Events recorded so far in this command.
         command: The command's id, e.g. "c7"; None outside a command.
         actor: Who acts, stamped on every event.
+        stop_moving: Asked at each square of a move; the engine sets it.
     """
 
     state: GameState
@@ -34,6 +58,7 @@ class CommandContext:
     events: list[Event] = field(default_factory=list[Event])
     command: str | None = None
     actor: str | None = None
+    stop_moving: StopMoving = field(default=never_stop)
 
     @property
     def next_event_id(self) -> str:

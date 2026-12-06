@@ -48,11 +48,12 @@ src/tabletop_gm/
   ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
                   translation layer (labels <-> numbers), formulas, stats, commands
                   and bindings, layouts (template copies), modes (turn order strategies),
-                  initiative, who takes part in a fight, linter rules
+                  linter rules
   effects/        effect primitives (move, damage, pay, transfer, wield, tags,
                   set_attribute) + registry, typed effect trees with Resolve,
                   interpreter, command instantiation
-  procedures/     automatic, check, attack, turns, rounds and mode changes
+  procedures/     automatic, check, attack, turns, rounds and mode changes,
+                  initiative, who takes part in a fight
   behaviours/     scripted choices for GM characters (aggressive)
   engine.py       whose_turn, execute and end_turn: the one way a command runs
   consequences/   harm, shift_attitude, ... (registry in place)

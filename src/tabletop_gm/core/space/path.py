@@ -9,12 +9,14 @@ the D&D 5e defaults:
   cut the corner of one;
 - a mover passes through creatures not hostile to it, never hostile ones,
   and may not end on an occupied square;
-- ties go to the neighbour found first, north then clockwise, so the same
-  state always gives the same path.
+- among paths of equal cost, the one whose squares stay closest to the
+  straight line from start to goal wins; remaining ties go to the
+  neighbour found first, north then clockwise, so the same state always
+  gives the same path.
 """
 
 import heapq
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 
 from tabletop_gm.core.entity import LOCATION, Controller, Entity, EntityType
@@ -158,6 +160,23 @@ def _rebuild(
     return Path(squares=tuple(reversed(squares)), costs=tuple(reversed(costs)))
 
 
+def _off_line(start: Point, goals: Collection[Point]) -> Callable[[Point], int]:
+    """Returns how far a square strays from the line toward the goals.
+
+    The line runs from the start to the goals' centre, the target itself
+    when the goals ring it. The measure is the cross product, which is the
+    distance times a constant, so it stays an exact integer.
+    """
+    count = len(goals)
+    dx = sum(g[0] for g in goals) - count * start[0]
+    dy = sum(g[1] for g in goals) - count * start[1]
+
+    def stray(square: Point) -> int:
+        return abs(dx * (square[1] - start[1]) - dy * (square[0] - start[0]))
+
+    return stray
+
+
 def find_path(
     grid: Grid,
     start: Point,
@@ -176,8 +195,9 @@ def find_path(
         state: The state, for the other creatures.
 
     Returns:
-        The cheapest path, ties broken by neighbour order; an empty path if
-        the start is a goal; None if no goal can be reached.
+        The cheapest path; among equal ones, the one closest to the line
+        toward the goals, then by neighbour order (ADR 0029). An empty
+        path if the start is a goal; None if no goal can be reached.
     """
     occupancy = Occupancy.of(state, grid.location, mover)
     goals = {
@@ -193,26 +213,32 @@ def find_path(
         # Admissible: every step costs at least one square.
         return min(feet_between(square, goal) for goal in goals)
 
-    best = {start: 0}
+    stray = _off_line(start, goals)
+    # Design: a path's cost is (feet, stray summed over its squares),
+    # compared in that order, so straighter paths win ties (ADR 0029).
+    best: dict[Point, tuple[int, int]] = {start: (0, 0)}
     came_from: dict[Point, tuple[Point, int]] = {}
-    order = 0  # the push order breaks ties, so the search is stable
-    frontier = [(estimate(start), order, start)]
+    order = 0  # the push order breaks the last ties, so the search is stable
+    frontier = [(estimate(start), 0, order, start)]
     closed: set[Point] = set()
     while frontier:
-        _, _, square = heapq.heappop(frontier)
+        *_, square = heapq.heappop(frontier)
         if square in closed:
             continue
         if square in goals:
             return _rebuild(came_from, square)
         closed.add(square)
+        feet, strayed = best[square]
         for step, cost in _steps(grid, square, occupancy):
-            spent = best[square] + cost
-            if step in closed or spent >= best.get(step, spent + 1):
+            spent = (feet + cost, strayed + stray(step))
+            if step in closed or (step in best and spent >= best[step]):
                 continue
             best[step] = spent
             came_from[step] = (square, cost)
             order += 1
-            heapq.heappush(frontier, (spent + estimate(step), order, step))
+            heapq.heappush(
+                frontier, (spent[0] + estimate(step), spent[1], order, step)
+            )
     return None
 
 

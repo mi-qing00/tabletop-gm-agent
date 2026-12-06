@@ -130,6 +130,24 @@ def test_a_cut_path_does_not_end_on_an_ally():
     assert result.data["path"] == [[50, 0]] and result.data["feet"] == 5
 
 
+def test_by_default_a_move_never_stops_early():
+    ctx = context(world(hero_at=(55, 15), odo_at=(0, 15)))
+
+    result = apply(ctx, "move", mover="pc.hero", toward="npc.odo")
+
+    assert result.data["feet"] == 50 and not result.data["stopped_short"]
+
+
+def test_a_move_stops_where_the_context_says_stop():
+    ctx = context(world(hero_at=(55, 15), odo_at=(0, 15)))
+    ctx.stop_moving = lambda state, mover, square: square[0] == 40
+
+    result = apply(ctx, "move", mover="pc.hero", toward="npc.odo")
+
+    assert result.data["path"][-1][0] == 40
+    assert result.data["stopped_short"] is True
+
+
 def test_moving_with_no_feet_left_is_refused():
     ctx = context(in_combat(world(), 0))
 

@@ -2,7 +2,9 @@
 
 Design: a mode is data in modes.yaml that names registered code: an order
 strategy and, for a budget, a movement rule. A new mode is content; a new
-way of ordering turns is one registered function.
+way of ordering turns is one registered function. Strategies that are
+combat rules, such as `initiative`, register from `procedures`, so the
+engine checks order names, not the loader (ADR 0007).
 """
 
 from collections.abc import Callable, Mapping
@@ -14,7 +16,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from tabletop_gm.core.context import CommandContext
 from tabletop_gm.core.entity import Entity
 from tabletop_gm.core.registry import Registry
-from tabletop_gm.ruleset.initiative import roll_initiative
 from tabletop_gm.ruleset.stats import speed
 
 if TYPE_CHECKING:
@@ -94,29 +95,11 @@ def player_led(ctx: CommandContext, players: list[str]) -> Ordered:
     return Ordered(order=sorted(players))
 
 
-@ORDERS.register("initiative")
-def initiative(ctx: CommandContext, participants: list[str]) -> Ordered:
-    """Rolls initiative for everyone taking part (ADR 0024).
-
-    Args:
-        ctx: The command context; supplies the dice and records the rolls.
-        participants: Everyone taking part.
-
-    Returns:
-        The participants in initiative order, with their totals.
-    """
-    rolls = roll_initiative(ctx, participants)
-    return Ordered(
-        order=[r.entity for r in rolls],
-        initiative={r.entity: r.total.value for r in rolls},
-    )
-
-
 MOVEMENT_RULES.add("speed", speed)
 
 
 def mode_problems(modes: Mapping[str, Mode]) -> list[str]:
-    """Checks that the modes the rules need exist and name registered code.
+    """Checks that the needed modes exist and name registered movement rules.
 
     Args:
         modes: The ruleset's modes by name.
@@ -130,11 +113,6 @@ def mode_problems(modes: Mapping[str, Mode]) -> list[str]:
         if name not in modes
     ]
     for name, mode in modes.items():
-        if mode.order not in ORDERS:
-            found.append(
-                f"mode '{name}': order '{mode.order}' is not registered "
-                f"{ORDERS.names()}"
-            )
         budget = mode.budget
         if budget != NO_BUDGET and budget.movement not in MOVEMENT_RULES:
             found.append(
@@ -142,3 +120,23 @@ def mode_problems(modes: Mapping[str, Mode]) -> list[str]:
                 f"registered {MOVEMENT_RULES.names()}"
             )
     return found
+
+
+def order_problems(modes: Mapping[str, Mode]) -> list[str]:
+    """Checks that every mode names a registered order strategy.
+
+    Design: run by the engine, once `procedures` has registered its
+    strategies; the loader cannot see them (ADR 0007).
+
+    Args:
+        modes: The ruleset's modes by name.
+
+    Returns:
+        One message per problem.
+    """
+    return [
+        f"mode '{name}': order '{mode.order}' is not registered "
+        f"{ORDERS.names()}"
+        for name, mode in modes.items()
+        if mode.order not in ORDERS
+    ]

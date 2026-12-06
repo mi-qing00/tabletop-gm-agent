@@ -78,7 +78,7 @@ accepted ADRs written earlier still use them.
 | **event** | One immutable log entry, id `e<n>`, with its `type`, `command`, `round`, `turn_of`, `actor` | `Event` | |
 | **event log** | All events, append-only | | |
 | **message** | What the player typed; one or more commands (M4) | | command |
-| **round** | Everyone in the turn order goes once. Durations count rounds | `round`, `until_round` | turn |
+| **round** | Everyone in the turn order goes once. Durations count rounds of the current combat and end with it | `round`, `until_round` | turn |
 | **turn** | One character's go; what it may spend is set by the mode | `whose_turn`, `end_turn` | round |
 | **mode** | A set of turn rules: `freeform` (player-led, no budget) or `combat` (initiative, movement plus one action) | `modes.yaml`, `Mode` | |
 | **order strategy** | Registered code a mode names to order its turns: `player_led`, `initiative` | `ORDERS` | turn order |
@@ -97,15 +97,16 @@ accepted ADRs written earlier still use them.
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
 | **combat** | The mode with initiative order and a budget per turn | mode `combat` | |
-| **participant** | A character in the combat turn order | `ruleset/participation.py` | |
-| **join distance** | How near a hostile character must be to a participant it can see to join a fight (30 ft) | `join_distance` in `ruleset.yaml` | reach |
-| **initiative** | The roll that orders a fight's turns; its totals are kept so latecomers can be placed | `ruleset/initiative.py`, `TurnOrder.initiative` | turn order |
+| **participant** | A character in the combat turn order | `procedures/participation.py` | |
+| **join distance** | How near a hostile character must be to a player character taking part, and seeing them, to join a fight (30 ft) | `join_distance` in `ruleset.yaml` | reach |
+| **initiative** | The roll that orders a fight's turns; its totals are kept so latecomers can be placed | `procedures/initiative.py`, `TurnOrder.initiative` | turn order |
 | **hostile** | (attitude) a GM character that wants the player harmed; (relation) a player and a hostile GM character, for paths | attitude `hostile` | harmful |
 | **defeated** | At 0 hp: cannot act; harmful commands against it are refused | tag `defeated` | |
 | **behaviour** | A scripted controller choosing from a menu | `behaviours/` | agent |
 | **speed** | Feet a character may move per combat turn | attribute `speed` | |
 | **movement** | Feet moved and left this turn | `feet_moved`, `feet_allowed` | move |
 | **move** | The effect that changes position, with modes `toward`, `away_from`, `through` | effect `move` | intent |
+| **stop_moving** | The question `move` asks at each square: stop here? Out of combat the engine answers "would combat start here?"; by default never | `CommandContext.stop_moving` | budget |
 | **dash** | Spends the action for a second speed of movement | `grants_move` | |
 | **reach** | How close a melee attack must be (5 ft by default) | `reach` | range |
 | **range** (weapon) | How far a ranged weapon shoots | `range` | range set |

@@ -2,7 +2,7 @@
 
 from tabletop_gm.core.entity import LOCATION
 from tabletop_gm.core.space.grid import Grid
-from tabletop_gm.ruleset.participation import (
+from tabletop_gm.procedures.participation import (
     participants,
     would_start_combat,
 )
@@ -59,14 +59,30 @@ def test_a_hostile_character_that_cannot_see_does_not_join():
     assert participants(s, RULES, "loc.cave") == ["pc.hero"]
 
 
-def test_joining_repeats_so_a_group_joins_together():
+def test_joining_anchors_on_player_characters_not_on_other_joiners():
     s = state(gm("npc.goblin", (25, 0)), gm("npc.scout", (45, 0)))
 
-    assert participants(s, RULES, "loc.cave") == [
-        "npc.goblin",
-        "npc.scout",
-        "pc.hero",
-    ]
+    assert participants(s, RULES, "loc.cave") == ["npc.goblin", "pc.hero"]
+
+
+def test_a_goblin_that_sees_only_an_attacked_rat_does_not_join():
+    # The screen hides the hero from the goblin; the goblin sees the rat.
+    s = state(
+        gm("npc.rat", (25, 0), "neutral"),
+        gm("npc.goblin", (25, 15)),
+        entity(
+            "feat.screen",
+            "feature",
+            position=(15, 10),
+            size=[5, 10],
+            blocks={"sight": True},
+            **CAVE,
+        ),
+    )
+
+    who = participants(s, RULES, "loc.cave", targets=["npc.rat"])
+
+    assert who == ["npc.rat", "pc.hero"]
 
 
 def test_a_target_takes_part_wherever_it_is():

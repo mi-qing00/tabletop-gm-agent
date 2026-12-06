@@ -156,6 +156,25 @@ def test_a_start_that_is_a_goal_is_an_empty_path():
     assert path is not None and path.squares == () and path.feet == 0
 
 
+def test_equal_paths_prefer_the_one_nearest_the_straight_line():
+    # 3 squares east and 2 south: diagonal, east, diagonal (ADR 0029).
+    state = state_of(room(size=(40, 40)), hero((0, 0)))
+
+    path = find_path(grid_of(state), (0, 0), {(15, 10)}, HERO, state)
+
+    assert path is not None
+    assert path.squares == ((5, 5), (10, 5), (15, 10))
+
+
+def test_a_straight_run_does_not_zig_zag():
+    state = state_of(room(size=(60, 30)), hero((55, 15)))
+
+    path = find_path(grid_of(state), (55, 15), {(10, 15)}, HERO, state)
+
+    assert path is not None
+    assert {y for _, y in path.squares} == {15}
+
+
 def random_room(rng: random.Random):
     width, depth = rng.choice([20, 30, 40]), rng.choice([20, 30, 40])
     blocks = [

@@ -6,12 +6,12 @@ from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.grid import Grid
 from tabletop_gm.core.space.sight import sees
 from tabletop_gm.engine import NOT_YOUR_TURN
+from tabletop_gm.procedures.participation import would_start_combat
 from tabletop_gm.procedures.turns import (
     COMBAT_END,
     COMBAT_START,
     JOINED,
 )
-from tabletop_gm.ruleset.participation import would_start_combat
 from tests.unit.engine_helpers import (
     ENGINE,
     RULESET,
@@ -88,7 +88,10 @@ def test_the_walk_stops_where_the_goblin_sees_the_traveler():
     assert set(walked.state.turn_order.order) == {"pc.hero", "npc.goblin"}
 
 
-def test_two_goblins_20_ft_apart_both_join_when_one_qualifies():
+def test_a_goblin_that_sees_only_another_goblin_does_not_join():
+    # Design: joining anchors on player characters (ADR 0024, T7a); the
+    # scout is 45 ft from the hero, so it stays out though it sees the
+    # goblin 20 ft away.
     engine, state = arena(
         goblin("npc.scout"),
         pc_hero=(0, 5),
@@ -99,7 +102,7 @@ def test_two_goblins_20_ft_apart_both_join_when_one_qualifies():
     result = hero_does(state, "dash", engine=engine)
 
     order = set(result.state.turn_order.order)
-    assert order == {"pc.hero", "npc.goblin", "npc.scout"}
+    assert order == {"pc.hero", "npc.goblin"}
 
 
 def test_a_hostile_character_attacked_from_60_ft_takes_part():

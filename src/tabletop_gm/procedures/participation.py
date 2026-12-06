@@ -6,6 +6,7 @@ stops where combat would start (ADR 0029) and the rule that starts it agree.
 
 from collections.abc import Iterable
 
+from tabletop_gm.core.context import StopMoving
 from tabletop_gm.core.entity import DEFEATED, Controller, Entity, EntityType
 from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.geometry import Point
@@ -76,13 +77,13 @@ def _within(state: GameState, ruleset: Ruleset, a: str, b: str) -> bool:
 def qualifies(
     state: GameState, ruleset: Ruleset, character: str, participant: str
 ) -> bool:
-    """Whether a hostile character joins because of one participant.
+    """Whether a hostile character joins because of one player character.
 
     Args:
         state: The state.
         ruleset: Supplies the join distance.
         character: A hostile character.
-        participant: Someone already taking part.
+        participant: A player character taking part.
 
     Returns:
         True when they are in one location, within the join distance, and
@@ -106,8 +107,8 @@ def participants(
 
     The players there take part, and so does every character a harmful
     command targeted, wherever it is. A hostile character there joins when
-    it is within the join distance of a participant and can see them; the
-    rule repeats until nobody new qualifies, so a group joins together.
+    it is within the join distance of a player character taking part and
+    can see them.
 
     Args:
         state: The state.
@@ -130,6 +131,10 @@ def joining(
 ) -> set[str]:
     """Returns the hostile characters that qualify, given who has joined.
 
+    Design: joining anchors on player characters taking part, so a goblin
+    that sees only an attacked rat stays out (ADR 0024). Newcomers are
+    never players, so one pass finds everyone the repeated rule would.
+
     Args:
         state: The state.
         ruleset: Supplies the join distance.
@@ -137,29 +142,17 @@ def joining(
         joined: Who takes part already.
 
     Returns:
-        The newcomers, found repeatedly until nobody new qualifies.
+        The newcomers.
     """
-    waiting = sorted(
+    anchors = sorted(p.id for p in players(state) if p.id in joined)
+    return {
         e.id
         for e in state.entities.values()
         if is_hostile_character(e)
         and e.id not in joined
         and state.location_of(e.id) == location
-    )
-    found: set[str] = set()
-    added = True
-    while added:
-        added = False
-        for character in waiting:
-            if character in found:
-                continue
-            if any(
-                qualifies(state, ruleset, character, other)
-                for other in sorted(joined | found)
-            ):
-                found.add(character)
-                added = True
-    return found
+        and any(qualifies(state, ruleset, e.id, p) for p in anchors)
+    }
 
 
 def would_start_combat(
@@ -192,3 +185,28 @@ def would_start_combat(
         if sight_between(grid, entity.position, square).visible:
             return True
     return False
+
+
+def stop_where_combat_starts(ruleset: Ruleset) -> StopMoving:
+    """Returns the `stop_moving` answer for play out of combat.
+
+    Design: `move` asks at each square; this answers "would combat start
+    here?" for a player mover, so effects never import this module
+    (ADR 0007, ADR 0029).
+
+    Args:
+        ruleset: Supplies the join distance.
+
+    Returns:
+        A function true on a square where a player mover would start combat.
+    """
+
+    def stop(state: GameState, mover: str, square: Point) -> bool:
+        moving = state.get(mover)
+        location = state.location_of(mover)
+        if moving.controller != Controller.PLAYER or location is None:
+            return False
+        grid = Grid.build(state, location)
+        return would_start_combat(state, ruleset, grid, mover, square)
+
+    return stop

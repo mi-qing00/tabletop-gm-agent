@@ -13,6 +13,10 @@ from tabletop_gm.effects.base import (
     lookup,
 )
 from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.ruleset.modes import COMBAT
+
+NO_DURATION = "no_duration_outside_combat"
+"""The refusal reason for a timed tag set outside combat (ADR 0024)."""
 
 
 class SetTagParams(BaseModel):
@@ -22,8 +26,8 @@ class SetTagParams(BaseModel):
         entity: Who gets the tag.
         tag: A tag defined in tags.yaml.
         source: The entity that caused it, if any.
-        until_round: The last combat round it lasts, if limited; it
-            ends when that round ends (ADR 0030).
+        until_round: The last round of the current combat it lasts, if
+            limited; it ends when that round or the combat ends (ADR 0024).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -58,7 +62,7 @@ class SetTag(Effect[SetTagParams]):
     def validate(
         self, ctx: EffectContext, params: SetTagParams
     ) -> Refusal | None:
-        """Refuses unknown entities and tags.
+        """Refuses unknown entities and tags, and durations out of combat.
 
         Args:
             ctx: The command context.
@@ -70,6 +74,16 @@ class SetTag(Effect[SetTagParams]):
         entity = lookup(ctx, params.entity)
         if isinstance(entity, Refusal):
             return entity
+        turns = ctx.state.turn_order
+        if params.until_round is not None and (
+            turns is None or turns.mode != COMBAT
+        ):
+            # Design: rounds exist only in combat; freeform has no clock
+            # until a time system does (ADR 0024).
+            return Refusal(
+                reason=NO_DURATION,
+                message="a duration in rounds needs combat",
+            )
         return unknown_tag(ctx, params.tag)
 
     def apply(self, ctx: EffectContext, params: SetTagParams) -> Applied:

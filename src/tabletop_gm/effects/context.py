@@ -61,6 +61,7 @@ class EffectContext(CommandContext):
             events=context.events,
             command=context.command,
             actor=context.actor,
+            stop_moving=context.stop_moving,
             ruleset=ruleset,
             procedures=procedures,
         )

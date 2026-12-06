@@ -135,7 +135,7 @@ def test_ending_a_turn_skips_the_defeated():
     ctx = started(
         goblin_at=(25, 0),
         rat="hostile",
-        rat_at=(35, 0),
+        rat_at=(30, 0),
         dice=Dice(replay=[15, 10, 5]),
     )
     assert ctx.state.turn_order.order == ("npc.goblin", "npc.rat", "pc.hero")
@@ -180,6 +180,22 @@ def test_a_tag_lasts_until_the_end_of_its_round():
     assert ctx.state.turn_order.round == 3 and not charmed()
     [expired] = [e for e in ctx.events if e.type == TAG_EXPIRED]
     assert expired.data == {"entity": "pc.hero", "tag": "charmed", "round": 2}
+
+
+def test_a_timed_tag_ends_with_its_combat():
+    # Initiative in id order: goblin 15, hero 5. Round 1 is running.
+    ctx = started(goblin_at=(25, 0), dice=Dice(replay=[15, 5]))
+    hero = ctx.state.get("pc.hero")
+    ctx.state.replace(hero.with_tags(Tag(name="charmed", until_round=3)))
+    goblin = ctx.state.get("npc.goblin")
+    ctx.state.replace(goblin.with_tags(Tag(name=DEFEATED)))
+
+    apply_mode_rules(ctx, "pc.hero", [])
+
+    assert ctx.state.turn_order.mode == "freeform"
+    assert not ctx.state.get("pc.hero").has_tag("charmed")
+    [expired] = [e for e in ctx.events if e.type == TAG_EXPIRED]
+    assert expired.data == {"entity": "pc.hero", "tag": "charmed", "round": 1}
 
 
 def test_in_freeform_the_round_wraps_back_to_the_player():

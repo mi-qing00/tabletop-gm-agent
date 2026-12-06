@@ -13,8 +13,16 @@ from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
 from tabletop_gm.procedures.base import PROCEDURES
+from tabletop_gm.procedures.initiative import roll_initiative
+from tabletop_gm.procedures.participation import (
+    HOSTILE,
+    can_act,
+    is_hostile_character,
+    joining,
+    participants,
+    players,
+)
 from tabletop_gm.ruleset.content import ATTITUDE
-from tabletop_gm.ruleset.initiative import roll_initiative
 from tabletop_gm.ruleset.modes import (
     COMBAT,
     FREEFORM,
@@ -22,14 +30,6 @@ from tabletop_gm.ruleset.modes import (
     NO_BUDGET,
     ORDERS,
     Mode,
-)
-from tabletop_gm.ruleset.participation import (
-    HOSTILE,
-    can_act,
-    is_hostile_character,
-    joining,
-    participants,
-    players,
 )
 
 COMBAT_START = "combat.start"
@@ -210,6 +210,9 @@ def end_combat(ctx: EffectContext) -> TurnOrder | None:
     """
     turns = ctx.state.turn_order
     ctx.record(COMBAT_END, {"round": turns.round if turns else None})
+    # Design: a duration is a round of this combat; the next one counts
+    # from 1 again, so no timed tag outlives its fight (ADR 0024).
+    expire_tags(ctx, turns.round if turns else 0, all_timed=True)
     who = [p.id for p in players(ctx.state)]
     if not who:
         ctx.state.turn_order = None
@@ -276,12 +279,16 @@ def apply_mode_rules(
         start_combat(ctx, location, harmful_targets_in(events))
 
 
-def expire_tags(ctx: EffectContext, ended: int) -> list[str]:
+def expire_tags(
+    ctx: EffectContext, ended: int, *, all_timed: bool = False
+) -> list[str]:
     """Removes the timed tags whose last round has ended (ADR 0030).
 
     Args:
         ctx: The command context.
         ended: The round that just ended.
+        all_timed: Remove every timed tag: the combat its rounds belong
+            to has ended (ADR 0024).
 
     Returns:
         The ids of the entities that lost a tag.
@@ -291,7 +298,8 @@ def expire_tags(ctx: EffectContext, ended: int) -> list[str]:
         expired = [
             t
             for t in entity.tags
-            if t.until_round is not None and t.until_round <= ended
+            if t.until_round is not None
+            and (all_timed or t.until_round <= ended)
         ]
         if not expired:
             continue

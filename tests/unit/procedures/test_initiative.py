@@ -1,5 +1,5 @@
 from tabletop_gm.core.dice import Dice
-from tabletop_gm.ruleset.initiative import INITIATIVE, roll_initiative
+from tabletop_gm.procedures.initiative import INITIATIVE, roll_initiative
 from tests.unit.effects.helpers import entity, make_state
 from tests.unit.procedures.helpers import context
 

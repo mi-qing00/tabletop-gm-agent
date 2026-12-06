@@ -70,7 +70,7 @@ RETIRED = {
     ),
     "combat state": (
         r"\bstate\.combat\b|\bCombatView\b|\bclass Combat\b|"
-        r"\b(core|procedures)[./]combat\b|\bprocedures[./]initiative\b|"
+        r"\b(core|procedures)[./]combat\b|"
         r"\"combat\.turn\"|\bapply_combat_rules\b|\bresult\.combat\b"
     ),
     "next_turn": r"\bnext_turn\b",

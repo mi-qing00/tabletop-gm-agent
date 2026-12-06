@@ -1,3 +1,4 @@
+from tabletop_gm.core.turns import TurnOrder, Used
 from tests.unit.effects.helpers import (
     apply,
     context,
@@ -7,8 +8,18 @@ from tests.unit.effects.helpers import (
 )
 
 
+def in_combat(state):
+    state.turn_order = TurnOrder(
+        mode="combat",
+        order=("npc.odo",),
+        current="npc.odo",
+        used=Used(feet_allowed=30),
+    )
+    return state
+
+
 def test_set_tag_adds_a_defined_tag():
-    ctx = context(make_state(entity("npc.odo")))
+    ctx = context(in_combat(make_state(entity("npc.odo"))))
 
     apply(
         ctx,
@@ -25,8 +36,10 @@ def test_set_tag_adds_a_defined_tag():
 
 def test_set_tag_replaces_a_tag_of_the_same_name():
     ctx = context(
-        make_state(
-            entity("npc.odo", tags=[{"name": "charmed", "until_round": 2}])
+        in_combat(
+            make_state(
+                entity("npc.odo", tags=[{"name": "charmed", "until_round": 2}])
+            )
         )
     )
 
@@ -52,3 +65,23 @@ def test_set_tag_refuses_an_unknown_entity():
     )
 
     assert refusal.refusal.reason == "unknown_target"
+
+
+def test_a_duration_outside_combat_is_refused():
+    refusal = refused(
+        context(make_state(entity("npc.odo"))),
+        "set_tag",
+        entity="npc.odo",
+        tag="charmed",
+        until_round=3,
+    )
+
+    assert refusal.refusal.reason == "no_duration_outside_combat"
+
+
+def test_a_tag_without_a_duration_needs_no_combat():
+    ctx = context(make_state(entity("npc.odo")))
+
+    apply(ctx, "set_tag", entity="npc.odo", tag="charmed")
+
+    assert ctx.state.get("npc.odo").has_tag("charmed")

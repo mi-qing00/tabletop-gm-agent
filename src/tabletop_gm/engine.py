@@ -30,6 +30,11 @@ from tabletop_gm.effects.tree import (
     parse_tree,
 )
 from tabletop_gm.procedures.base import PROCEDURES, ProcedureTable
+from tabletop_gm.procedures.participation import (
+    can_act,
+    players,
+    stop_where_combat_starts,
+)
 from tabletop_gm.procedures.turns import (
     apply_mode_rules,
     end_turn,
@@ -37,8 +42,13 @@ from tabletop_gm.procedures.turns import (
 )
 from tabletop_gm.ruleset.commands import ACTOR, BindingFailed, CommandFile
 from tabletop_gm.ruleset.content import Ruleset, World
-from tabletop_gm.ruleset.modes import FREEFORM, MOVEMENT_RULES, NO_BUDGET
-from tabletop_gm.ruleset.participation import can_act, players
+from tabletop_gm.ruleset.modes import (
+    COMBAT,
+    FREEFORM,
+    MOVEMENT_RULES,
+    NO_BUDGET,
+    order_problems,
+)
 from tabletop_gm.validate.policies import policy_for
 
 # Importing from effects and procedures runs their package __init__, which
@@ -139,7 +149,8 @@ class Engine:
             versions: Stamped on events; taken from the content if None.
 
         Raises:
-            ValueError: If a command's tree is not a valid effect tree.
+            ValueError: If a command's tree is not a valid effect tree, or
+                a mode names an order strategy that is not registered.
         """
         self.ruleset = ruleset
         self.world = world
@@ -147,6 +158,9 @@ class Engine:
             ruleset=ruleset.version, world=world.info.version
         )
         self._procedures = ProcedureTable()
+        problems = order_problems(ruleset.modes)
+        if problems:
+            raise ValueError("; ".join(problems))
         for loaded in ruleset.commands.values():
             try:
                 parse_tree(loaded.command.tree)
@@ -304,7 +318,11 @@ class Engine:
         actor = args[ACTOR]
         tx = CommandTransaction(state, dice, self.versions, actor=actor)
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
-        ensure_turns(ctx)
+        turns = ensure_turns(ctx)
+        if turns is not None and turns.mode != COMBAT:
+            # Design: out of combat a move stops where combat would start;
+            # effects ask, procedures answer (ADR 0007, ADR 0029).
+            ctx.stop_moving = stop_where_combat_starts(self.ruleset)
         if decided_by is not None:
             ctx.record(
                 DECISION,

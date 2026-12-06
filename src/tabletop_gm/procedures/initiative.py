@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict
 
 from tabletop_gm.core.context import CommandContext
 from tabletop_gm.core.resolution import Total, WorkingLine
+from tabletop_gm.ruleset.modes import ORDERS, Ordered
 from tabletop_gm.ruleset.stats import ability_mod
 
 INITIATIVE = "initiative"
@@ -82,3 +83,21 @@ def turn_key(roll: InitiativeRoll) -> tuple[int, int, str]:
         score, then the lower id.
     """
     return (-roll.total.value, -roll.dex, roll.entity)
+
+
+@ORDERS.register("initiative")
+def initiative(ctx: CommandContext, participants: list[str]) -> Ordered:
+    """Rolls initiative for everyone taking part (ADR 0024).
+
+    Args:
+        ctx: The command context; supplies the dice and records the rolls.
+        participants: Everyone taking part.
+
+    Returns:
+        The participants in initiative order, with their totals.
+    """
+    rolls = roll_initiative(ctx, participants)
+    return Ordered(
+        order=[r.entity for r in rolls],
+        initiative={r.entity: r.total.value for r in rolls},
+    )
