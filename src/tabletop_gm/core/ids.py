@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 EntityId = NewType("EntityId", str)
 
-# Kind prefix + name, for example "npc.odo" or "item.sword".
+# Type prefix + name, for example "npc.odo" or "item.sword".
 _ID = re.compile(r"^[a-z]+\.[a-z0-9_]+$")
 _PREFIX = re.compile(r"^[a-z]+$")
 _SEPARATORS = re.compile(r"[\s\-]+")

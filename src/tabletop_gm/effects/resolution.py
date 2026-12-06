@@ -45,7 +45,7 @@ class ProcedureRunner(Protocol):
         Args:
             name: The procedure, e.g. "check".
             params: Its parameters, from the `Resolve` node.
-            ctx: The turn context.
+            ctx: The command context.
 
         Returns:
             Its decision, or why it refused.

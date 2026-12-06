@@ -12,13 +12,13 @@ HALL = "loc.hall"
 
 
 def site() -> dict:
-    return {"id": "loc.village", "kind": "location", "name": "village"}
+    return {"id": "loc.village", "type": "location", "name": "village"}
 
 
 def scene(entity_id: str = HALL, **fields: object) -> dict:
     return {
         "id": entity_id,
-        "kind": "location",
+        "type": "location",
         "name": entity_id,
         "relations": {"parent": "loc.village"},
         "area": [[0, 0, 40, 40]],
@@ -38,7 +38,7 @@ def placed(entity_id: str = "pc.hero", at=(5, 5), **fields: object) -> dict:
 def pillar(**fields: object) -> dict:
     return {
         "id": "feat.pillar",
-        "kind": "feature",
+        "type": "feature",
         "name": "pillar",
         "relations": {"location": HALL},
         "footprint": [15, 15, 10, 10],
@@ -240,17 +240,17 @@ def test_a_diagonal_gap_between_two_blocks_is_not_a_way_through():
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
-        ({"kind": "location", "position": [0, 0]}, "has an area"),
-        ({"kind": "character", "area": [[0, 0, 5, 5]]}, "only locations"),
-        ({"kind": "item", "footprint": [0, 0, 5, 5]}, "only features"),
+        ({"type": "location", "position": [0, 0]}, "has an area"),
+        ({"type": "character", "area": [[0, 0, 5, 5]]}, "only locations"),
+        ({"type": "item", "footprint": [0, 0, 5, 5]}, "only features"),
         (
-            {"kind": "feature", "position": [0, 0], "footprint": [0, 0, 5, 5]},
+            {"type": "feature", "position": [0, 0], "footprint": [0, 0, 5, 5]},
             "a position or a footprint",
         ),
-        ({"kind": "location", "area": [[0, 0, 0, 5]]}, "width and depth"),
+        ({"type": "location", "area": [[0, 0, 0, 5]]}, "width and depth"),
     ],
 )
-def test_geometry_must_fit_the_kind(fields, message):
+def test_geometry_must_fit_the_type(fields, message):
     with pytest.raises(ValidationError, match=message):
         Entity.model_validate({"id": "x.y", "name": "y", **fields})
 
@@ -265,7 +265,7 @@ def test_speed_comes_from_the_ruleset_unless_the_character_sets_it():
 
 def test_a_cover_missing_from_the_cover_set_is_reported():
     cover = {
-        "kind": "category",
+        "type": "category",
         "labels": {
             "none": {"description": "n", "modifier": 0},
             "half": {"description": "h", "modifier": 2},

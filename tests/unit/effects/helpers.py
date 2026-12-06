@@ -7,7 +7,7 @@ import pytest
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Entity
 from tabletop_gm.core.state import Band, GameState
-from tabletop_gm.core.transaction import TurnTransaction
+from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.base import EffectResult
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, run
@@ -23,9 +23,11 @@ RULES = ruleset(
 )
 
 
-def entity(entity_id: str, kind: str = "character", **fields: Any) -> Entity:
+def entity(
+    entity_id: str, entity_type: str = "character", **fields: Any
+) -> Entity:
     return Entity.model_validate(
-        {"id": entity_id, "kind": kind, "name": entity_id, **fields}
+        {"id": entity_id, "type": entity_type, "name": entity_id, **fields}
     )
 
 
@@ -41,12 +43,12 @@ def make_state(
 
 
 def context(state: GameState, dice: Dice | None = None) -> EffectContext:
-    tx = TurnTransaction(state, dice or Dice(seed=1))
+    tx = CommandTransaction(state, dice or Dice(seed=1))
     return EffectContext.within(tx.context, RULES)
 
 
 def leaf(effect: str, **params: Any) -> dict[str, Any]:
-    return {"kind": "effect", "effect": effect, "params": params}
+    return {"type": "effect", "effect": effect, "params": params}
 
 
 def apply(ctx: EffectContext, effect: str, **params: Any) -> EffectResult:

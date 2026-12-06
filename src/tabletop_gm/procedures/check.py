@@ -81,7 +81,7 @@ class Check(Procedure[CheckParams]):
         """Rolls the check.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

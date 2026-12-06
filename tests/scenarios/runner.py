@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Controller
 from tabletop_gm.core.state import GameState
-from tabletop_gm.engine import ActionResult, Engine
+from tabletop_gm.engine import CommandResult, Engine
 from tabletop_gm.ruleset.content import initial_state, load_ruleset, load_world
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 from tests.conftest import ROOT
@@ -19,7 +19,7 @@ class Step(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     actor: str
-    action: str
+    command: str
     args: dict[str, str] = Field(default_factory=dict[str, str])
     expect_refusal: str | None = None
 
@@ -37,7 +37,7 @@ class Scenario(BaseModel):
 @dataclass
 class Played:
     state: GameState
-    results: list[ActionResult] = field(default_factory=list[ActionResult])
+    results: list[CommandResult] = field(default_factory=list[CommandResult])
     refusals: list[tuple[int, str]] = field(
         default_factory=list[tuple[int, str]]
     )
@@ -55,8 +55,8 @@ def play(scenario: Scenario, dice: Dice | None = None) -> Played:
     played = Played(state=initial_state(world))
     for index, step in enumerate(scenario.steps):
         _creature_turns(engine, played, dice)
-        result = engine.act(
-            played.state, step.actor, step.action, step.args, dice
+        result = engine.execute(
+            played.state, step.actor, step.command, step.args, dice
         )
         played.results.append(result)
         if result.refusal is not None:

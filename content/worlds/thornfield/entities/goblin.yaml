@@ -1,5 +1,5 @@
 id: npc.goblin
-kind: character
+type: character
 name: the goblin
 controller: gm
 behaviour: aggressive

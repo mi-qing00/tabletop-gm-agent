@@ -31,13 +31,13 @@ def ruleset(**changes: Any) -> Ruleset:
         },
         "labels": {
             "circumstance": {
-                "kind": "choice",
+                "type": "choice",
                 "labels": {
                     "favourable": {"description": "helps", "modifier": -5}
                 }
             },
             "attitude": {
-                "kind": "choice",
+                "type": "choice",
                 "labels": {
                     "hostile": {"description": "h", "modifier": 5},
                     "friendly": {"description": "f", "modifier": -2},
@@ -51,7 +51,7 @@ def ruleset(**changes: Any) -> Ruleset:
 def character(entity_id: str = "pc.hero", **fields: Any) -> dict[str, Any]:
     return {
         "id": entity_id,
-        "kind": "character",
+        "type": "character",
         "name": entity_id,
         "controller": "player",
         "attributes": {"str": 10},

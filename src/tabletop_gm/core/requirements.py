@@ -1,6 +1,6 @@
 """Requirements: one small language for "is this allowed here?".
 
-Design: exits, NPC facts, actions and policies all ask the same kinds of
+Design: exits, NPC facts, commands and policies all ask the same kinds of
 question, so requirements are defined once and evaluated by one function
 (ADR 0023). Each requirement is a one-key mapping in YAML, for example
 `{attribute: {entity: feat.gate, name: open, equals: true}}`.

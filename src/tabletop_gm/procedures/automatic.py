@@ -1,4 +1,4 @@
-"""`automatic`: the action simply succeeds; nothing is rolled."""
+"""`automatic`: the command simply succeeds; nothing is rolled."""
 
 from pydantic import BaseModel, ConfigDict
 
@@ -36,7 +36,7 @@ class Automatic(Procedure[AutomaticParams]):
         """Succeeds.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from tabletop_gm.core.entity import Kind
+from tabletop_gm.core.entity import EntityType
 from tabletop_gm.core.state import Band
 from tabletop_gm.ruleset.content import initial_state, load_world
 from tabletop_gm.ruleset.lint import WARNING, lint, main, problems_in
@@ -21,7 +21,7 @@ EDGE = {"east": [15, 10], "west": [0, 10], "north": [10, 0], "south": [10, 15]}
 def location(entity_id: str, **exits: object) -> dict:
     return {
         "id": entity_id,
-        "kind": "location",
+        "type": "location",
         "name": entity_id,
         "area": [[0, 0, 20, 20]],
         "exits": {
@@ -37,7 +37,7 @@ def location(entity_id: str, **exits: object) -> dict:
 def test_the_shipped_world_has_a_site_and_three_scenes_and_lints_clean():
     thornfield = load_world(THORNFIELD)
     locations = [
-        e for e in thornfield.entities if e.entity.kind == Kind.LOCATION
+        e for e in thornfield.entities if e.entity.type == EntityType.LOCATION
     ]
 
     assert len(locations) == 4
@@ -107,7 +107,7 @@ def test_an_unknown_blocker_is_reported():
 def gate(**attributes: object) -> dict:
     return {
         "id": "feat.gate",
-        "kind": "feature",
+        "type": "feature",
         "name": "gate",
         "attributes": attributes,
     }

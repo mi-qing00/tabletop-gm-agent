@@ -5,30 +5,30 @@ from pydantic import ValidationError
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import LOCATION
-from tabletop_gm.core.transaction import TurnTransaction
-from tabletop_gm.effects.actions import instantiate
+from tabletop_gm.core.transaction import CommandTransaction
+from tabletop_gm.effects.commands import instantiate
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, run
-from tabletop_gm.ruleset.actions import ActionFile, BindingFailed, bind
+from tabletop_gm.ruleset.commands import BindingFailed, CommandFile, bind
 from tabletop_gm.ruleset.content import ContentError, load_ruleset
-from tabletop_gm.ruleset.lint import check_action_bindings
+from tabletop_gm.ruleset.lint import check_command_bindings
 from tests.conftest import ROOT
 from tests.unit.effects.helpers import RULES, entity, make_state
 from tests.unit.ruleset.helpers import character, world
 
 SQUARE = {LOCATION: "loc.square"}
 
-BUY = ActionFile.model_validate(
+BUY = CommandFile.model_validate(
     {
         "name": "buy",
         "description": "buy",
         "cost": "action",
         "params": {"actor": "character", "item": "item"},
         "tree": {
-            "kind": "sequence",
+            "type": "sequence",
             "steps": [
                 {
-                    "kind": "effect",
+                    "type": "effect",
                     "effect": "pay",
                     "params": {
                         "payer": {"param": "actor"},
@@ -37,7 +37,7 @@ BUY = ActionFile.model_validate(
                     },
                 },
                 {
-                    "kind": "effect",
+                    "type": "effect",
                     "effect": "transfer",
                     "params": {
                         "item": {"param": "item"},
@@ -71,7 +71,7 @@ def state(coins: int = 10):
 
 def buy(test_state, **args):
     tree = instantiate(BUY, {"actor": "pc.hero", **args}, test_state)
-    tx = TurnTransaction(test_state, Dice(seed=1))
+    tx = CommandTransaction(test_state, Dice(seed=1))
     run(tree, EffectContext.within(tx.context, RULES))
     return tx.commit().state
 
@@ -91,14 +91,14 @@ def test_bindings_take_parameters_attributes_and_holders():
 
 
 def test_a_relation_binding_reads_the_relation():
-    wielding = ActionFile.model_validate(
+    wielding = CommandFile.model_validate(
         {
             "name": "show",
             "description": "show",
             "cost": "free",
             "params": {"actor": "character"},
             "tree": {
-                "kind": "effect",
+                "type": "effect",
                 "effect": "wield",
                 "params": {"item": {"param": "actor", "relation": "wielding"}},
             },
@@ -121,7 +121,7 @@ def test_buying_moves_the_coins_and_the_item():
 def test_buying_with_too_few_coins_is_refused_and_changes_nothing():
     before = state(coins=9)
     tree = instantiate(BUY, {"actor": "pc.hero", "item": "item.sword"}, before)
-    tx = TurnTransaction(before, Dice(seed=1))
+    tx = CommandTransaction(before, Dice(seed=1))
 
     with pytest.raises(TreeRefused) as refused:
         run(tree, EffectContext.within(tx.context, RULES))
@@ -135,7 +135,7 @@ def test_buying_with_too_few_coins_is_refused_and_changes_nothing():
 @pytest.mark.parametrize(
     ("args", "reason"),
     [
-        ({"item": "npc.odo"}, "wrong_kind"),
+        ({"item": "npc.odo"}, "wrong_type"),
         ({"item": "item.ghost"}, "unknown_entity"),
         ({}, "missing_argument"),
         ({"item": "item.sword", "price": "3"}, "unknown_argument"),
@@ -161,7 +161,7 @@ def test_a_missing_attribute_is_unbound():
     assert failed.value.reason == "unbound"
 
 
-def action(tree: dict, **fields) -> dict:
+def command(tree: dict, **fields) -> dict:
     return {
         "name": "poke",
         "description": "poke",
@@ -175,16 +175,16 @@ def action(tree: dict, **fields) -> dict:
 @pytest.mark.parametrize(
     "data",
     [
-        action(
+        command(
             {
-                "kind": "effect",
+                "type": "effect",
                 "effect": "damage",
                 "params": {"target": {"param": "actor", "atribute": "hp"}},
             }
         ),
-        action(
+        command(
             {
-                "kind": "effect",
+                "type": "effect",
                 "effect": "damage",
                 "params": {
                     "target": {
@@ -195,26 +195,26 @@ def action(tree: dict, **fields) -> dict:
                 },
             }
         ),
-        action(
+        command(
             {
-                "kind": "effect",
+                "type": "effect",
                 "effect": "damage",
                 "params": {"target": {"holder_of": "item"}},
             }
         ),
-        action({"kind": "sequence", "steps": []}, params={"who": "character"}),
-        action({"kind": "sequence", "steps": []}, cost="bonus"),
+        command({"type": "sequence", "steps": []}, params={"who": "character"}),
+        command({"type": "sequence", "steps": []}, cost="bonus"),
     ],
 )
-def test_malformed_actions_fail_to_load(data):
+def test_malformed_commands_fail_to_load(data):
     with pytest.raises(ValidationError):
-        ActionFile.model_validate(data)
+        CommandFile.model_validate(data)
 
 
-def ruleset_with_action(tmp_path, text: str):
+def ruleset_with_command(tmp_path, text: str):
     folder = tmp_path / "basic"
     shutil.copytree(ROOT / "content/rulesets/basic", folder)
-    (folder / "actions/poke.yaml").write_text(text)
+    (folder / "commands/poke.yaml").write_text(text)
     return folder
 
 
@@ -224,16 +224,16 @@ description: poke someone
 cost: action
 params: {actor: character}
 tree:
-  kind: effect
+  type: effect
   effect: damage
   params: {target: {param: victim}, amount: 1}
 """
 
 
 def test_a_binding_naming_an_undeclared_parameter_fails_lint(tmp_path):
-    rules = load_ruleset(ruleset_with_action(tmp_path, POKE))
+    rules = load_ruleset(ruleset_with_command(tmp_path, POKE))
 
-    [problem] = check_action_bindings(rules, world(character()))
+    [problem] = check_command_bindings(rules, world(character()))
 
     assert "poke.yaml" in problem
     assert "parameter 'victim', which 'poke' does not declare" in problem
@@ -243,15 +243,15 @@ def test_a_badly_named_attribute_fails_lint(tmp_path):
     text = POKE.replace(
         "{param: victim}", "{param: actor, attribute: Hit-Points}"
     )
-    rules = load_ruleset(ruleset_with_action(tmp_path, text))
+    rules = load_ruleset(ruleset_with_command(tmp_path, text))
 
-    [problem] = check_action_bindings(rules, world(character()))
+    [problem] = check_command_bindings(rules, world(character()))
 
     assert "'Hit-Points', which is not a valid attribute" in problem
 
 
 def test_a_misspelt_binding_fails_at_load_naming_the_file(tmp_path):
-    folder = ruleset_with_action(
+    folder = ruleset_with_command(
         tmp_path, POKE.replace("{param: victim}", "{parm: actor}")
     )
 
@@ -259,8 +259,8 @@ def test_a_misspelt_binding_fails_at_load_naming_the_file(tmp_path):
         load_ruleset(folder)
 
 
-def test_two_actions_with_one_name_fail_at_load(tmp_path):
-    folder = ruleset_with_action(
+def test_two_commands_with_one_name_fail_at_load(tmp_path):
+    folder = ruleset_with_command(
         tmp_path, POKE.replace("name: poke", "name: walk")
     )
 

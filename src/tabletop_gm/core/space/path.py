@@ -17,7 +17,7 @@ import heapq
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
-from tabletop_gm.core.entity import LOCATION, Controller, Entity, Kind
+from tabletop_gm.core.entity import LOCATION, Controller, Entity, EntityType
 from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.geometry import SQUARE, Point, neighbours
 from tabletop_gm.core.space.scene import Scene
@@ -109,7 +109,7 @@ class Occupancy:
         others = [
             e
             for e in state.entities.values()
-            if e.kind == Kind.CHARACTER
+            if e.type == EntityType.CHARACTER
             and e.id != mover
             and e.position is not None
             and e.relations.get(LOCATION) == location

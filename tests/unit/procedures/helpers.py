@@ -4,7 +4,7 @@ from typing import Any
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.state import GameState
-from tabletop_gm.core.transaction import TurnTransaction
+from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.procedures import ProcedureTable
 from tests.unit.ruleset.helpers import ruleset
@@ -14,7 +14,7 @@ def _range_set(
     measure: str, *labels: tuple[str, int | None, int | None]
 ) -> dict[str, Any]:
     return {
-        "kind": "range",
+        "type": "range",
         "measure": measure,
         "labels": {
             name: {
@@ -36,7 +36,7 @@ RULES = ruleset(
     tags={"defeated": {"description": "down"}},
     labels={
         "circumstance": {
-            "kind": "choice",
+            "type": "choice",
             "labels": {
                 "favourable": {"description": "f", "modifier": -5},
                 "standard": {"description": "s", "modifier": 0},
@@ -44,7 +44,7 @@ RULES = ruleset(
             }
         },
         "attitude": {
-            "kind": "choice",
+            "type": "choice",
             "labels": {
                 "hostile": {"description": "h", "modifier": 5},
                 "neutral": {"description": "n", "modifier": 0},
@@ -92,7 +92,7 @@ RULES = ruleset(
 
 
 def context(state: GameState, dice: Dice) -> EffectContext:
-    tx = TurnTransaction(state, dice)
+    tx = CommandTransaction(state, dice)
     return EffectContext.within(tx.context, RULES, ProcedureTable())
 
 
@@ -102,9 +102,9 @@ def resolve(
     on_failure: Any = None,
     **params: Any,
 ) -> dict[str, Any]:
-    nothing = {"kind": "sequence", "steps": []}
+    nothing = {"type": "sequence", "steps": []}
     return {
-        "kind": "resolve",
+        "type": "resolve",
         "procedure": procedure,
         "params": params,
         "on_success": on_success or nothing,

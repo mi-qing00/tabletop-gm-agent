@@ -1,7 +1,7 @@
 # Label sets: the words models choose and read. The numbers behind them stay
 # here and are never shown to a model (ADR 0001).
 #
-# Every set declares its `kind` (ADR 0001 amendment):
+# Every set declares its `type` (ADR 0001 amendment):
 #   choice:   a model chooses a label from a menu; each label has a
 #             `modifier`. Labels are listed in scale order.
 #   range:    the engine computes a label from a number; each label has an
@@ -14,7 +14,7 @@
 #             `modifier`.
 # A modifier is the number a label adds; each set's comment says to what.
 circumstance:  # modifier: added to a check's difficulty
-  kind: choice
+  type: choice
   labels:
     favourable:
       description: "the situation helps: good tools, time, leverage or goodwill"
@@ -26,7 +26,7 @@ circumstance:  # modifier: added to a check's difficulty
       description: "the situation works against the actor: haste, danger, poor odds"
       modifier: 5
 attitude:  # modifier: added to a check's difficulty
-  kind: choice
+  type: choice
   labels:
     hostile:
       description: "wants the other harmed or gone; may attack"
@@ -44,7 +44,7 @@ attitude:  # modifier: added to a check's difficulty
       description: "devoted for now; will not act against the other"
       modifier: -5
 health:
-  kind: range
+  type: range
   measure: percent  # of max hp
   labels:
     healthy:
@@ -67,7 +67,7 @@ health:
       min: 0
       max: 0
 margin:
-  kind: range
+  type: range
   measure: value  # total minus difficulty
   labels:
     easily:
@@ -89,7 +89,7 @@ margin:
       description: "never came close"
       max: -10
 blow:
-  kind: range
+  type: range
   measure: percent  # damage, of the target's max hp
   labels:
     heavy:
@@ -104,7 +104,7 @@ blow:
       min: 0
       max: 24
 distance:
-  kind: range
+  type: range
   measure: value  # feet between two entities in one scene (ADR 0028)
   labels:
     distant:
@@ -123,7 +123,7 @@ distance:
       min: 0
       max: 5
 cover:  # modifier: added to the target's AC for an attack (ADR 0029)
-  kind: category
+  type: category
   labels:
     none:
       description: "nothing in the way"
@@ -135,7 +135,7 @@ cover:  # modifier: added to the target's AC for an attack (ADR 0029)
       description: "mostly behind something: an arrow slit, a thick trunk"
       modifier: 5
 visibility:
-  kind: category
+  type: category
   labels:
     visible:
       description: "in plain view"

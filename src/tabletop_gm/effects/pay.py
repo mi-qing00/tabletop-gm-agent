@@ -44,7 +44,7 @@ class Pay(Effect[PayParams]):
         """Refuses unknown characters and payers who can't afford it.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -69,7 +69,7 @@ class Pay(Effect[PayParams]):
         """Moves the coins.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

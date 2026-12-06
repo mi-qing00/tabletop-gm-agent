@@ -41,7 +41,7 @@ class Wield(Effect[WieldParams]):
         """Refuses items the wielder doesn't carry.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -61,7 +61,7 @@ class Wield(Effect[WieldParams]):
         """Sets the relation.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from tabletop_gm.core.resolution import HealthChange
 from tabletop_gm.core.space.distance import distance_between
 from tabletop_gm.core.state import GameState, UnknownEntity
-from tabletop_gm.ruleset.content import LabelKind, LabelSet, Measure, Ruleset
+from tabletop_gm.ruleset.content import LabelSet, LabelType, Measure, Ruleset
 
 HEALTH = "health"
 """The range set for how hurt an entity is, by fraction of max hp."""
@@ -91,12 +91,12 @@ class Translator:
         except KeyError:
             raise UnknownLabel(f"no label set named '{set_name}'") from None
 
-    def _of_kind(self, set_name: str, *kinds: LabelKind) -> LabelSet:
+    def _of_type(self, set_name: str, *types: LabelType) -> LabelSet:
         label_set = self._set(set_name)
-        if label_set.kind not in kinds:
+        if label_set.type not in types:
             raise UnknownLabel(
-                f"'{set_name}' is a {label_set.kind} set, not "
-                f"{' or '.join(kinds)}"
+                f"'{set_name}' is a {label_set.type} set, not "
+                f"{' or '.join(types)}"
             )
         return label_set
 
@@ -117,8 +117,8 @@ class Translator:
             UnknownLabel: If the set or label does not exist, or the set is
                 a range set.
         """
-        label_set = self._of_kind(
-            set_name, LabelKind.CHOICE, LabelKind.CATEGORY
+        label_set = self._of_type(
+            set_name, LabelType.CHOICE, LabelType.CATEGORY
         )
         found = label_set.labels.get(label)
         if found is None:
@@ -146,7 +146,7 @@ class Translator:
             ValueError: If `of` is missing for a percent set, or no label
                 covers the value.
         """
-        label_set = self._of_kind(set_name, LabelKind.RANGE)
+        label_set = self._of_type(set_name, LabelType.RANGE)
         measured = value
         if label_set.measure == Measure.PERCENT:
             if of is None:
@@ -173,7 +173,7 @@ class Translator:
         Raises:
             UnknownLabel: If the set does not exist or is not a choice set.
         """
-        label_set = self._of_kind(set_name, LabelKind.CHOICE)
+        label_set = self._of_type(set_name, LabelType.CHOICE)
         return [
             Option(name=name, description=label.description)
             for name, label in label_set.labels.items()

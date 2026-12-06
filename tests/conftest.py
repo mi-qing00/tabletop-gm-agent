@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tabletop_gm.core.entity import Controller, Entity, Kind
+from tabletop_gm.core.entity import Controller, Entity, EntityType
 from tabletop_gm.core.state import GameState
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,7 +15,7 @@ def state() -> GameState:
     s.add(
         Entity(
             id="pc.hero",
-            kind=Kind.CHARACTER,
+            type=EntityType.CHARACTER,
             name="hero",
             controller=Controller.PLAYER,
             attributes={"hp": 10, "max_hp": 10},
@@ -24,11 +24,11 @@ def state() -> GameState:
     s.add(
         Entity(
             id="npc.goblin",
-            kind=Kind.CHARACTER,
+            type=EntityType.CHARACTER,
             name="goblin",
             controller=Controller.GM,
             attributes={"hp": 7, "max_hp": 7},
         )
     )
-    s.add(Entity(id="feat.gate", kind=Kind.FEATURE, name="gate"))
+    s.add(Entity(id="feat.gate", type=EntityType.FEATURE, name="gate"))
     return s

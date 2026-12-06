@@ -1,5 +1,5 @@
 id: loc.square
-kind: location
+type: location
 name: the village square
 notes: ["Muddy, quiet, doors barred since the raids began."]
 relations: {parent: loc.thornfield}

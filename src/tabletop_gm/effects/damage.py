@@ -44,7 +44,7 @@ class Damage(Effect[DamageParams]):
         """Refuses unknown, undamageable and already defeated targets.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -58,7 +58,7 @@ class Damage(Effect[DamageParams]):
                 reason="not_damageable", message=f"{target.name} cannot be hurt"
             )
         if target.has_tag(DEFEATED):
-            # Design: harmful actions against a defeated entity are refused
+            # Design: harmful commands against a defeated entity are refused
             # (ADR 0021).
             return Refusal(
                 reason="already_defeated",
@@ -70,7 +70,7 @@ class Damage(Effect[DamageParams]):
         """Lowers the target's hp, adding `defeated` when it reaches zero.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

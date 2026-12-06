@@ -2,7 +2,7 @@ import pytest
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.resolution import Verdict
-from tabletop_gm.core.transaction import TurnTransaction
+from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
 from tabletop_gm.effects.tree import BadTree, parse_tree
@@ -49,7 +49,7 @@ def test_an_unknown_procedure_is_refused():
 
 def test_a_tree_with_no_procedure_runner_refuses_resolve_nodes():
     ctx = EffectContext.within(
-        TurnTransaction(state(), Dice(seed=1)).context, RULES
+        CommandTransaction(state(), Dice(seed=1)).context, RULES
     )
 
     with pytest.raises(TreeRefused) as refused:

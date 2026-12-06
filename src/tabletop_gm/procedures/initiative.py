@@ -32,7 +32,7 @@ def roll_initiative(ctx: EffectContext, combatants: list[str]) -> list[str]:
     """Rolls initiative and records it as an event.
 
     Args:
-        ctx: The turn context; supplies the dice.
+        ctx: The command context; supplies the dice.
         combatants: Ids of everyone in the fight, rolled in sorted order so
             the same seed gives the same rolls.
 

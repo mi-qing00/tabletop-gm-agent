@@ -1,13 +1,13 @@
 """When combat starts and ends, and who takes part (ADR 0024).
 
-The engine applies these rules inside the step's transaction after every
-action.
+The engine applies these rules inside the command's transaction after every
+command.
 """
 
 from collections.abc import Iterable
 
 from tabletop_gm.core.combat import Combat
-from tabletop_gm.core.entity import DEFEATED, Controller, Entity, Kind
+from tabletop_gm.core.entity import DEFEATED, Controller, Entity, EntityType
 from tabletop_gm.core.events import Event
 from tabletop_gm.core.state import Band, GameState
 from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET
@@ -24,7 +24,7 @@ COMBAT_END = "combat.end"
 TAG_EXPIRED = "combat.tag_expired"
 """The kind of event recording that a timed tag ran out at a round's end."""
 TURNED_HOSTILE = "combat.turned_hostile"
-"""The kind of event recording that a harmful action turned its target."""
+"""The kind of event recording that a harmful command turned its target."""
 # A hostile creature this close to a participant takes part in a fight.
 # TODO(qing): M2.5 - replace with 30 ft and sight (ADR 0024, ADR 0029).
 _CLOSE = (Band.NEAR, Band.ENGAGED)
@@ -39,7 +39,7 @@ def can_act(entity: Entity) -> bool:
     Returns:
         True for a character without the `defeated` tag (ADR 0021).
     """
-    return entity.kind == Kind.CHARACTER and not entity.has_tag(DEFEATED)
+    return entity.type == EntityType.CHARACTER and not entity.has_tag(DEFEATED)
 
 
 def is_hostile_creature(entity: Entity) -> bool:
@@ -63,7 +63,7 @@ def _players(state: GameState) -> list[Entity]:
     return [
         e
         for e in state.entities.values()
-        if e.controller == Controller.PLAYER and e.kind == Kind.CHARACTER
+        if e.controller == Controller.PLAYER and e.type == EntityType.CHARACTER
     ]
 
 
@@ -89,7 +89,7 @@ def was_harmful(events: Iterable[Event]) -> bool:
     """Whether any event is a harmful effect or procedure.
 
     Args:
-        events: Events of one action.
+        events: Events of one command.
 
     Returns:
         True if an effect or a resolved procedure in the `harmful` category
@@ -102,7 +102,7 @@ def harmful_targets_in(events: Iterable[Event]) -> list[str]:
     """Returns who the harmful effects and procedures among events targeted.
 
     Args:
-        events: Events of one action.
+        events: Events of one command.
 
     Returns:
         Target ids in the order they were first targeted.
@@ -120,11 +120,11 @@ def harmful_targets_in(events: Iterable[Event]) -> list[str]:
 
 
 def turn_hostile(ctx: EffectContext, events: Iterable[Event]) -> list[str]:
-    """Makes each creature a harmful action targeted hostile (ADR 0024).
+    """Makes each creature a harmful command targeted hostile (ADR 0024).
 
     Args:
-        ctx: The turn context, after the action ran.
-        events: The action's events.
+        ctx: The command context, after the command ran.
+        events: The command's events.
 
     Returns:
         The ids of the creatures whose attitude changed.
@@ -181,12 +181,12 @@ def fight_location(state: GameState, actor: str, harmful: bool) -> str | None:
     """Returns where a fight should start, if anywhere.
 
     Args:
-        state: The state after the action.
+        state: The state after the command.
         actor: Who acted.
-        harmful: Whether the action was harmful.
+        harmful: Whether the command was harmful.
 
     Returns:
-        The actor's location after a harmful action; else the location of a
+        The actor's location after a harmful command; else the location of a
         player with a hostile creature near or engaged; else None.
     """
     if harmful and state.location_of(actor) is not None:
@@ -227,7 +227,7 @@ def start_combat(ctx: EffectContext, location: str) -> Combat:
     """Starts a fight: rolls initiative for everyone taking part.
 
     Args:
-        ctx: The turn context; the combat is stored in its state.
+        ctx: The command context; the combat is stored in its state.
         location: Where the fight is.
 
     Returns:
@@ -244,7 +244,7 @@ def end_combat(ctx: EffectContext) -> None:
     """Ends the fight in progress.
 
     Args:
-        ctx: The turn context.
+        ctx: The command context.
     """
     combat = ctx.state.combat
     ctx.state.combat = None
@@ -254,15 +254,15 @@ def end_combat(ctx: EffectContext) -> None:
 def apply_combat_rules(
     ctx: EffectContext, actor: str, events: list[Event]
 ) -> None:
-    """Applies the combat rules after an action (ADR 0024).
+    """Applies the combat rules after a command (ADR 0024).
 
-    Creatures a harmful action targeted turn hostile first; then combat
+    Creatures a harmful command targeted turn hostile first; then combat
     starts or ends.
 
     Args:
-        ctx: The turn context, after the action ran.
+        ctx: The command context, after the command ran.
         actor: Who acted.
-        events: The action's events, to tell whether it was harmful.
+        events: The command's events, to tell whether it was harmful.
     """
     turn_hostile(ctx, events)
     combat = ctx.state.combat
@@ -278,7 +278,7 @@ def expire_tags(ctx: EffectContext, ended: int) -> list[str]:
     """Removes the timed tags whose last round has ended (ADR 0030).
 
     Args:
-        ctx: The turn context.
+        ctx: The command context.
         ended: The round that just ended.
 
     Returns:
@@ -295,7 +295,7 @@ def expire_tags(ctx: EffectContext, ended: int) -> list[str]:
             continue
         kept = [t for t in entity.tags if t not in expired]
         # Design: written directly, like the combat state: the round's end
-        # is a combat rule, not an action that could be refused (ADR 0024).
+        # is a combat rule, not a command that could be refused (ADR 0024).
         ctx.state.replace(entity.with_tags(*kept))
         for tag in expired:
             ctx.record(
@@ -313,7 +313,7 @@ def next_turn(ctx: EffectContext) -> Combat | None:
     it.
 
     Args:
-        ctx: The turn context; its combat is advanced in place.
+        ctx: The command context; its combat is advanced in place.
 
     Returns:
         The advanced combat, or None if there is no fight.

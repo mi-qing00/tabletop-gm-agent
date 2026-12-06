@@ -10,7 +10,7 @@ def odo(**fields) -> Entity:
     return Entity.model_validate(data)
 
 
-def test_a_tag_alone_forbids_harmful_actions():
+def test_a_tag_alone_forbids_harmful_commands():
     protected = odo(tags=[{"name": "protected"}])
 
     assert policy_for(protected, "harmful", ruleset(), world()) == "forbid"

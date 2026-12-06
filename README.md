@@ -4,7 +4,7 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: the engine works (milestone 2). Given an actor and an authored action, `Engine.act`
+> Status: the engine works (milestone 2). Given an actor and a command, `Engine.execute`
 > resolves it completely (rolls, rules, state changes, resolution labels) with no model involved,
 > and `Engine.next_turn` plays scripted creature turns in combat. A scenario test plays the whole
 > v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
@@ -13,7 +13,7 @@ and narrates**. A deterministic engine **owns the rules and the state**.
 ## Design in one picture
 
 ```text
-player input -> interpreter -> authored action fits? -- yes --> authored effect tree --+
+player input -> interpreter -> command fits? ---------- yes --> authored effect tree --+
                                          | no                                         |
                                          v                                            v
                                     adjudicator (chooses labels) ----------------> validator
@@ -29,7 +29,8 @@ player input -> interpreter -> authored action fits? -- yes --> authored effect 
 - **Models choose labels, never numbers.** "desperate" becomes +5 difficulty through the ruleset;
   "near_death" is what the narrator reads instead of "1/7 hp".
 - **Stakes before dice.** A ruling commits to its success and failure consequences before the roll.
-- **One transaction per turn.** Effects change a working copy; the turn commits or rolls back whole.
+- **One transaction per command.** Effects change a working copy; the command commits or rolls
+  back whole.
 - **Deterministic.** Only `core/dice.py` makes random numbers, every roll is recorded, and a saved
   game replays exactly.
 
@@ -40,17 +41,17 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 ```text
 src/tabletop_gm/
   core/           frozen entities (exits, inventories), state (range bands, combat),
-                  conditions, ids and IdFactory, dice and dice notation, events, context,
-                  resolution records, per-turn transaction, the Registry class
+                  requirements, ids and IdFactory, dice and dice notation, events, command
+                  context, resolution records, command transaction, the Registry class
   ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
-                  translation layer (labels <-> numbers), formulas, stats, authored
-                  actions and bindings, linter rules
+                  translation layer (labels <-> numbers), formulas, stats, commands
+                  and bindings, linter rules
   effects/        effect primitives (move, damage, pay, transfer, wield, tags,
                   set_attribute) + registry, typed effect trees with Resolve,
-                  interpreter, action instantiation
+                  interpreter, command instantiation
   procedures/     automatic, check, attack, initiative, combat start and end rules
   behaviours/     scripted creature turns in combat (aggressive)
-  engine.py       Engine.act and Engine.next_turn: the one way an action runs
+  engine.py       Engine.execute and Engine.next_turn: the one way a command runs
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
@@ -59,7 +60,7 @@ src/tabletop_gm/
   observe/        event log storage, decision records, trace viewer
 content/
   rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their
-                      rules), label sets with their numbers, difficulty formulas, actions/
+                      rules), label sets with their numbers, difficulty formulas, commands/
   worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location
 schemas/          JSON Schema of every content file, for editors
 tests/            unit tests, architecture tests (determinism, layering), scenarios
@@ -126,8 +127,8 @@ class Heal(Effect[HealParams]):
 ```
 
 Entities are frozen: `apply` returns changed copies (`entity.with_attributes(hp=3)`) and the
-interpreter swaps them into the turn's working state. A tree runs it as
-`{"kind": "effect", "effect": "heal", "params": {...}}`.
+interpreter swaps them into the command's working state. A tree runs it as
+`{"type": "effect", "effect": "heal", "params": {...}}`.
 
 Import it in `effects/__init__.py` and add `tests/unit/effects/test_heal.py`. Its parameter
 schema is exported automatically for prompts and docs.
@@ -137,7 +138,7 @@ schema is exported automatically for prompts and docs.
 1. Skeleton: core, effect registry, content linter, CI, ADRs ✓
 2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ✓
 3. Engine: effects, procedures (`automatic`, `check`, `attack`), the translation layer, combat
-   turns, authored actions and `Engine.act` ([plan](docs/plan/m2-engine.md)) ✓
+   turns, commands and `Engine.execute` ([plan](docs/plan/m2-engine.md)) ✓
 4. Agents, consequences and the adjudicator ← **next**
 5. Narrator on labels, decision records, replay from stored rulings, a playable CLI
 6. More procedures (`contest`, `save`, `progress`) and precedents

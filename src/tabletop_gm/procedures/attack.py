@@ -114,7 +114,7 @@ class Attack(Procedure[AttackParams]):
         """Rolls to hit and, on a hit, adds a damage effect.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

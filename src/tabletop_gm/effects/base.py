@@ -3,7 +3,7 @@
 An effect has a Params model (validated input), `validate` (may it run here?)
 and `apply` (change the working state, return a structured result). Effects
 never roll dice unless the effect is itself about chance, and never touch
-anything outside the TurnContext they are given (ADR 0002).
+anything outside the CommandContext they are given (ADR 0002).
 """
 
 from collections.abc import Callable
@@ -99,7 +99,7 @@ class Effect[P: BaseModel]:
         """Decides whether the effect may run here.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -114,7 +114,7 @@ class Effect[P: BaseModel]:
         (ADR 0014).
 
         Args:
-            ctx: The turn context; read only.
+            ctx: The command context; read only.
             params: Validated parameters.
 
         Returns:
@@ -196,7 +196,7 @@ def lookup(ctx: EffectContext, entity_id: str) -> Entity | Refusal:
     """Returns an entity, or a refusal if it doesn't exist.
 
     Args:
-        ctx: The turn context.
+        ctx: The command context.
         entity_id: The id an effect was given.
 
     Returns:

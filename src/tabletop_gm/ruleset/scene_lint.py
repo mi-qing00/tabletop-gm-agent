@@ -7,7 +7,7 @@ is a scene. Only scenes have geometry.
 from collections import deque
 from collections.abc import Iterator
 
-from tabletop_gm.core.entity import LOCATION, PARENT, Entity, Kind
+from tabletop_gm.core.entity import LOCATION, PARENT, Entity, EntityType
 from tabletop_gm.core.requirements import evaluate
 from tabletop_gm.core.space.geometry import (
     SQUARE,
@@ -35,7 +35,7 @@ def _sites(world: World) -> set[str]:
     return {
         parent
         for loaded in world.entities
-        if loaded.entity.kind == Kind.LOCATION
+        if loaded.entity.type == EntityType.LOCATION
         and (parent := loaded.entity.relations.get(PARENT)) is not None
     }
 
@@ -45,7 +45,8 @@ def _scenes(world: World) -> dict[str, LoadedEntity]:
     return {
         loaded.entity.id: loaded
         for loaded in world.entities
-        if loaded.entity.kind == Kind.LOCATION and loaded.entity.id not in sites
+        if loaded.entity.type == EntityType.LOCATION
+        and loaded.entity.id not in sites
     }
 
 
@@ -82,7 +83,7 @@ def _blocked(
     return {
         square
         for loaded in _in_scene(world, scene)
-        if loaded.entity.kind == Kind.FEATURE
+        if loaded.entity.type == EntityType.FEATURE
         and _blocks_movement(loaded.entity, state)
         for square in squares_of(loaded.entity)
     }
@@ -164,7 +165,7 @@ def _placement_problems(
     loaded: LoadedEntity, floor: set[Point], blocked: set[Point]
 ) -> list[str]:
     entity, path = loaded.entity, loaded.path
-    if entity.kind == Kind.FEATURE:
+    if entity.type == EntityType.FEATURE:
         squares = squares_of(entity)
         if not squares:
             return [
@@ -223,7 +224,7 @@ def check_shared_squares(ruleset: Ruleset, world: World) -> list[str]:
     for loaded in world.entities:
         entity = loaded.entity
         where = entity.relations.get(LOCATION)
-        if entity.kind != Kind.CHARACTER or entity.position is None:
+        if entity.type != EntityType.CHARACTER or entity.position is None:
             continue
         if where is None:
             continue

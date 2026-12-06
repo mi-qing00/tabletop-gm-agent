@@ -54,5 +54,5 @@ def aggressive(state: GameState, creature: str) -> Choice | None:
     if target is None:
         return None
     if state.band_between(creature, target) == Band.ENGAGED:
-        return Choice(action=ATTACK, args={"target": target})
-    return Choice(action=WALK, args={"toward": target})
+        return Choice(command=ATTACK, args={"target": target})
+    return Choice(command=WALK, args={"toward": target})

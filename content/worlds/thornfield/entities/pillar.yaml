@@ -1,5 +1,5 @@
 id: feat.pillar
-kind: feature
+type: feature
 name: a rock pillar
 notes: ["A thick column of wet stone in the middle of the cave."]
 relations: {location: loc.cave}

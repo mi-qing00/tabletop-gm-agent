@@ -4,6 +4,6 @@ description: "leave this place by one of its exits"
 cost: move
 params: {actor: character, direction: text}
 tree:
-  kind: effect
+  type: effect
   effect: move
   params: {mover: {param: actor}, through: {param: direction}}

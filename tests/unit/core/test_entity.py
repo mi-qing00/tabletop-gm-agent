@@ -1,14 +1,14 @@
 import pytest
 from pydantic import ValidationError
 
-from tabletop_gm.core.entity import Entity, Kind, Tag
+from tabletop_gm.core.entity import Entity, EntityType, Tag
 from tabletop_gm.core.state import GameState, UnknownEntity
 
 
 def goblin() -> Entity:
     return Entity(
         id="npc.goblin",
-        kind=Kind.CHARACTER,
+        type=EntityType.CHARACTER,
         name="goblin",
         attributes={"hp": 7},
         tags=[Tag(name="enraged")],
@@ -42,7 +42,7 @@ def test_tags_and_notes_are_tuples():
 def test_the_input_dict_cannot_change_the_entity():
     attributes = {"hp": 7}
     entity = Entity(
-        id="npc.a", kind=Kind.CHARACTER, name="a", attributes=attributes
+        id="npc.a", type=EntityType.CHARACTER, name="a", attributes=attributes
     )
 
     attributes["hp"] = 0

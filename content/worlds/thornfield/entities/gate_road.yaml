@@ -1,5 +1,5 @@
 id: loc.gate_road
-kind: location
+type: location
 name: the road past the eastern gate
 notes: ["A rutted track between hedges; small muddy footprints lead east."]
 relations: {parent: loc.thornfield}

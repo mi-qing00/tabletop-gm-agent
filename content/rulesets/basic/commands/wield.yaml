@@ -4,6 +4,6 @@ description: "take up a weapon you carry, ready to fight"
 cost: free
 params: {actor: character, item: item}
 tree:
-  kind: effect
+  type: effect
   effect: wield
   params: {wielder: {param: actor}, item: {param: item}}

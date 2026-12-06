@@ -10,7 +10,7 @@ import copy
 import pydantic
 import pytest
 
-from tabletop_gm.core.context import TurnContext
+from tabletop_gm.core.context import CommandContext
 from tabletop_gm.core.events import Event
 from tabletop_gm.effects.interpreter import RESOLUTION, RESOLUTION_SETTLED
 from tests.scenarios.runner import load_scenario, play
@@ -19,14 +19,14 @@ from tests.scenarios.test_scenarios import V5
 
 def test_no_event_changes_after_it_is_appended(monkeypatch):
     recorded: list[tuple[Event, dict[str, object]]] = []
-    original = TurnContext.record
+    original = CommandContext.record
 
     def snapshotting(self, *args, **kwargs):
         event = original(self, *args, **kwargs)
         recorded.append((event, copy.deepcopy(event.model_dump())))
         return event
 
-    monkeypatch.setattr(TurnContext, "record", snapshotting)
+    monkeypatch.setattr(CommandContext, "record", snapshotting)
 
     play(load_scenario(V5))
 
@@ -39,7 +39,7 @@ def test_no_event_changes_after_it_is_appended(monkeypatch):
 
 
 def test_an_event_cannot_be_reassigned():
-    event = Event(id="s1.e0", step=1, kind="resolution")
+    event = Event(id="e1", kind="resolution")
 
     with pytest.raises(pydantic.ValidationError):
         event.data = {"resolution": "success"}

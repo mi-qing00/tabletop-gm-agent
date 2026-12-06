@@ -1,6 +1,6 @@
 import pytest
 
-from tabletop_gm.core.entity import Entity, Kind
+from tabletop_gm.core.entity import Entity, EntityType
 from tabletop_gm.core.state import Band, DifferentLocations, GameState
 
 
@@ -9,7 +9,7 @@ def place(state: GameState, entity_id: str, location: str | None) -> None:
     state.add(
         Entity(
             id=entity_id,
-            kind=Kind.CHARACTER,
+            type=EntityType.CHARACTER,
             name=entity_id,
             relations=relations,
         )
@@ -55,21 +55,21 @@ def test_a_band_cannot_be_set_across_locations(square):
 def test_holder_of_and_where_is():
     state = GameState()
     for data in (
-        {"id": "loc.room", "kind": "location", "name": "room"},
+        {"id": "loc.room", "type": "location", "name": "room"},
         {
             "id": "pc.hero",
-            "kind": "character",
+            "type": "character",
             "name": "hero",
             "inventory": ["item.key"],
         },
-        {"id": "item.key", "kind": "item", "name": "key"},
+        {"id": "item.key", "type": "item", "name": "key"},
         {
             "id": "item.coin",
-            "kind": "item",
+            "type": "item",
             "name": "coin",
             "relations": {"location": "loc.room"},
         },
-        {"id": "item.lost", "kind": "item", "name": "lost"},
+        {"id": "item.lost", "type": "item", "name": "lost"},
     ):
         state.add(Entity.model_validate(data))
 

@@ -38,7 +38,7 @@ def unknown_tag(ctx: EffectContext, tag: str) -> Refusal | None:
     """Refuses a tag the ruleset doesn't define.
 
     Args:
-        ctx: The turn context.
+        ctx: The command context.
         tag: The tag's name.
 
     Returns:
@@ -61,7 +61,7 @@ class SetTag(Effect[SetTagParams]):
         """Refuses unknown entities and tags.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -76,7 +76,7 @@ class SetTag(Effect[SetTagParams]):
         """Adds the tag.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

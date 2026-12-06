@@ -1,4 +1,4 @@
-"""Golden replays: record a scenario's actions, rolls and events, then
+"""Golden replays: record a scenario's commands, rolls and events, then
 check a fresh run reproduces every event (ADR 0005, 0006).
 
     uv run python -m tests.replay.golden      # re-record every scenario

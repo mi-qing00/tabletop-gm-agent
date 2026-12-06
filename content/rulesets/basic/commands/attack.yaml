@@ -4,8 +4,8 @@ description: "strike at someone within reach"
 cost: action
 params: {actor: character, target: character}
 tree:
-  kind: resolve
+  type: resolve
   procedure: attack
   params: {actor: {param: actor}, target: {param: target}}
-  on_success: {kind: sequence, steps: []}
-  on_failure: {kind: sequence, steps: []}
+  on_success: {type: sequence, steps: []}
+  on_failure: {type: sequence, steps: []}

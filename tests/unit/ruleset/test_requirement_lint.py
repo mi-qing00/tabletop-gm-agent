@@ -9,7 +9,7 @@ WHERE = "gate_road.yaml: exit 'east'"
 
 
 def problems(data: object) -> list[str]:
-    key = {"id": "item.key", "kind": "item", "name": "key"}
+    key = {"id": "item.key", "type": "item", "name": "key"}
     return requirement_problems(
         REQUIREMENT.validate_python(data),
         WHERE,

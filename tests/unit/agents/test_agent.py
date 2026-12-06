@@ -4,7 +4,7 @@ from tabletop_gm.agents.base import AgentFailed
 from tabletop_gm.agents.model import FakeModel
 from tests.unit.agents.conftest import Choice, Chooser
 
-GOOD = '{"action": "talk", "target": "npc.odo"}'
+GOOD = '{"command": "talk", "target": "npc.odo"}'
 
 
 def test_a_valid_reply_returns_the_parsed_output(config, view, blocks):
@@ -12,7 +12,7 @@ def test_a_valid_reply_returns_the_parsed_output(config, view, blocks):
 
     run = Chooser(model, config, blocks).run(view)
 
-    assert run.output == Choice(action="talk", target="npc.odo")
+    assert run.output == Choice(command="talk", target="npc.odo")
     assert run.record.attempts == 1
     assert run.record.role == "chooser"
     assert run.record.blocks_on == ("scene", "precedents")
@@ -31,7 +31,7 @@ def test_an_invalid_reply_is_retried_with_the_error(config, view, blocks):
 
 
 def test_the_validate_hook_triggers_a_retry(config, view, blocks):
-    wrong = '{"action": "attack", "target": "npc.goblin"}'
+    wrong = '{"command": "attack", "target": "npc.goblin"}'
     model = FakeModel(script=[wrong, GOOD])
 
     run = Chooser(model, config, blocks).run(view)

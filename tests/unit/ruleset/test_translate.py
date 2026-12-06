@@ -118,28 +118,28 @@ def test_cover_modifiers_come_from_the_category_set(translator):
     [
         (
             {
-                "kind": "category",
+                "type": "category",
                 "labels": {"a": {"description": "a", "min": 1}},
             },
             "category set has no `min` or `max`",
         ),
         (
             {
-                "kind": "category",
+                "type": "category",
                 "measure": "value",
                 "labels": {"a": {"description": "a"}},
             },
             "category set has no `measure`",
         ),
         (
-            {"kind": "range", "labels": {"a": {"description": "a", "min": 0}}},
+            {"type": "range", "labels": {"a": {"description": "a", "min": 0}}},
             "range set needs a `measure`",
         ),
         (
-            {"kind": "choice", "labels": {"a": {"description": "a", "max": 3}}},
+            {"type": "choice", "labels": {"a": {"description": "a", "max": 3}}},
             "choice set has no `min` or `max`",
         ),
-        ({"labels": {"a": {"description": "a"}}}, "kind"),
+        ({"labels": {"a": {"description": "a"}}}, "type"),
     ],
 )
 def test_each_kind_of_set_is_checked(label_set, problem):
@@ -178,7 +178,7 @@ def test_percent_rounds_up():
 
 
 def range_set(**labels):
-    tier = {"kind": "range", "measure": "value", "labels": labels}
+    tier = {"type": "range", "measure": "value", "labels": labels}
     return {"labels": {"tier": tier}}
 
 
@@ -222,7 +222,7 @@ def test_bad_range_sets_fail_naming_the_set(labels, problem):
 
 
 def test_a_choice_label_without_a_modifier_fails():
-    mood = {"kind": "choice", "labels": {"glad": {"description": "g"}}}
+    mood = {"type": "choice", "labels": {"glad": {"description": "g"}}}
 
     with pytest.raises(ValidationError, match="label set 'mood'"):
         ruleset(labels={"mood": mood})

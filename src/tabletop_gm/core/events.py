@@ -22,11 +22,20 @@ class Versions(BaseModel):
 
 
 class Event(BaseModel):
-    """One thing that happened in a step.
+    """One logged change.
+
+    Design: ids are one sequence across the whole game, and where an event
+    sits in the turn structure is in its fields, so ids stay stable when
+    turn structure changes (ADR 0030).
 
     Attributes:
-        id: Unique id: step and index, for example "s3.e0".
-        step: The step the event happened in.
+        id: Unique and increasing across the game, for example "e42".
+        command: Id of the command that recorded it, for example "c7";
+            None for events outside a command.
+        round: The round it happened in; None until turns exist in every
+            mode (ADR 0032).
+        turn_of: Whose turn it was; None until turns exist in every mode.
+        actor: Who was acting, if anyone.
         kind: For example "effect.damage", "ruling", "narration".
         data: The structured payload.
         caused_by: Id of the event this one follows from.
@@ -37,7 +46,10 @@ class Event(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str
-    step: int
+    command: str | None = None
+    round: int | None = None
+    turn_of: str | None = None
+    actor: str | None = None
     kind: str
     # Any: payloads differ by event kind and are only ever serialised.
     data: dict[str, Any] = Field(default_factory=dict[str, Any])

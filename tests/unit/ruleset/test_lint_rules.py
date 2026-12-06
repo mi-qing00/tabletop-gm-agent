@@ -62,7 +62,7 @@ def test_character_needs_abilities():
 def test_controller_only_on_characters():
     rock = {
         "id": "feat.rock",
-        "kind": "feature",
+        "type": "feature",
         "name": "r",
         "controller": "gm",
     }

@@ -1,4 +1,4 @@
-"""Procedures: recipes for settling an uncertain action.
+"""Procedures: recipes for settling an uncertain command.
 
 Each is one module registered with `@procedure`. Importing this package
 registers every built-in procedure.

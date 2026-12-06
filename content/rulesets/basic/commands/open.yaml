@@ -3,6 +3,6 @@ description: "open a door, gate or lid"
 cost: action
 params: {actor: character, target: feature}
 tree:
-  kind: effect
+  type: effect
   effect: set_attribute
   params: {entity: {param: target}, name: open, value: true}

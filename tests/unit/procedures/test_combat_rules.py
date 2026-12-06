@@ -66,18 +66,18 @@ def test_combat_starts_when_the_goblin_is_near_the_player():
     assert [e.kind for e in ctx.events] == ["initiative", COMBAT_START]
 
 
-def test_a_harmful_action_starts_combat_where_the_actor_is():
+def test_a_harmful_command_starts_combat_where_the_actor_is():
     attack = Event(
-        id="s1.e0", step=1, kind="resolution", data={"procedure": "attack"}
+        id="e1", kind="resolution", data={"procedure": "attack"}
     )
 
     assert was_harmful([attack])
     assert fight_location(state(), "pc.hero", harmful=True) == "loc.cave"
 
 
-def test_damage_is_a_harmful_action_but_moving_is_not():
-    damage = Event(id="s1.e0", step=1, kind="effect.damage")
-    move = Event(id="s1.e1", step=1, kind="effect.move")
+def test_damage_is_a_harmful_command_but_moving_is_not():
+    damage = Event(id="e1", kind="effect.damage")
+    move = Event(id="e2", kind="effect.move")
 
     assert was_harmful([damage]) and not was_harmful([move])
 
@@ -127,7 +127,7 @@ def test_a_tag_lasts_until_the_end_of_its_round():
     def charmed() -> bool:
         return ctx.state.get("pc.hero").has_tag("charmed")
 
-    # Round 1 ends and round 2 runs; actions in between change nothing.
+    # Round 1 ends and round 2 runs; commands in between change nothing.
     for _ in range(3):
         next_turn(ctx)
         for _ in range(4):
@@ -170,14 +170,13 @@ def test_a_hostile_creature_near_a_participant_joins_with_it():
 
 def resolution(target: str) -> Event:
     return Event(
-        id="s1.e0",
-        step=1,
+        id="e1",
         kind="resolution",
         data={"procedure": "attack", "target": target},
     )
 
 
-def test_a_harmful_action_turns_its_target_hostile():
+def test_a_harmful_command_turns_its_target_hostile():
     ctx = context(state(), Dice(seed=1))
 
     turned = turn_hostile(ctx, [resolution("npc.rat")])
@@ -201,7 +200,7 @@ def test_a_target_already_hostile_or_a_player_is_not_turned():
 
 def test_only_harmful_events_have_harmful_targets():
     move = Event(
-        id="s1.e1", step=1, kind="effect.move", data={"target": "npc.rat"}
+        id="e2", kind="effect.move", data={"target": "npc.rat"}
     )
 
     assert harmful_targets_in([resolution("npc.rat"), move]) == ["npc.rat"]

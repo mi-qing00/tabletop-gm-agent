@@ -1,5 +1,5 @@
 id: loc.cave
-kind: location
+type: location
 name: the cave
 notes: ["Low and dark; it smells of smoke and stolen bacon."]
 relations: {parent: loc.thornfield}

@@ -10,7 +10,7 @@ def state(hp: int) -> GameState:
         Entity.model_validate(
             {
                 "id": "npc.goblin",
-                "kind": "character",
+                "type": "character",
                 "name": "g",
                 "attributes": {"hp": hp, "max_hp": 10},
             }
@@ -20,7 +20,7 @@ def state(hp: int) -> GameState:
         Entity.model_validate(
             {
                 "id": "feat.gate",
-                "kind": "feature",
+                "type": "feature",
                 "name": "gate",
                 "attributes": {"open": False},
             }
@@ -35,7 +35,7 @@ def translator(split_at: int) -> Translator:
         ruleset(
             labels={
                 "health": {
-                    "kind": "range",
+                    "type": "range",
                     "measure": "percent",
                     "labels": {
                         "up": {"description": "standing", "min": split_at},

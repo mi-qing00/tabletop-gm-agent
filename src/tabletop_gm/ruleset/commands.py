@@ -1,6 +1,6 @@
-"""Authored actions: effect-tree templates whose values bind to parameters.
+"""Commands: effect-tree templates whose values bind to parameters.
 
-Design: a value in an action's tree may be a structured binding term, such as
+Design: a value in a command's tree may be a structured binding term, such as
 `{param: item, attribute: price}`, instead of a placeholder string, so a
 misspelt binding fails at load naming the file (ADR 0027).
 """
@@ -12,20 +12,20 @@ from typing import Any, Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from tabletop_gm.core.combat import Cost
-from tabletop_gm.core.entity import Kind
+from tabletop_gm.core.entity import EntityType
 from tabletop_gm.core.state import GameState, UnknownEntity
 
 ACTOR = "actor"
-"""The parameter every action has: who acts. The engine supplies it."""
+"""The parameter every command has: who acts. The engine supplies it."""
 TEXT = "text"
 """A parameter type for a free word, such as a direction."""
 ENTITY = "entity"
-"""A parameter type for an entity of any kind."""
+"""A parameter type for an entity of any type."""
 
 ParamType = Literal[
     "character", "item", "location", "feature", "entity", "text"
 ]
-"""What an argument must be: an entity of a kind, any entity, or text."""
+"""What an argument must be: an entity of a type, any entity, or text."""
 
 _HOLDER_OF = "holder_of"
 _PARAMS = "params"
@@ -77,7 +77,7 @@ class BindingFailed(ValueError):
     """An argument is wrong, or a binding has no value in this state.
 
     Attributes:
-        reason: A refusal reason, e.g. "wrong_kind".
+        reason: A refusal reason, e.g. "wrong_type".
     """
 
     def __init__(self, reason: str, message: str) -> None:
@@ -170,11 +170,11 @@ def params_named(binding: Binding) -> ParamBinding:
     return binding.holder_of if isinstance(binding, HolderOf) else binding
 
 
-class ActionFile(BaseModel):
-    """One file in a ruleset's actions/ folder.
+class CommandFile(BaseModel):
+    """One file in a ruleset's commands/ folder.
 
     Attributes:
-        name: The action's name, e.g. "buy".
+        name: The command's name, e.g. "buy".
         description: Shown to models.
         cost: What it spends in a combat turn (ADR 0024).
         grants_move: Spending it gives a second move (a dash).
@@ -192,42 +192,42 @@ class ActionFile(BaseModel):
     ends_turn: bool = False
     params: dict[str, ParamType] = Field(min_length=1)
     # Any: a template, parsed into an effect tree once its bindings have
-    # values (see effects/actions.py).
+    # values (see effects/commands.py).
     tree: dict[str, Any]
 
     @model_validator(mode="after")
     def _check(self) -> Self:
-        if self.params.get(ACTOR) != Kind.CHARACTER:
-            raise ValueError("an action needs `actor: character`")
+        if self.params.get(ACTOR) != EntityType.CHARACTER:
+            raise ValueError("a command needs `actor: character`")
         # Parsing every binding at load makes a misspelt one fail here.
         bindings_in(self.tree)
         return self
 
 
 def check_args(
-    action: ActionFile, args: Mapping[str, str], state: GameState
+    command: CommandFile, args: Mapping[str, str], state: GameState
 ) -> None:
-    """Checks arguments against an action's parameters, before anything runs.
+    """Checks arguments against a command's parameters, before anything runs.
 
     Args:
-        action: The action.
+        command: The command.
         args: Its arguments, including `actor`.
         state: The state they refer to.
 
     Raises:
         BindingFailed: `missing_argument`, `unknown_argument`,
-            `unknown_entity` or `wrong_kind`.
+            `unknown_entity` or `wrong_type`.
     """
-    for name in action.params:
+    for name in command.params:
         if name not in args:
             raise BindingFailed(
-                "missing_argument", f"{action.name} needs '{name}'"
+                "missing_argument", f"{command.name} needs '{name}'"
             )
     for name, value in args.items():
-        expected = action.params.get(name)
+        expected = command.params.get(name)
         if expected is None:
             raise BindingFailed(
-                "unknown_argument", f"{action.name} takes no '{name}'"
+                "unknown_argument", f"{command.name} takes no '{name}'"
             )
         if expected == TEXT:
             continue
@@ -237,11 +237,11 @@ def check_args(
             raise BindingFailed(
                 "unknown_entity", f"there is no {value}"
             ) from None
-        if expected != ENTITY and entity.kind != expected:
+        if expected != ENTITY and entity.type != expected:
             raise BindingFailed(
-                "wrong_kind",
+                "wrong_type",
                 f"'{name}' must be a {expected}, but {entity.name} is a "
-                f"{entity.kind}",
+                f"{entity.type}",
             )
 
 
@@ -268,12 +268,12 @@ def _value(
 
 
 def bind(
-    action: ActionFile, args: Mapping[str, str], state: GameState
+    command: CommandFile, args: Mapping[str, str], state: GameState
 ) -> dict[str, Any]:
-    """Replaces every binding in an action's tree with its value.
+    """Replaces every binding in a command's tree with its value.
 
     Args:
-        action: The action.
+        command: The command.
         args: Its arguments, including `actor`; checked first.
         state: The state bindings read.
 
@@ -283,8 +283,8 @@ def bind(
     Raises:
         BindingFailed: If an argument is wrong or a binding has no value.
     """
-    check_args(action, args, state)
+    check_args(command, args, state)
     bound = _map_bindings(
-        action.tree, lambda binding: _value(binding, args, state)
+        command.tree, lambda binding: _value(binding, args, state)
     )
     return cast(dict[str, Any], bound)

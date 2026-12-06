@@ -34,7 +34,7 @@ def test_dashing_from_far_to_engaged_leaves_no_action():
     assert used.done
 
 
-def test_free_actions_cost_nothing():
+def test_free_commands_cost_nothing():
     used = Used().spend(Cost.MOVE).spend(Cost.ACTION)
 
     assert used.refusal(Cost.FREE) is None

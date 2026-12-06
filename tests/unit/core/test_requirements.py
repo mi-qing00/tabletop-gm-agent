@@ -24,16 +24,16 @@ def state() -> GameState:
     for data in (
         {
             "id": "pc.hero",
-            "kind": "character",
+            "type": "character",
             "name": "hero",
             "inventory": ["item.key"],
             "tags": [{"name": "brave"}],
         },
-        {"id": "npc.odo", "kind": "character", "name": "Odo"},
-        {"id": "item.key", "kind": "item", "name": "key"},
+        {"id": "npc.odo", "type": "character", "name": "Odo"},
+        {"id": "item.key", "type": "item", "name": "key"},
         {
             "id": "feat.gate",
-            "kind": "feature",
+            "type": "feature",
             "name": "gate",
             "attributes": {"open": False, "bars": 1},
         },

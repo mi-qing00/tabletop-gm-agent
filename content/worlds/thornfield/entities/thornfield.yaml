@@ -1,5 +1,5 @@
 # A site: the village and its surroundings, made of scenes (ADR 0028).
 id: loc.thornfield
-kind: location
+type: location
 name: Thornfield
 notes: ["A small village of thatch and mud, hemmed in by hedges and hills."]

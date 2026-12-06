@@ -1,6 +1,6 @@
-"""The context effects and procedures run in: a step plus the rules.
+"""The context effects and procedures run in: a command plus the rules.
 
-Design: `core.TurnContext` cannot name the ruleset, because `core` imports
+Design: `core.CommandContext` cannot name the ruleset, because `core` imports
 nothing above it (ADR 0007). This subclass, one layer up, adds the ruleset,
 its translator and the procedure runner the interpreter calls for `Resolve`
 nodes. It shares the transaction's working state, dice and event list, so
@@ -10,7 +10,7 @@ commit and rollback still cover everything (ADR 0005).
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from tabletop_gm.core.context import TurnContext
+from tabletop_gm.core.context import CommandContext
 from tabletop_gm.ruleset.content import Ruleset
 from tabletop_gm.ruleset.translate import Translator
 
@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 
 
 @dataclass(kw_only=True)
-class EffectContext(TurnContext):
-    """A turn context plus the ruleset.
+class EffectContext(CommandContext):
+    """A command context plus the ruleset.
 
     Attributes:
         ruleset: The ruleset in play.
@@ -40,7 +40,7 @@ class EffectContext(TurnContext):
     @classmethod
     def within(
         cls,
-        context: TurnContext,
+        context: CommandContext,
         ruleset: Ruleset,
         procedures: "ProcedureRunner | None" = None,
     ) -> "EffectContext":
@@ -59,6 +59,8 @@ class EffectContext(TurnContext):
             dice=context.dice,
             versions=context.versions,
             events=context.events,
+            command=context.command,
+            actor=context.actor,
             ruleset=ruleset,
             procedures=procedures,
         )

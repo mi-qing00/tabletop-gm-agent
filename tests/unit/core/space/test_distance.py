@@ -19,7 +19,7 @@ from tests.unit.core.space.helpers import (
 from tests.unit.ruleset.helpers import ruleset
 
 DISTANCE = {
-    "kind": "range",
+    "type": "range",
     "measure": "value",
     "labels": {
         "distant": {"description": "d", "min": 121},

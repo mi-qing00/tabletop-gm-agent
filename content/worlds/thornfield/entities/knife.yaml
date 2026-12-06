@@ -1,4 +1,4 @@
 id: item.knife
-kind: item
+type: item
 name: a rusty knife
 attributes: {price: 2, damage: "1d4", finesse: true}

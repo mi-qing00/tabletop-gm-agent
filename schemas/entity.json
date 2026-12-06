@@ -224,6 +224,17 @@
       "title": "Controller",
       "type": "string"
     },
+    "EntityType": {
+      "description": "What sort of thing an entity is.",
+      "enum": [
+        "character",
+        "item",
+        "location",
+        "feature"
+      ],
+      "title": "EntityType",
+      "type": "string"
+    },
     "Exit": {
       "additionalProperties": false,
       "description": "A way out of a location.\n\nDesign: exits are objects with a shared requirement, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.\n    at: In a scene, the square on the edge of its area where the exit\n        is (ADR 0028).",
@@ -349,17 +360,6 @@
       "title": "HasTagSpec",
       "type": "object"
     },
-    "Kind": {
-      "description": "What sort of thing an entity is.",
-      "enum": [
-        "character",
-        "item",
-        "location",
-        "feature"
-      ],
-      "title": "Kind",
-      "type": "string"
-    },
     "NotRequirement": {
       "additionalProperties": false,
       "description": "Holds when its part does not.",
@@ -484,7 +484,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    kind: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    inventory: Ids of the items a character carries (ADR 0022).\n    exits: For locations: ways out, by direction (ADR 0023).\n    proficiencies: For characters: skills they are proficient in.\n    behaviour: For GM-controlled creatures: the registered behaviour\n        that decides their combat turns (ADR 0025).\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.\n    position: In a scene, the square it stands or lies on, in feet;\n        not for locations (ADR 0028).\n    area: For scenes: the rectangles whose union is the floor.\n    terrain: For scenes: rectangles of special ground.\n    footprint: For features: the rectangle they cover.\n    blocks: For features: whether they stop movement or sight.\n    cover: For features: the cover they give to someone behind them.\n    blocks_while: For features: they block only while this holds,\n        e.g. a door while it is closed.",
+  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    type: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    inventory: Ids of the items a character carries (ADR 0022).\n    exits: For locations: ways out, by direction (ADR 0023).\n    proficiencies: For characters: skills they are proficient in.\n    behaviour: For GM-controlled creatures: the registered behaviour\n        that decides their combat turns (ADR 0025).\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.\n    position: In a scene, the square it stands or lies on, in feet;\n        not for locations (ADR 0028).\n    area: For scenes: the rectangles whose union is the floor.\n    terrain: For scenes: rectangles of special ground.\n    footprint: For features: the rectangle they cover.\n    blocks: For features: whether they stop movement or sight.\n    cover: For features: the cover they give to someone behind them.\n    blocks_while: For features: they block only while this holds,\n        e.g. a door while it is closed.",
   "properties": {
     "area": {
       "default": [],
@@ -658,9 +658,6 @@
       "title": "Inventory",
       "type": "array"
     },
-    "kind": {
-      "$ref": "#/$defs/Kind"
-    },
     "name": {
       "title": "Name",
       "type": "string"
@@ -741,11 +738,14 @@
       },
       "title": "Terrain",
       "type": "array"
+    },
+    "type": {
+      "$ref": "#/$defs/EntityType"
     }
   },
   "required": [
     "id",
-    "kind",
+    "type",
     "name"
   ],
   "title": "Entity",

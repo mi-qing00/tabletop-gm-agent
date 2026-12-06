@@ -1,8 +1,8 @@
-"""The engine: the one way an action runs (ADR 0026).
+"""The engine: the one way a command runs (ADR 0026, ADR 0030).
 
-Given an actor and an authored action, the engine resolves it completely
+Given an actor and a command, the engine resolves it completely
 (rolls, rules, state changes, resolution labels) with no model involved. The
-pipeline (M4), tests and replays all drive it through `Engine.act` and
+pipeline (M4), tests and replays all drive it through `Engine.execute` and
 `Engine.next_turn`.
 """
 
@@ -17,9 +17,9 @@ from tabletop_gm.core.entity import Controller
 from tabletop_gm.core.events import Event, Versions
 from tabletop_gm.core.resolution import Resolution
 from tabletop_gm.core.state import GameState, UnknownEntity
-from tabletop_gm.core.transaction import TurnTransaction
-from tabletop_gm.effects.actions import instantiate
+from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET, Refusal
+from tabletop_gm.effects.commands import instantiate
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
 from tabletop_gm.effects.tree import (
@@ -36,19 +36,19 @@ from tabletop_gm.procedures.combat import (
     can_act,
     next_turn,
 )
-from tabletop_gm.ruleset.actions import ACTOR, ActionFile, BindingFailed
+from tabletop_gm.ruleset.commands import ACTOR, BindingFailed, CommandFile
 from tabletop_gm.ruleset.content import Ruleset, World
 from tabletop_gm.validate.policies import policy_for
 
 # Importing from effects, procedures and behaviours runs their package
 # __init__, which registers every built-in.
 
-ACTION = "action"
-"""The kind of event recording which action ran, by whom, with what."""
+COMMAND = "command"
+"""The kind of event recording which command ran, by whom, with what."""
 DECISION = "decision"
-"""The kind of event recording which behaviour chose a creature's action."""
+"""The kind of event recording which behaviour chose a creature's command."""
 NOT_ALLOWED = "not_allowed"
-"""The refusal reason when a policy forbids an action."""
+"""The refusal reason when a policy forbids a command."""
 FORBID = "forbid"
 TURN_END = "turn.end"
 """The kind of event recording that a creature's combat turn ended."""
@@ -94,7 +94,7 @@ class CombatView(BaseModel):
         )
 
 
-class ActionResult(BaseModel):
+class CommandResult(BaseModel):
     """What one call into the engine did.
 
     Attributes:
@@ -103,7 +103,7 @@ class ActionResult(BaseModel):
         resolutions: One record per resolution, in order (ADR 0026).
         refusal: Why nothing happened, if it was refused.
         combat: Whose turn it is and what they may still do, in combat.
-        decided_by: The behaviour that chose the action, on creature turns.
+        decided_by: The behaviour that chose the command, on creature turns.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -116,8 +116,8 @@ class ActionResult(BaseModel):
     decided_by: str | None = None
 
 
-def _refuse(state: GameState, reason: str, message: str) -> ActionResult:
-    return ActionResult(
+def _refuse(state: GameState, reason: str, message: str) -> CommandResult:
+    return CommandResult(
         state=state,
         refusal=Refusal(reason=reason, message=message),
         combat=CombatView.of(state.combat),
@@ -125,7 +125,7 @@ def _refuse(state: GameState, reason: str, message: str) -> ActionResult:
 
 
 class Engine:
-    """Runs authored actions against a state, one transaction each."""
+    """Runs commands against a state, one transaction each."""
 
     def __init__(
         self,
@@ -136,13 +136,13 @@ class Engine:
         """Builds the engine, checking the content it will run.
 
         Args:
-            ruleset: The ruleset, with its actions.
+            ruleset: The ruleset, with its commands.
             world: The world; its creatures' behaviours must exist.
             versions: Stamped on events; taken from the content if None.
 
         Raises:
             ValueError: If a creature names an unknown behaviour or an
-                action's tree is not a valid effect tree.
+                command's tree is not a valid effect tree.
         """
         self.ruleset = ruleset
         self.world = world
@@ -157,35 +157,35 @@ class Engine:
                     f"{loaded.path}: behaviour '{name}' is not registered "
                     f"{BEHAVIOURS.names()}"
                 )
-        for loaded in ruleset.actions.values():
+        for loaded in ruleset.commands.values():
             try:
-                parse_tree(loaded.action.tree)
+                parse_tree(loaded.command.tree)
             except BadTree as error:
                 raise ValueError(f"{loaded.path}: {error}") from None
 
-    def act(
+    def execute(
         self,
         state: GameState,
         actor: str,
-        action: str,
+        command: str,
         args: Mapping[str, str],
         dice: Dice,
         *,
         decided_by: str | None = None,
-    ) -> ActionResult:
-        """Runs one authored action, whole or not at all.
+    ) -> CommandResult:
+        """Runs one command, whole or not at all.
 
-        Instantiates the action, checks its cost against the combat turn,
-        asks the policy hook, runs the tree in a `TurnTransaction`, applies
+        Instantiates the command, checks its cost against the combat turn,
+        asks the policy hook, runs the tree in a `CommandTransaction`, applies
         the combat start and end rules, then commits; any refusal rolls
         back (ADR 0005, 0026).
 
         Args:
             state: The state before; never changed.
             actor: Who acts.
-            action: The authored action's name.
+            command: The command's name.
             args: Its arguments besides `actor`.
-            dice: The dice for this action.
+            dice: The dice for this command.
             decided_by: The behaviour that chose it, for creature turns
                 (ADR 0025).
 
@@ -193,12 +193,12 @@ class Engine:
             The new state, events and resolutions; or, on a refusal, the
             original state object, no events and the refusal.
         """
-        loaded = self.ruleset.actions.get(action)
+        loaded = self.ruleset.commands.get(command)
         if loaded is None:
             return _refuse(
-                state, "unknown_action", f"no action named {action!r}"
+                state, "unknown_command", f"no command named {command!r}"
             )
-        authored = loaded.action
+        authored = loaded.command
         try:
             acting = state.get(actor)
         except UnknownEntity:
@@ -224,7 +224,7 @@ class Engine:
             return _refuse(state, failed.reason, str(failed))
         refusal = self._policy(state, actor, authored, tree)
         if refusal is not None:
-            return ActionResult(
+            return CommandResult(
                 state=state, refusal=refusal, combat=CombatView.of(combat)
             )
         return self._run(
@@ -232,22 +232,22 @@ class Engine:
         )
 
     def _policy(
-        self, state: GameState, actor: str, action: ActionFile, tree: Node
+        self, state: GameState, actor: str, command: CommandFile, tree: Node
     ) -> Refusal | None:
-        """Decides whether policy allows the action, before anything runs.
+        """Decides whether policy allows the command, before anything runs.
 
         Each target of a harmful effect or procedure in the tree is checked
-        with `policy_for`; a forbidden one refuses the whole action, so it
+        with `policy_for`; a forbidden one refuses the whole command, so it
         changes nothing and cannot start combat (ADR 0012, ADR 0026).
 
         Args:
             state: The state before.
             actor: Who acts.
-            action: The authored action.
+            command: The command.
             tree: Its instantiated tree.
 
         Returns:
-            A `not_allowed` refusal, or None if the action may run.
+            A `not_allowed` refusal, or None if the command may run.
         """
         # TODO(qing): M3 - replace with the validator (ADR 0012).
         for target in harmful_targets(tree):
@@ -258,7 +258,7 @@ class Engine:
             if value == FORBID:
                 return Refusal(
                     reason=NOT_ALLOWED,
-                    message=f"{action.name} against {entity.name} is not "
+                    message=f"{command.name} against {entity.name} is not "
                     "allowed",
                     constraint=f"policy {HARMFUL}: {FORBID}",
                     details={"target": target, "policy": HARMFUL},
@@ -268,33 +268,34 @@ class Engine:
     def _run(
         self,
         state: GameState,
-        action: ActionFile,
+        command: CommandFile,
         args: Mapping[str, str],
         tree: Node,
         dice: Dice,
         decided_by: str | None,
         in_turn: bool,
-    ) -> ActionResult:
-        tx = TurnTransaction(state, dice, self.versions)
-        ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
+    ) -> CommandResult:
         actor = args[ACTOR]
+        tx = CommandTransaction(state, dice, self.versions, actor=actor)
+        ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         if decided_by is not None:
             ctx.record(
                 DECISION,
                 {
                     "actor": actor,
                     "behaviour": decided_by,
-                    "action": action.name,
+                    "command": command.name,
                 },
             )
         ctx.record(
-            ACTION, {"actor": actor, "action": action.name, "args": dict(args)}
+            COMMAND,
+            {"actor": actor, "command": command.name, "args": dict(args)},
         )
         try:
             run(tree, ctx)
         except TreeRefused as refused:
             original = tx.rollback()
-            return ActionResult(
+            return CommandResult(
                 state=original,
                 refusal=refused.refusal,
                 combat=CombatView.of(original.combat),
@@ -302,28 +303,28 @@ class Engine:
         combat = ctx.state.combat
         if in_turn and combat is not None:
             used = combat.used.spend(
-                action.cost, grants_move=action.grants_move
+                command.cost, grants_move=command.grants_move
             )
             ctx.state.combat = combat.model_copy(update={"used": used})
-            if used.done or action.ends_turn:
+            if used.done or command.ends_turn:
                 next_turn(ctx)
         apply_combat_rules(ctx, actor, list(ctx.events))
         resolutions = resolutions_in(ctx)
         committed = tx.commit()
-        return ActionResult(
+        return CommandResult(
             state=committed.state,
             events=committed.events,
             resolutions=resolutions,
             combat=CombatView.of(committed.state.combat),
         )
 
-    def next_turn(self, state: GameState, dice: Dice) -> list[ActionResult]:
+    def next_turn(self, state: GameState, dice: Dice) -> list[CommandResult]:
         """Runs creature turns until a player is up or combat ends.
 
-        Each creature's behaviour picks its actions one at a time; they run
-        through `act`. Its turn ends when the behaviour picks nothing, picks
+        Each creature's behaviour picks its commands one at a time; they run
+        through `execute`. Its turn ends when the behaviour picks nothing, picks
         something its turn can't pay for, or is refused. A refusal is
-        returned, not dropped, with the behaviour that chose the action
+        returned, not dropped, with the behaviour that chose the command
         (ADR 0025).
 
         Args:
@@ -331,11 +332,11 @@ class Engine:
             dice: The dice for these turns.
 
         Returns:
-            One `ActionResult` per action, per refused action and per ended
+            One `CommandResult` per command, per refused command and per ended
             turn, in order; the last one's state is the newest. Empty if it
             is a player's turn or there is no fight.
         """
-        results: list[ActionResult] = []
+        results: list[CommandResult] = []
         for _ in range(_MAX_STEPS):
             combat = state.combat
             if combat is None or not self._players_can_act(state, combat):
@@ -357,15 +358,15 @@ class Engine:
 
     def _creature_step(
         self, state: GameState, combat: Combat, creature: str, dice: Dice
-    ) -> list[ActionResult]:
+    ) -> list[CommandResult]:
         name = state.get(creature).behaviour
         choice = BEHAVIOURS.get(name)(state, creature) if name else None
-        if choice is None or self._out_of_budget(combat, choice.action):
+        if choice is None or self._out_of_budget(combat, choice.command):
             return [self._end_creature_turn(state, creature, dice)]
-        result = self.act(
+        result = self.execute(
             state,
             creature,
-            choice.action,
+            choice.command,
             choice.args,
             dice,
             decided_by=name,
@@ -373,29 +374,31 @@ class Engine:
         if result.refusal is None:
             return [result]
         # Design: the refusal is returned so a behaviour that keeps choosing
-        # illegal actions shows up, and the turn still ends (ADR 0025).
+        # illegal commands shows up, and the turn still ends (ADR 0025).
         return [result, self._end_creature_turn(state, creature, dice)]
 
-    def _out_of_budget(self, combat: Combat, action: str) -> bool:
-        """Whether the turn has nothing left to pay for an action with.
+    def _out_of_budget(self, combat: Combat, command: str) -> bool:
+        """Whether the turn has nothing left to pay for a command with.
 
         Running out of movement or the action is how a creature's turn
         normally ends, so it is not reported as a refusal.
         """
-        loaded = self.ruleset.actions.get(action)
+        loaded = self.ruleset.commands.get(command)
         if loaded is None:
             return False
-        return combat.used.refusal(loaded.action.cost) is not None
+        return combat.used.refusal(loaded.command.cost) is not None
 
     def _end_creature_turn(
         self, state: GameState, creature: str, dice: Dice
-    ) -> ActionResult:
-        tx = TurnTransaction(state, dice, self.versions)
+    ) -> CommandResult:
+        tx = CommandTransaction(
+            state, dice, self.versions, actor=creature, is_command=False
+        )
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         ctx.record(TURN_END, {"actor": creature})
         next_turn(ctx)
         committed = tx.commit()
-        return ActionResult(
+        return CommandResult(
             state=committed.state,
             events=committed.events,
             combat=CombatView.of(committed.state.combat),

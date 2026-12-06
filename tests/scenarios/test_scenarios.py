@@ -82,3 +82,14 @@ def test_the_same_seed_plays_the_same_game():
     assert [r.events for r in first.results] == [
         r.events for r in second.results
     ]
+
+
+def test_event_ids_are_unique_and_increase_across_the_game(v5):
+    _, played = v5
+    numbers = [
+        int(event.id.removeprefix("e"))
+        for result in played.results
+        for event in result.events
+    ]
+
+    assert numbers == list(range(1, len(numbers) + 1))

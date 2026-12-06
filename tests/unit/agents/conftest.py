@@ -12,12 +12,12 @@ from tabletop_gm.core.registry import Registry
 class Choice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["talk", "attack"]
+    command: Literal["talk", "attack"]
     target: str
 
 
 class Chooser(Agent[Choice]):
-    """A test role: picks an action against someone in the scene."""
+    """A test role: picks a command against someone in the scene."""
 
     role = "chooser"
     schema = Choice

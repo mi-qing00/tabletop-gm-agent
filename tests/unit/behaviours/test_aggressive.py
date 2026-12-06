@@ -19,13 +19,13 @@ def state(band: Band | None, *extra):
 
 def test_aggressive_walks_until_engaged_then_attacks():
     assert aggressive(state(None), "npc.goblin") == Choice(
-        action="walk", args={"toward": "pc.hero"}
+        command="walk", args={"toward": "pc.hero"}
     )
     assert aggressive(state(Band.NEAR), "npc.goblin") == Choice(
-        action="walk", args={"toward": "pc.hero"}
+        command="walk", args={"toward": "pc.hero"}
     )
     assert aggressive(state(Band.ENGAGED), "npc.goblin") == Choice(
-        action="attack", args={"target": "pc.hero"}
+        command="attack", args={"target": "pc.hero"}
     )
 
 

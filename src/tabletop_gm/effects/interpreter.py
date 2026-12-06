@@ -1,7 +1,7 @@
-"""Runs an effect tree. Authored actions and adjudicated rulings end up here.
+"""Runs an effect tree. Commands and adjudicated rulings end up here.
 
 Design: the interpreter is a `match` over typed node types, so pyright checks
-every node kind is handled (ADR 0015).
+every node type is handled (ADR 0015).
 """
 
 from dataclasses import dataclass, field
@@ -74,7 +74,7 @@ def run(tree: Node, ctx: EffectContext) -> list[EffectResult]:
 
     Args:
         tree: A parsed effect tree (see `parse_tree`).
-        ctx: The turn context; its working state is changed.
+        ctx: The command context; its working state is changed.
 
     Returns:
         One result per effect that ran, in order.
@@ -94,7 +94,7 @@ def resolutions_in(ctx: EffectContext) -> list[Resolution]:
     `resolution_settled` event and the effect events it lists (ADR 0026).
 
     Args:
-        ctx: The turn context.
+        ctx: The command context.
 
     Returns:
         The records, in the order their resolutions started.

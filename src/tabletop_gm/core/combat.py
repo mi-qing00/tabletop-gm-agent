@@ -20,7 +20,7 @@ _DASH_MOVES = 1
 
 
 class Cost(StrEnum):
-    """What an authored action spends in a combat turn."""
+    """What a command spends in a combat turn."""
 
     MOVE = "move"
     ACTION = "action"
@@ -63,10 +63,10 @@ class Used(BaseModel):
         return not self.may_move and not self.may_act
 
     def refusal(self, cost: Cost) -> str | None:
-        """Returns why an action of this cost can't be paid for, if so.
+        """Returns why a command of this cost can't be paid for, if so.
 
         Args:
-            cost: The action's declared cost.
+            cost: The command's declared cost.
 
         Returns:
             `no_move_left`, `no_action_left`, or None if it can be paid.
@@ -78,11 +78,11 @@ class Used(BaseModel):
         return None
 
     def spend(self, cost: Cost, *, grants_move: bool = False) -> Self:
-        """Returns what is used after paying for an action.
+        """Returns what is used after paying for a command.
 
         Args:
-            cost: The action's cost.
-            grants_move: Whether the action is a dash: it gives a second
+            cost: The command's cost.
+            grants_move: Whether the command is a dash: it gives a second
                 move.
 
         Returns:

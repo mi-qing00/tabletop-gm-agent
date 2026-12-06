@@ -1,7 +1,8 @@
 """No name retired by ADR 0030 comes back.
 
 The attitude `hostile` stays; only the category was renamed, so the
-patterns below match the category's uses, not the word.
+patterns below match the category's uses, not the word. Likewise events
+keep their `kind`, and `cost: action` is the 5e action.
 """
 
 import re
@@ -30,7 +31,26 @@ RETIRED = {
     "Condition": r"\b(Not)?Condition(Result)?\b|core[./]conditions\b",
     "condition helpers": r"\b(condition_problems|exit_conditions)\b",
     "Context": r"(?<![A-Za-z])Context\b",
+    # Second pass.
+    "field kind": (
+        r"^\s*-?\s*\{?kind: (character|item|feature|location|choice|"
+        r"range|category|effect|sequence|resolve)\b|\{kind: |"
+        r"\"kind\": \"(character|item|feature|location|choice|range|"
+        r"category|effect|sequence|resolve)\"|\bKind\b|\bLabelKind\b|"
+        r"\b(entity|item|label_set|node|receiver)\.kind\b|kind=EntityType"
+    ),
+    "action files": (
+        r"\b(ActionFile|LoadedAction|ACTION_FILE|ACTIONS_FOLDER)\b|"
+        r"\b(ruleset|effects)[./]actions\b|unknown_action|"
+        r"Choice\(action=|\"action\": \"|\baction: (str|walk|buy|go|attack)"
+    ),
+    "Engine.act": r"\.act\(|\bEngine\.act\b|def act\(",
+    "ActionResult": r"\bActionResult\b",
+    "TurnTransaction": r"\bTurn(Transaction|Context)\b|turn context",
+    "step": r"\bstate\.step\b|\"step\":|\bstep=\d|\bs\d+\.e\d+\b",
 }
+
+RETIRED_PATHS = ("actions", "action.json", "conditions", "outcome")
 
 
 def scanned_files() -> list[Path]:
@@ -60,3 +80,16 @@ def test_no_retired_name_remains(name: str):
     ]
 
     assert hits == [], f"{name} is retired (ADR 0030): {hits}"
+
+
+def test_no_file_has_a_retired_name():
+    stale = [
+        str(path.relative_to(ROOT))
+        for path in scanned_files()
+        if any(
+            part in RETIRED_PATHS or part.removesuffix(".py") in RETIRED_PATHS
+            for part in path.parts
+        )
+    ]
+
+    assert stale == [], f"retired file names (ADR 0030): {stale}"

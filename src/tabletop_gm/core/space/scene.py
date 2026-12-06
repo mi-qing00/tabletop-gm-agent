@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from tabletop_gm.core.entity import LOCATION, Entity, Kind
+from tabletop_gm.core.entity import LOCATION, Entity, EntityType
 from tabletop_gm.core.requirements import evaluate
 from tabletop_gm.core.space.geometry import (
     SQUARE,
@@ -132,7 +132,7 @@ class Scene:
         sight: set[Point] = set()
         cover: dict[Point, Cover] = {}
         for entity in state.entities.values():
-            if entity.kind != Kind.FEATURE:
+            if entity.type != EntityType.FEATURE:
                 continue
             if entity.relations.get(LOCATION) != location:
                 continue

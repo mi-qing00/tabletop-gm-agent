@@ -170,7 +170,7 @@ class Bindings:
 
     Attributes:
         actor: Who acts.
-        target: Who the action is against, if anyone.
+        target: Who the command is against, if anyone.
         inputs: Named values from the caller, e.g. a circumstance label.
     """
 

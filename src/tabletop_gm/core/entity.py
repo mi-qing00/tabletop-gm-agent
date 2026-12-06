@@ -1,6 +1,6 @@
 """Every thing in the game is one Entity.
 
-Design: kinds differ by their attributes, not by subclass, and entities hold
+Design: types differ by their attributes, not by subclass, and entities hold
 data only. All behaviour lives in effects, so each rule exists in one place
 (ADR 0009).
 """
@@ -113,7 +113,7 @@ Exits = Annotated[
 ]
 
 
-class Kind(StrEnum):
+class EntityType(StrEnum):
     """What sort of thing an entity is."""
 
     CHARACTER = "character"
@@ -161,7 +161,7 @@ class Entity(BaseModel):
 
     Attributes:
         id: Unique id such as "npc.odo".
-        kind: What sort of thing it is.
+        type: What sort of thing it is.
         name: The name shown to players.
         controller: Who controls it; characters only.
         attributes: Numbers and labels such as hp, str and attitude.
@@ -189,7 +189,9 @@ class Entity(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: EntityRef
-    kind: Kind
+    # Design: `type`, not `kind`, though it shadows a builtin: one word
+    # for what an object is (ADR 0030).
+    type: EntityType
     name: str
     controller: Controller | None = None
     attributes: Attributes = Field(default_factory=_no_entries)
@@ -211,10 +213,10 @@ class Entity(BaseModel):
     blocks_while: Requirement | None = None
 
     @model_validator(mode="after")
-    def _geometry_fits_kind(self) -> Self:
-        if self.kind == Kind.LOCATION and self.position is not None:
+    def _geometry_fits_type(self) -> Self:
+        if self.type == EntityType.LOCATION and self.position is not None:
             raise ValueError("a location has an area, not a position")
-        if self.kind != Kind.LOCATION and (self.area or self.terrain):
+        if self.type != EntityType.LOCATION and (self.area or self.terrain):
             raise ValueError("only locations have an area or terrain")
         feature_only = {
             "footprint": self.footprint,
@@ -222,7 +224,7 @@ class Entity(BaseModel):
             "cover": self.cover,
             "blocks_while": self.blocks_while,
         }
-        if self.kind != Kind.FEATURE:
+        if self.type != EntityType.FEATURE:
             for name, value in feature_only.items():
                 if value is not None:
                     raise ValueError(f"only features have `{name}`")

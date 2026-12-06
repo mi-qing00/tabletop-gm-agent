@@ -17,7 +17,7 @@ def room(
     return Entity.model_validate(
         {
             "id": room_id,
-            "kind": "location",
+            "type": "location",
             "name": room_id,
             "area": [list(rect) for rect in area],
             **fields,
@@ -35,7 +35,7 @@ def creature(
     return Entity.model_validate(
         {
             "id": entity_id,
-            "kind": "character",
+            "type": "character",
             "name": entity_id,
             "controller": controller,
             "attributes": attributes,
@@ -49,7 +49,7 @@ def feature(entity_id: str, room_id: str = ROOM, **fields: Any) -> Entity:
     return Entity.model_validate(
         {
             "id": entity_id,
-            "kind": "feature",
+            "type": "feature",
             "name": entity_id,
             "relations": {"location": room_id},
             **fields,

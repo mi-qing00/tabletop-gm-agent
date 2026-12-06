@@ -64,7 +64,7 @@ class Move(Effect[MoveParams]):
         """Checks the target is here and not engaged, or the exit is open.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -134,7 +134,7 @@ class Move(Effect[MoveParams]):
         """Moves the mover.
 
         Args:
-            ctx: The turn context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

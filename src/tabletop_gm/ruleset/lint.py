@@ -11,13 +11,13 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, Kind
+from tabletop_gm.core.entity import LOCATION, WIELDING, Controller, EntityType
 from tabletop_gm.core.registry import Registry
 from tabletop_gm.core.requirements import Requirement, names_in
 
 # Importing the module registers the scene rules (ADR 0028).
 from tabletop_gm.ruleset import scene_lint as scene_lint
-from tabletop_gm.ruleset.actions import NAME, bindings_in, params_named
+from tabletop_gm.ruleset.commands import NAME, bindings_in, params_named
 from tabletop_gm.ruleset.content import (
     ATTITUDE,
     CIRCUMSTANCE,
@@ -105,7 +105,7 @@ def check_characters_controlled(ruleset: Ruleset, world: World) -> list[str]:
         f"{loaded.path}: character '{loaded.entity.id}' needs a controller "
         "(player or gm)"
         for loaded in world.entities
-        if loaded.entity.kind == Kind.CHARACTER
+        if loaded.entity.type == EntityType.CHARACTER
         and loaded.entity.controller is None
     ]
 
@@ -116,7 +116,7 @@ def check_character_abilities(ruleset: Ruleset, world: World) -> list[str]:
     found: list[str] = []
     for loaded in world.entities:
         entity = loaded.entity
-        if entity.kind != Kind.CHARACTER:
+        if entity.type != EntityType.CHARACTER:
             continue
         missing = [a for a in ruleset.abilities if a not in entity.attributes]
         if missing:
@@ -128,12 +128,12 @@ def check_character_abilities(ruleset: Ruleset, world: World) -> list[str]:
 
 
 @lint_rule("controller_only_on_characters")
-def check_controller_kind(ruleset: Ruleset, world: World) -> list[str]:
+def check_controller_type(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a controller on something that isn't a character."""
     return [
         f"{loaded.path}: only characters have a controller"
         for loaded in world.entities
-        if loaded.entity.kind != Kind.CHARACTER
+        if loaded.entity.type != EntityType.CHARACTER
         and loaded.entity.controller is not None
     ]
 
@@ -179,7 +179,7 @@ def check_attitude_scale(ruleset: Ruleset, world: World) -> list[str]:
     for loaded in world.entities:
         entity = loaded.entity
         attitude = entity.attributes.get(ATTITUDE)
-        if entity.kind != Kind.CHARACTER or attitude is None:
+        if entity.type != EntityType.CHARACTER or attitude is None:
             continue
         if attitude not in scale:
             found.append(
@@ -193,7 +193,7 @@ def _location_ids(world: World) -> set[str]:
     return {
         loaded.entity.id
         for loaded in world.entities
-        if loaded.entity.kind == Kind.LOCATION
+        if loaded.entity.type == EntityType.LOCATION
     }
 
 
@@ -224,7 +224,7 @@ def check_exit_owners(ruleset: Ruleset, world: World) -> list[str]:
     return [
         f"{loaded.path}: only locations have exits"
         for loaded in world.entities
-        if loaded.entity.exits and loaded.entity.kind != Kind.LOCATION
+        if loaded.entity.exits and loaded.entity.type != EntityType.LOCATION
     ]
 
 
@@ -282,7 +282,7 @@ def check_exits_two_way(ruleset: Ruleset, world: World) -> list[str]:
     exits = {
         loaded.entity.id: {way.to for way in loaded.entity.exits.values()}
         for loaded in world.entities
-        if loaded.entity.kind == Kind.LOCATION
+        if loaded.entity.type == EntityType.LOCATION
     }
     return [
         f"{WARNING}{loaded.path}: exit '{direction}' leads to '{way.to}', "
@@ -296,12 +296,12 @@ def check_exits_two_way(ruleset: Ruleset, world: World) -> list[str]:
 @lint_rule("inventories_hold_items")
 def check_inventory_entries(ruleset: Ruleset, world: World) -> list[str]:
     """Reports an inventory entry that isn't a known item."""
-    kinds = {loaded.entity.id: loaded.entity.kind for loaded in world.entities}
+    types = {loaded.entity.id: loaded.entity.type for loaded in world.entities}
     return [
         f"{loaded.path}: inventory holds '{item}', which is not an item"
         for loaded in world.entities
         for item in loaded.entity.inventory
-        if kinds.get(item) != Kind.ITEM
+        if types.get(item) != EntityType.ITEM
     ]
 
 
@@ -314,7 +314,7 @@ def check_items_placed_once(ruleset: Ruleset, world: World) -> list[str]:
     found: list[str] = []
     for loaded in world.entities:
         item = loaded.entity
-        if item.kind != Kind.ITEM:
+        if item.type != EntityType.ITEM:
             continue
         places = [
             f"the inventory of '{other.entity.id}'"
@@ -392,21 +392,21 @@ def check_skill_abilities(ruleset: Ruleset, world: World) -> list[str]:
     ]
 
 
-@lint_rule("action_bindings")
-def check_action_bindings(ruleset: Ruleset, world: World) -> list[str]:
+@lint_rule("command_bindings")
+def check_command_bindings(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a binding naming an undeclared parameter or a bad name.
 
     Design: bindings are structured terms checked before play (ADR 0027).
     """
     found: list[str] = []
-    for loaded in ruleset.actions.values():
-        action = loaded.action
-        for binding in bindings_in(action.tree):
+    for loaded in ruleset.commands.values():
+        command = loaded.command
+        for binding in bindings_in(command.tree):
             part = params_named(binding)
-            if part.param not in action.params:
+            if part.param not in command.params:
                 found.append(
                     f"{loaded.path}: binding names parameter "
-                    f"'{part.param}', which '{action.name}' does not declare"
+                    f"'{part.param}', which '{command.name}' does not declare"
                 )
             for name in (part.attribute, part.relation):
                 if name is not None and not NAME.match(name):
@@ -428,7 +428,7 @@ def requirement_problems(
     Entities, items and tags must exist, and an entity whose attribute a
     requirement tests must have that attribute (ADR 0023).
 
-    Design: requirements are shared by exits, actions and policies, so every
+    Design: requirements are shared by exits, commands and policies, so every
     rule that finds one in content checks it with this function (ADR 0023).
 
     Args:
@@ -441,17 +441,17 @@ def requirement_problems(
         One line per problem, starting with `where`.
     """
     entities = {loaded.entity.id: loaded.entity for loaded in world.entities}
-    kinds = {entity_id: entity.kind for entity_id, entity in entities.items()}
+    types = {entity_id: entity.type for entity_id, entity in entities.items()}
     names = names_in(requirement)
     found = [
         f"{where}: requirement names unknown entity '{entity}'"
         for entity in sorted(names.entities)
-        if entity not in kinds
+        if entity not in types
     ]
     found += [
         f"{where}: requirement names unknown item '{item}'"
         for item in sorted(names.items)
-        if kinds.get(item) != Kind.ITEM
+        if types.get(item) != EntityType.ITEM
     ]
     found += [
         f"{where}: requirement names tag '{tag}', which is not defined in "

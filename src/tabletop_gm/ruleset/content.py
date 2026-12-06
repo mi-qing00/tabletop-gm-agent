@@ -19,12 +19,12 @@ from pydantic import (
 from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.state import Band, GameState
-from tabletop_gm.ruleset.actions import ActionFile
+from tabletop_gm.ruleset.commands import CommandFile
 from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
-"""The label set for how favourable an action's circumstances are."""
+"""The label set for how favourable a command's circumstances are."""
 ATTITUDE = "attitude"
 """The label set, in order, for how a character feels about others."""
 
@@ -90,7 +90,7 @@ class LabelDef(BaseModel):
     max: int | None = None
 
 
-class LabelKind(StrEnum):
+class LabelType(StrEnum):
     """How a label in a set is picked (ADR 0001 amendment)."""
 
     CHOICE = "choice"
@@ -110,10 +110,10 @@ class Measure(StrEnum):
 
 
 class LabelSet(BaseModel):
-    """A set of labels of one kind.
+    """A set of labels of one type.
 
     Attributes:
-        kind: How its labels are picked.
+        type: How its labels are picked.
         measure: For range sets: how values are measured.
         labels: The labels by name, in scale order (range sets: highest
             first).
@@ -121,30 +121,32 @@ class LabelSet(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: LabelKind
+    # Design: `type`, not `kind`, though it shadows a builtin: one word
+    # for what an object is (ADR 0030).
+    type: LabelType
     measure: Measure | None = None
     labels: dict[str, LabelDef] = Field(min_length=1)
 
     def problem(self) -> str | None:
-        """Describes what is wrong with the set for its kind, if anything.
+        """Describes what is wrong with the set for its type, if anything.
 
         Returns:
             A sentence, or None if the set is well formed.
         """
-        if self.kind == LabelKind.RANGE:
+        if self.type == LabelType.RANGE:
             if self.measure is None:
                 return "a range set needs a `measure`"
             return _threshold_problem(self.labels)
         if self.measure is not None:
-            return f"a {self.kind} set has no `measure`"
+            return f"a {self.type} set has no `measure`"
         ranged = [
             n
             for n, d in self.labels.items()
             if d.min is not None or d.max is not None
         ]
         if ranged:
-            return f"a {self.kind} set has no `min` or `max`; {ranged} do"
-        if self.kind == LabelKind.CHOICE:
+            return f"a {self.type} set has no `min` or `max`; {ranged} do"
+        if self.type == LabelType.CHOICE:
             bare = [n for n, d in self.labels.items() if d.modifier is None]
             if bare:
                 return f"every label of a choice set needs a modifier; {bare}"
@@ -246,15 +248,15 @@ class RulesetInfo(BaseModel):
         )
 
 
-class LoadedAction(BaseModel):
-    """An authored action plus the file it came from, for error messages.
+class LoadedCommand(BaseModel):
+    """A command plus the file it came from, for error messages.
 
     Attributes:
-        action: The action.
+        command: The command.
         path: Its file.
     """
 
-    action: ActionFile
+    command: CommandFile
     path: Path
 
 
@@ -268,7 +270,7 @@ class Ruleset(RulesetInfo):
         labels: Label sets by name.
         difficulty: The check difficulty formulas, if the ruleset has
             difficulty.yaml.
-        actions: Authored actions by name, from actions/*.yaml.
+        commands: Commands by name, from commands/*.yaml.
     """
 
     abilities: list[str]
@@ -276,8 +278,8 @@ class Ruleset(RulesetInfo):
     tags: dict[str, TagDef]
     labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
     difficulty: Difficulty | None = None
-    actions: dict[str, LoadedAction] = Field(
-        default_factory=dict[str, LoadedAction]
+    commands: dict[str, LoadedCommand] = Field(
+        default_factory=dict[str, LoadedCommand]
     )
 
     @model_validator(mode="after")
@@ -364,9 +366,9 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
 }
 """The model of each file in a ruleset folder, by file name without .yaml."""
 
-ACTION_FILE: TypeAdapter[ActionFile] = TypeAdapter(ActionFile)
-"""The model of each file in a ruleset's actions/ folder."""
-ACTIONS_FOLDER = "actions"
+COMMAND_FILE: TypeAdapter[CommandFile] = TypeAdapter(CommandFile)
+"""The model of each file in a ruleset's commands/ folder."""
+COMMANDS_FOLDER = "commands"
 
 WORLD_FILES: dict[str, TypeAdapter[Any]] = {
     "world": TypeAdapter(WorldInfo),
@@ -397,21 +399,21 @@ def load_ruleset(folder: Path) -> Ruleset:
             data.update(loaded.model_dump())
         else:
             data[name] = loaded
-    data["actions"] = _load_actions(folder / ACTIONS_FOLDER)
+    data["commands"] = _load_commands(folder / COMMANDS_FOLDER)
     return Ruleset.model_validate(data)
 
 
-def _load_actions(folder: Path) -> dict[str, LoadedAction]:
-    actions: dict[str, LoadedAction] = {}
+def _load_commands(folder: Path) -> dict[str, LoadedCommand]:
+    commands: dict[str, LoadedCommand] = {}
     for path in sorted(folder.glob("*.yaml")):
-        action = validate_file(ACTION_FILE, path)
-        if action.name in actions:
+        command = validate_file(COMMAND_FILE, path)
+        if command.name in commands:
             raise ContentError(
-                f"{path}: action '{action.name}' is already defined in "
-                f"{actions[action.name].path}"
+                f"{path}: command '{command.name}' is already defined in "
+                f"{commands[command.name].path}"
             )
-        actions[action.name] = LoadedAction(action=action, path=path)
-    return actions
+        commands[command.name] = LoadedCommand(command=command, path=path)
+    return commands
 
 
 def validate_file[T](model: TypeAdapter[T], path: Path) -> T:

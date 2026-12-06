@@ -1,6 +1,6 @@
 """Scripted behaviours: how GM-controlled creatures act in combat.
 
-Design: a behaviour is a registered function that picks an authored action
+Design: a behaviour is a registered function that picks a command
 for a creature's turn; content names it with `behaviour:` (ADR 0025).
 Importing this package registers every built-in behaviour.
 """

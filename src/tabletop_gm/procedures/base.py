@@ -18,7 +18,7 @@ NATURAL_1 = 1
 
 
 class Procedure[P: BaseModel]:
-    """A recipe for settling an uncertain action.
+    """A recipe for settling an uncertain command.
 
     Attributes:
         name: The registered name.
@@ -32,10 +32,10 @@ class Procedure[P: BaseModel]:
     Params: type[P]
 
     def resolve(self, ctx: EffectContext, params: P) -> Resolved | Refusal:
-        """Settles the action.
+        """Settles the command.
 
         Args:
-            ctx: The turn context; supplies the dice and the ruleset.
+            ctx: The command context; supplies the dice and the ruleset.
             params: Validated parameters.
 
         Returns:
@@ -104,7 +104,7 @@ class ProcedureTable:
         Args:
             name: The procedure.
             params: Its parameters.
-            ctx: The turn context.
+            ctx: The command context.
 
         Returns:
             Its decision, or an `unknown_procedure` or `bad_params`

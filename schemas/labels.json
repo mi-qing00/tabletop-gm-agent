@@ -51,23 +51,10 @@
       "title": "LabelDef",
       "type": "object"
     },
-    "LabelKind": {
-      "description": "How a label in a set is picked (ADR 0001 amendment).",
-      "enum": [
-        "choice",
-        "range",
-        "category"
-      ],
-      "title": "LabelKind",
-      "type": "string"
-    },
     "LabelSet": {
       "additionalProperties": false,
-      "description": "A set of labels of one kind.\n\nAttributes:\n    kind: How its labels are picked.\n    measure: For range sets: how values are measured.\n    labels: The labels by name, in scale order (range sets: highest\n        first).",
+      "description": "A set of labels of one type.\n\nAttributes:\n    type: How its labels are picked.\n    measure: For range sets: how values are measured.\n    labels: The labels by name, in scale order (range sets: highest\n        first).",
       "properties": {
-        "kind": {
-          "$ref": "#/$defs/LabelKind"
-        },
         "labels": {
           "additionalProperties": {
             "$ref": "#/$defs/LabelDef"
@@ -86,14 +73,27 @@
             }
           ],
           "default": null
+        },
+        "type": {
+          "$ref": "#/$defs/LabelType"
         }
       },
       "required": [
-        "kind",
+        "type",
         "labels"
       ],
       "title": "LabelSet",
       "type": "object"
+    },
+    "LabelType": {
+      "description": "How a label in a set is picked (ADR 0001 amendment).",
+      "enum": [
+        "choice",
+        "range",
+        "category"
+      ],
+      "title": "LabelType",
+      "type": "string"
     },
     "Measure": {
       "description": "What a range set's ranges are measured in.",

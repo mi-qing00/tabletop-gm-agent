@@ -23,14 +23,14 @@ RULES = ruleset(
     skills={"persuasion": {"ability": "str", "opposed_by": "str"}},
     labels={
         "circumstance": {
-            "kind": "choice",
+            "type": "choice",
             "labels": {
                 "favourable": {"description": "f", "modifier": -5},
                 "desperate": {"description": "d", "modifier": 5},
             }
         },
         "attitude": {
-            "kind": "choice",
+            "type": "choice",
             "labels": {"hostile": {"description": "h", "modifier": 5}}
         },
     },
@@ -42,7 +42,7 @@ def creature(entity_id: str, strength: int, **fields: object) -> Entity:
     return Entity.model_validate(
         {
             "id": entity_id,
-            "kind": "character",
+            "type": "character",
             "name": entity_id,
             "attributes": {"str": strength, "attitude": "hostile", "level": 5},
             **fields,
