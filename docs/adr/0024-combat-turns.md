@@ -39,9 +39,15 @@ already. Attacking a neutral guard turns the guard against you.
 
 **Who takes part.** Players in the scene take part, and so does every creature an allowed
 hostile action targeted, whatever the distance: a goblin shot from 60 ft is in the fight. Any
-other hostile creature takes part when it is in the player's scene, not `defeated`, within 30 ft
-of a participant and can see that participant (ADR 0029). The rule is applied repeatedly until
-nobody new qualifies, so a group of goblins joins together.
+other hostile creature takes part when it is in the player's location, not `defeated`, within
+`join_distance` (30 ft) of a **player character** taking part and can see them (ADR 0029).
+(Amended 2026-12-05: the rule anchors on player characters, so a goblin that sees only an
+attacked rat does not join; reacting to fights elsewhere is the `harmful_in_view` trigger,
+ADR 0033.) The rule is applied repeatedly until nobody new qualifies.
+
+**Durations belong to one combat** (amended 2026-12-05). A timed tag stores `until_round`, a
+round of the current fight; the round counter restarts at 1 for each new combat. When combat
+ends, every timed tag ends. Freeform cannot set durations until a time system exists.
 
 **Combat starts** after an allowed hostile action, or when any hostile creature qualifies to take
 part. Out of combat, movement stops at the first square where combat would start (ADR 0029).

@@ -45,7 +45,7 @@ First pass (done in M2.5 T4a), kept:
 
 | Before | After |
 | --- | --- |
-| `until_turn` | `until_round` (counts rounds) |
+| `until_turn` | `until_round` (a round of the current combat; ADR 0024) |
 | package `turn/` | `pipeline/` |
 | `Outcome`, field `outcome` | `Resolution`, field `verdict` |
 | category `hostile` | `harmful` (attitude keeps `hostile`) |

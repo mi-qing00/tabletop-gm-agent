@@ -22,8 +22,9 @@ attacks, cover, who joins combat (ADR 0024) and, from M3, what agents are told.
   - a mover may pass through a creature that is not hostile to it, but not a hostile one, and
     may not end on an occupied square. A player and a GM creature whose `attitude` is `hostile`
     are hostile to each other; every other pair may pass through each other;
-  - ties are broken in a fixed neighbour order (north, then clockwise), so the same state always
-    gives the same path.
+  - among paths of equal cost, the one whose squares stay closest to the straight line from
+    start to goal wins (a second sort key in A\*); remaining ties are broken in a fixed
+    neighbour order (north, then clockwise), so the same state always gives the same path.
 - **Intents** (parameters of the `move` effect):
   - `toward`: to the nearest square within reach of an entity (5 ft by default);
   - `away_from`: to the reachable square farthest from an entity;
