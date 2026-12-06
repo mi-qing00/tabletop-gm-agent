@@ -4,7 +4,7 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: the engine works (milestone 2). Given an actor and a command, `Engine.execute` resolves it
+> Status: the engine works on a grid (milestone 2.5). Given an actor and a command, `Engine.execute` resolves it
 > completely (rolls, rules, state changes, resolution labels) with no model involved. The engine
 > keeps the turn order (`whose_turn`, `end_turn`); a small loop in the pipeline asks each
 > character's controller, such as a scripted behaviour, what to do. GM characters are limited to
@@ -148,10 +148,13 @@ schema is exported automatically for prompts and docs.
 2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ✓
 3. Engine: effects, procedures (`automatic`, `check`, `attack`), the translation layer, combat
    turns, commands and `Engine.execute` ([plan](docs/plan/m2-engine.md)) ✓
-4. Agents, consequences and the adjudicator ← **next**
-5. Narrator on labels, decision records, replay from stored rulings, a playable CLI
-6. More procedures (`contest`, `save`, `progress`) and precedents
-7. World expansion (`introduce`) and tooling
+4. Space: positions, paths, sight, templates and layouts, modes and the turn loop, menus and
+   triggers ([plan](docs/plan/m2.5-space.md)) ✓; routes between locations and the grid renderer
+   come after M3
+5. Agents, consequences and the adjudicator ← **next**
+6. Narrator on labels, decision records, replay from stored rulings, a playable CLI
+7. More procedures (`contest`, `save`, `progress`) and precedents
+8. World expansion (`introduce`) and tooling
 
 Contributors (people and Claude Code): read [`CLAUDE.md`](CLAUDE.md) and
 [`CONTRIBUTING.md`](CONTRIBUTING.md) first.

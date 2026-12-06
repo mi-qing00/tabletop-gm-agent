@@ -1,6 +1,7 @@
-# The v5 adventure, played through Engine.execute with seeded dice (M2 plan,
-# T13). Only player commands are listed; GM turns come from the pipeline
-# loop whenever it is not a player's turn.
+# The v5 adventure, played through the pipeline loop with seeded dice (M2.5
+# plan, T10). Only player commands are listed, as the player's controller;
+# GM characters answer through their own controllers. A refused command
+# ends the player's turn, as any refused choice does in the loop.
 world: thornfield
 seed: 1
 steps:
