@@ -1,7 +1,8 @@
 # 0024. Combat turns: initiative, movement and an action
 
 - Status: accepted (amended 2026-12-05: movement in feet, who joins, hostile actions, turn end;
-  targets of hostile actions always take part)
+  targets of hostile actions always take part); superseded in part by ADR 0032 (turn structure
+  in every mode)
 - Date: 2026-12-05
 
 ## Context
@@ -27,8 +28,9 @@ deterministic.
 - An action file may set `grants_move: true` (dash: the action adds the actor's speed again) or
   `ends_turn: true` (end_turn).
 - The turn ends when the actor uses an action with `ends_turn`, or has no action and no movement
-  left. Any other action in a finished turn is refused with `not_your_turn`; a second action in
-  the same turn is refused with `no_action_left`.
+  left. Any other action in a finished turn is refused with `not_your_turn`. Within the turn, a
+  second action is refused with `no_action_left` and a move with no feet left with
+  `no_movement_left`.
 
 **Hostile actions.** An action in the `hostile` category is checked against the target's policy
 first (ADR 0012, ADR 0026); a forbidden one is refused and changes nothing, so it cannot start
@@ -37,9 +39,16 @@ already. Attacking a neutral guard turns the guard against you.
 
 **Who takes part.** Players in the scene take part, and so does every creature an allowed
 hostile action targeted, whatever the distance: a goblin shot from 60 ft is in the fight. Any
-other hostile creature takes part when it is in the player's scene, not `defeated`, within 30 ft
-of a participant and can see that participant (ADR 0029). The rule is applied repeatedly until
-nobody new qualifies, so a group of goblins joins together.
+other hostile creature takes part when it is in the player's location, not `defeated`, within
+`join_distance` (30 ft) of a **player character** taking part and can see them (ADR 0029).
+(Amended 2026-12-05: the rule anchors on player characters, so a goblin that sees only an
+attacked rat does not join; reacting to fights elsewhere is the `harmful_in_view` trigger,
+ADR 0033.) Groups join through triggers: a goblin that sees its friend attack the player
+joins through `harmful_in_view: join_combat`, so no repeated joining step is needed.
+
+**Durations belong to one combat** (amended 2026-12-05). A timed tag stores `until_round`, a
+round of the current fight; the round counter restarts at 1 for each new combat. When combat
+ends, every timed tag ends. Freeform cannot set durations until a time system exists.
 
 **Combat starts** after an allowed hostile action, or when any hostile creature qualifies to take
 part. Out of combat, movement stops at the first square where combat would start (ADR 0029).

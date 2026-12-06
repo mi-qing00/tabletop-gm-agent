@@ -17,7 +17,7 @@
     },
     "TagDef": {
       "additionalProperties": false,
-      "description": "A tag's definition in tags.yaml.\n\nDesign: tags carry rules, so each fact is stated once (ADR 0012).\n\nAttributes:\n    description: Shown to agents.\n    categories: Labels such as \"hostile\".\n    grants_policy: Policies every entity with this tag gets.\n    check_modifier: A circumstance applied by procedures.",
+      "description": "A tag's definition in tags.yaml.\n\nDesign: tags carry rules, so each fact is stated once (ADR 0012).\n\nAttributes:\n    description: Shown to agents.\n    categories: Labels such as \"harmful\".\n    grants_policy: Policies every entity with this tag gets.\n    check_modifier: A circumstance applied by procedures.",
       "properties": {
         "categories": {
           "items": {

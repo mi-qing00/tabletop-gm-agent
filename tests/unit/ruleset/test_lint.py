@@ -25,10 +25,14 @@ def test_a_misspelt_tag_is_reported_with_its_file(tmp_path):
 
 def test_an_unknown_relation_target_is_reported(tmp_path):
     content = copy_content(tmp_path)
-    square = content / "worlds/thornfield/entities/square.yaml"
-    square.unlink()
+    # Design: a placement sets `location`, so the parent relation is the
+    # one a content file still declares (ADR 0031).
+    town = content / "worlds/thornfield/entities/thornfield.yaml"
+    town.unlink()
     problems = lint(content)
-    assert any("points to unknown entity 'loc.square'" in p for p in problems)
+    assert any(
+        "points to unknown entity 'loc.thornfield'" in p for p in problems
+    )
 
 
 def test_the_command_exits_non_zero_on_problems(tmp_path, capsys):
@@ -46,3 +50,15 @@ def test_a_duplicate_key_in_content_is_reported(tmp_path):
     [problem] = lint(content)
 
     assert "odo.yaml" in problem and "'name' appears twice" in problem
+
+
+def test_a_taken_copy_id_in_content_is_reported_naming_the_file(tmp_path):
+    content = copy_content(tmp_path)
+    cave = content / "worlds/thornfield/entities/cave.yaml"
+    cave.write_text(
+        cave.read_text().replace("id: npc.goblin", "id: npc.odo")
+    )
+
+    [problem] = lint(content)
+
+    assert "cave.yaml: layout[1] id 'npc.odo' is already taken" in problem

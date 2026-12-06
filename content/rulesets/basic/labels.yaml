@@ -1,15 +1,20 @@
 # Label sets: the words models choose and read. The numbers behind them stay
 # here and are never shown to a model (ADR 0001).
 #
-# Inbound sets (labels models choose) give each label a `modifier`, added to
-# a check's difficulty. Within a set, labels are listed in scale order.
-#
-# Outbound sets (labels models read) give each label an inclusive `min` and
-# `max`, highest first, with no gaps or overlaps. A missing `max` on the
-# first label or `min` on the last leaves that end open. With
-# `measure: percent`, the value is a percentage of a maximum, rounded up, so
-# only exactly 0 is 0%.
-circumstance:
+# Every set declares its `type` (ADR 0001 amendment):
+#   choice:   a model chooses a label from a menu; each label has a
+#             `modifier`. Labels are listed in scale order.
+#   range:    the engine computes a label from a number; each label has an
+#             inclusive `min` and `max`, highest first, with no gaps or
+#             overlaps. A missing `max` on the first label or `min` on the
+#             last leaves that end open. With `measure: percent`, the value
+#             is a percentage of a maximum, rounded up, so only exactly 0
+#             is 0%.
+#   category: the engine assigns a label by name; a label may have a
+#             `modifier`.
+# A modifier is the number a label adds; each set's comment says to what.
+circumstance:  # modifier: added to a check's difficulty
+  type: choice
   labels:
     favourable:
       description: "the situation helps: good tools, time, leverage or goodwill"
@@ -20,7 +25,8 @@ circumstance:
     desperate:
       description: "the situation works against the actor: haste, danger, poor odds"
       modifier: 5
-attitude:
+attitude:  # modifier: added to a check's difficulty
+  type: choice
   labels:
     hostile:
       description: "wants the other harmed or gone; may attack"
@@ -38,6 +44,7 @@ attitude:
       description: "devoted for now; will not act against the other"
       modifier: -5
 health:
+  type: range
   measure: percent  # of max hp
   labels:
     healthy:
@@ -60,6 +67,7 @@ health:
       min: 0
       max: 0
 margin:
+  type: range
   measure: value  # total minus difficulty
   labels:
     easily:
@@ -81,6 +89,7 @@ margin:
       description: "never came close"
       max: -10
 blow:
+  type: range
   measure: percent  # damage, of the target's max hp
   labels:
     heavy:
@@ -94,3 +103,41 @@ blow:
       description: "a glancing hit"
       min: 0
       max: 24
+distance:
+  type: range
+  measure: value  # feet between two entities in one location (ADR 0028)
+  labels:
+    distant:
+      description: "a long way off, beyond shouting range"
+      min: 121
+    far:
+      description: "across the room or down the road"
+      min: 31
+      max: 120
+    near:
+      description: "a few strides away"
+      min: 6
+      max: 30
+    engaged:
+      description: "within arm's reach"
+      min: 0
+      max: 5
+cover:  # modifier: added to the target's AC for an attack (ADR 0029)
+  type: category
+  labels:
+    none:
+      description: "nothing in the way"
+      modifier: 0
+    half:
+      description: "partly behind something: a low wall, a crate"
+      modifier: 2
+    three_quarters:
+      description: "mostly behind something: an arrow slit, a thick trunk"
+      modifier: 5
+visibility:
+  type: category
+  labels:
+    visible:
+      description: "in plain view"
+    out_of_sight:
+      description: "hidden behind a wall or obstacle"

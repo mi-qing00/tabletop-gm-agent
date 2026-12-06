@@ -20,7 +20,7 @@ dev = [
 ]
 
 [project.scripts]
-gm-lint = "tabletop_gm.ruleset.lint:main"
+gm-lint = "tabletop_gm.registry_lint:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -65,9 +65,8 @@ root_package = "tabletop_gm"
 name = "Engine layers point one way"
 type = "layers"
 layers = [
-    "tabletop_gm.turn",
-    "tabletop_gm.engine",
-    "tabletop_gm.behaviours",
+    "tabletop_gm.pipeline",
+    "tabletop_gm.engine | tabletop_gm.behaviours",
     "tabletop_gm.procedures | tabletop_gm.consequences | tabletop_gm.validate",
     "tabletop_gm.effects",
     "tabletop_gm.ruleset",
@@ -86,5 +85,6 @@ source_modules = [
     "tabletop_gm.validate",
     "tabletop_gm.behaviours",
     "tabletop_gm.engine",
+    "tabletop_gm.registry_lint",
 ]
 forbidden_modules = ["tabletop_gm.agents"]

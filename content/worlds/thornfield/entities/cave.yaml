@@ -1,6 +1,11 @@
 id: loc.cave
-kind: location
+type: location
 name: the cave
 notes: ["Low and dark; it smells of smoke and stolen bacon."]
+relations: {parent: loc.thornfield}
+size: [60, 40]
 exits:
-  west: {to: loc.gate_road}
+  west: {to: loc.gate_road, at: [0, 20]}
+layout:
+  - {template: tpl.pillar, at: [25, 15]}
+  - {template: tpl.goblin, at: [50, 20], id: npc.goblin}

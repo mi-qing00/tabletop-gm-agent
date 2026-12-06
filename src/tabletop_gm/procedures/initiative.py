@@ -2,12 +2,13 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.core.outcome import Total, WorkingLine
-from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.core.context import CommandContext
+from tabletop_gm.core.resolution import Total, WorkingLine
+from tabletop_gm.ruleset.modes import ORDERS, Ordered
 from tabletop_gm.ruleset.stats import ability_mod
 
 INITIATIVE = "initiative"
-"""The kind of event that records the initiative rolls."""
+"""The type of event that records the initiative rolls."""
 DEXTERITY = "dex"
 _AVERAGE_SCORE = 10
 
@@ -28,16 +29,18 @@ class InitiativeRoll(BaseModel):
     dex: int
 
 
-def roll_initiative(ctx: EffectContext, combatants: list[str]) -> list[str]:
+def roll_initiative(
+    ctx: CommandContext, combatants: list[str]
+) -> list[InitiativeRoll]:
     """Rolls initiative and records it as an event.
 
     Args:
-        ctx: The turn's context; supplies the dice.
+        ctx: The command context; supplies the dice.
         combatants: Ids of everyone in the fight, rolled in sorted order so
             the same seed gives the same rolls.
 
     Returns:
-        The ids in turn order: highest total first, ties broken by the
+        The rolls in turn order: highest total first, ties broken by the
         higher dexterity score, then by id (ADR 0024).
     """
     rolls: list[InitiativeRoll] = []
@@ -56,7 +59,7 @@ def roll_initiative(ctx: EffectContext, combatants: list[str]) -> list[str]:
                 dex=entity.number(DEXTERITY, _AVERAGE_SCORE),
             )
         )
-    rolls.sort(key=lambda r: (-r.total.value, -r.dex, r.entity))
+    rolls.sort(key=turn_key)
     order = [r.entity for r in rolls]
     ctx.record(
         INITIATIVE,
@@ -66,4 +69,35 @@ def roll_initiative(ctx: EffectContext, combatants: list[str]) -> list[str]:
         },
         rolls=[r.total.working[0].value for r in rolls],
     )
-    return order
+    return rolls
+
+
+def turn_key(roll: InitiativeRoll) -> tuple[int, int, str]:
+    """Sorts initiative rolls into turn order (ADR 0024).
+
+    Args:
+        roll: One combatant's roll.
+
+    Returns:
+        A key putting the highest total first, then the higher dexterity
+        score, then the lower id.
+    """
+    return (-roll.total.value, -roll.dex, roll.entity)
+
+
+@ORDERS.register("initiative")
+def initiative(ctx: CommandContext, participants: list[str]) -> Ordered:
+    """Rolls initiative for everyone taking part (ADR 0024).
+
+    Args:
+        ctx: The command context; supplies the dice and records the rolls.
+        participants: Everyone taking part.
+
+    Returns:
+        The participants in initiative order, with their totals.
+    """
+    rolls = roll_initiative(ctx, participants)
+    return Ordered(
+        order=[r.entity for r in rolls],
+        initiative={r.entity: r.total.value for r in rolls},
+    )

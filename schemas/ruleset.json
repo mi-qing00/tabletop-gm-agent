@@ -32,11 +32,29 @@
     }
   },
   "additionalProperties": false,
-  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).",
+  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).\n    default_speed: Feet a character moves in a turn unless its `speed`\n        attribute says otherwise (ADR 0029).\n    default_reach: How close, in feet, a melee attack must be unless\n        the weapon's `reach` says otherwise; also unarmed (ADR 0029).\n    join_distance: How close, in feet, a hostile character that can see\n        a participant must be to take part in a fight (ADR 0024).",
   "properties": {
+    "default_reach": {
+      "exclusiveMinimum": 0,
+      "multipleOf": 5,
+      "title": "Default Reach",
+      "type": "integer"
+    },
+    "default_speed": {
+      "exclusiveMinimum": 0,
+      "multipleOf": 5,
+      "title": "Default Speed",
+      "type": "integer"
+    },
     "id": {
       "title": "Id",
       "type": "string"
+    },
+    "join_distance": {
+      "exclusiveMinimum": 0,
+      "multipleOf": 5,
+      "title": "Join Distance",
+      "type": "integer"
     },
     "proficiency": {
       "items": {
@@ -54,7 +72,10 @@
   "required": [
     "id",
     "version",
-    "proficiency"
+    "proficiency",
+    "default_speed",
+    "default_reach",
+    "join_distance"
   ],
   "title": "RulesetInfo",
   "type": "object"

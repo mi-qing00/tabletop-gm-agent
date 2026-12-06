@@ -2,7 +2,7 @@
   "$defs": {
     "LabelDef": {
       "additionalProperties": false,
-      "description": "One label in labels.yaml.\n\nDesign: the numbers stay in the ruleset; models see only names and\ndescriptions (ADR 0001).\n\nAttributes:\n    description: Shown to models.\n    modifier: For inbound labels: added to a difficulty.\n    min: For outbound labels: the lowest value it covers; None if open.\n    max: For outbound labels: the highest value it covers; None if open.",
+      "description": "One label in labels.yaml.\n\nDesign: the numbers stay in the ruleset; models see only names and\ndescriptions (ADR 0001).\n\nAttributes:\n    description: Shown to models.\n    modifier: For choice and category labels: the number the label\n        adds; the code that reads it decides what it adds to.\n    min: For range labels: the lowest value it covers; None if open.\n    max: For range labels: the highest value it covers; None if open.",
       "properties": {
         "description": {
           "title": "Description",
@@ -53,7 +53,7 @@
     },
     "LabelSet": {
       "additionalProperties": false,
-      "description": "A set of labels: inbound (modifiers) or outbound (ranges).\n\nAttributes:\n    measure: For outbound sets: how values are measured. None for an\n        inbound set.\n    labels: The labels by name, in scale order (outbound: highest\n        first).",
+      "description": "A set of labels of one type.\n\nAttributes:\n    type: How its labels are picked.\n    measure: For range sets: how values are measured.\n    labels: The labels by name, in scale order (range sets: highest\n        first).",
       "properties": {
         "labels": {
           "additionalProperties": {
@@ -73,16 +73,30 @@
             }
           ],
           "default": null
+        },
+        "type": {
+          "$ref": "#/$defs/LabelType"
         }
       },
       "required": [
+        "type",
         "labels"
       ],
       "title": "LabelSet",
       "type": "object"
     },
+    "LabelType": {
+      "description": "How a label in a set is picked (ADR 0001 amendment).",
+      "enum": [
+        "choice",
+        "range",
+        "category"
+      ],
+      "title": "LabelType",
+      "type": "string"
+    },
     "Measure": {
-      "description": "What an outbound set's ranges are measured in.",
+      "description": "What a range set's ranges are measured in.",
       "enum": [
         "value",
         "percent"

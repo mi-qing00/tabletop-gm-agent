@@ -1,4 +1,4 @@
-"""Golden replays: record a scenario's actions, rolls and events, then
+"""Golden replays: record a scenario's commands, rolls and events, then
 check a fresh run reproduces every event (ADR 0005, 0006).
 
     uv run python -m tests.replay.golden      # re-record every scenario
@@ -78,7 +78,7 @@ def first_difference(path: Path) -> str | None:
     for index, (old, new) in enumerate(zip(recorded, replayed, strict=False)):
         if old != new:
             return (
-                f"{path.name}: event {index} ({old['id']} {old['kind']}) "
+                f"{path.name}: event {index} ({old['id']} {old['type']}) "
                 f"differs:\n  recorded {old}\n  replayed {new}"
             )
     if len(recorded) != len(replayed):

@@ -1,9 +1,0 @@
-# Close one range band on someone or something here (ADR 0011).
-name: walk
-description: "move closer to someone or something here"
-cost: move
-params: {actor: character, toward: entity}
-tree:
-  kind: effect
-  effect: move
-  params: {mover: {param: actor}, toward: {param: toward}}

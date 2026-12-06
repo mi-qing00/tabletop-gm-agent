@@ -5,11 +5,16 @@ from tests.unit.ruleset.helpers import character, ruleset, world
 
 
 def item(item_id: str = "item.sword", **fields: object) -> dict:
-    return {"id": item_id, "kind": "item", "name": item_id, **fields}
+    return {"id": item_id, "type": "item", "name": item_id, **fields}
 
 
 def room(location_id: str = "loc.room") -> dict:
-    return {"id": location_id, "kind": "location", "name": location_id}
+    return {
+        "id": location_id,
+        "type": "location",
+        "name": location_id,
+        "size": [20, 20],
+    }
 
 
 def test_an_item_held_once_is_clean():
@@ -21,14 +26,14 @@ def test_an_item_held_once_is_clean():
 
 
 def test_an_item_on_the_ground_is_clean():
-    sword = item(relations={"location": "loc.room"})
+    sword = item(relations={"location": "loc.room"}, position=[5, 5])
 
     assert problems_in(ruleset(), world(character(), sword, room())) == []
 
 
 def test_an_item_both_held_and_on_the_ground_is_an_error():
     hero = character(inventory=["item.sword"])
-    sword = item(relations={"location": "loc.room"})
+    sword = item(relations={"location": "loc.room"}, position=[5, 5])
 
     [problem] = problems_in(ruleset(), world(hero, sword, room()))
 
@@ -62,7 +67,7 @@ def test_an_inventory_entry_must_be_an_item():
 
 def test_wielding_an_item_not_carried_is_an_error():
     hero = character(relations={"wielding": "item.sword"})
-    sword = item(relations={"location": "loc.room"})
+    sword = item(relations={"location": "loc.room"}, position=[5, 5])
 
     [problem] = problems_in(ruleset(), world(hero, sword, room()))
 

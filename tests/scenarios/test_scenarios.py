@@ -4,11 +4,16 @@ Design: this is the only test that reads content/ to play it; unit tests
 build small states in code (M2 plan).
 """
 
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
 
 from tabletop_gm.core.entity import DEFEATED, WIELDING
+from tabletop_gm.core.space.distance import feet_between
+from tabletop_gm.core.space.grid import Grid
+from tabletop_gm.procedures.participation import would_start_combat
+from tabletop_gm.procedures.turns import COMBAT_START
 from tests.scenarios.runner import load_scenario, play
 
 HERE = Path(__file__).parent
@@ -58,16 +63,54 @@ def test_the_adventure_ends_as_expected(v5):
             assert state.get(entity_id).attributes[name] == value
     for entity_id, location in expect["location"].items():
         assert state.location_of(entity_id) == location
-    assert state.combat == expect["combat"]
+    assert state.turn_order is not None
+    assert state.turn_order.mode == expect["mode"]
+
+
+CAVE_WALK = 7
+"""The step that walks toward the goblin in the cave, out of combat."""
+
+
+def test_the_cave_walk_bends_round_the_pillar_and_stops_when_seen(v5):
+    scenario, played = v5
+    assert scenario.steps[CAVE_WALK].args == {"toward": "npc.goblin"}
+    walk = played.steps[CAVE_WALK]
+    [move] = [e for e in walk.events if e.type == "effect.move"]
+    squares = [tuple(move.data["start"])]
+    squares += [tuple(square) for square in move.data["path"]]
+    steps = {(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(squares)}
+    state, engine = walk.state, played.engine
+    grid = Grid.build(state, "loc.cave")
+    goblin = state.get("npc.goblin").position
+
+    # It bends: more than one direction, never through the pillar.
+    assert len(steps) > 1
+    assert not set(squares) & grid.movement_blocked
+    # It stops on the first square where the goblin would join.
+    assert move.data["stopped_short"] is True
+    assert would_start_combat(
+        state, engine.ruleset, grid, "pc.traveler", squares[-1]
+    )
+    assert not any(
+        would_start_combat(state, engine.ruleset, grid, "pc.traveler", sq)
+        for sq in squares[:-1]
+    )
+    assert feet_between(squares[-1], goblin) <= engine.ruleset.join_distance
+    # Combat starts there.
+    assert COMBAT_START in [e.type for e in walk.events]
+    assert walk.turn.mode == "combat"
 
 
 def test_the_goblin_took_its_turn(v5):
     _, played = v5
-    goblin_outcomes = [
-        o for r in played.results for o in r.outcomes if o.actor == "npc.goblin"
+    goblin_resolutions = [
+        o
+        for r in played.results
+        for o in r.resolutions
+        if o.actor == "npc.goblin"
     ]
 
-    assert goblin_outcomes, "the goblin never acted"
+    assert goblin_resolutions, "the goblin never acted"
 
 
 def test_the_same_seed_plays_the_same_game():
@@ -79,3 +122,14 @@ def test_the_same_seed_plays_the_same_game():
     assert [r.events for r in first.results] == [
         r.events for r in second.results
     ]
+
+
+def test_event_ids_are_unique_and_increase_across_the_game(v5):
+    _, played = v5
+    numbers = [
+        int(event.id.removeprefix("e"))
+        for result in played.results
+        for event in result.events
+    ]
+
+    assert numbers == list(range(1, len(numbers) + 1))

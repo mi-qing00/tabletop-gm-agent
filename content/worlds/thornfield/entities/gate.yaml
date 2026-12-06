@@ -1,6 +1,5 @@
 id: feat.gate
-kind: feature
+type: feature
 name: the eastern gate
 attributes: {open: false}
 notes: ["Heavy timber on iron hinges, barred from this side."]
-relations: {location: loc.gate_road}

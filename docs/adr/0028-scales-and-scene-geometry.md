@@ -1,6 +1,6 @@
 # 0028. Space at three scales; scenes have geometry
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0031 (`area`, `terrain`, positions) and ADR 0030 (site and scene)
 - Date: 2026-12-05
 - Supersedes: the range-band part of ADR 0011
 
@@ -28,7 +28,8 @@ line of sight (a pillar, a door, cover).
 
 - A location names its site with a `parent` relation. A location that is a parent is a site: it
   has no `area`, and nothing stands in it directly.
-- Only scenes have geometry, positions and combat. A scene is at most 300 ft on each side.
+- Only scenes have geometry, positions and combat. Every scene has an `area`; a scene is at most
+  300 ft on each side.
 
 **Geometry is a hidden 5-ft grid.** Authors write feet; every coordinate and size is a multiple
 of 5, and the engine works with whole numbers only. Axes: `x` grows east and `y` grows south;

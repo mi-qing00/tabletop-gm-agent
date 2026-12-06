@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "Cost": {
+      "description": "What a command spends in a turn with a budget.",
+      "enum": [
+        "move",
+        "action",
+        "free"
+      ],
+      "title": "Cost",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    tree: The effect-tree template, with binding terms as values.",
+  "properties": {
+    "cost": {
+      "$ref": "#/$defs/Cost"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "ends_turn": {
+      "default": false,
+      "title": "Ends Turn",
+      "type": "boolean"
+    },
+    "grants_move": {
+      "default": false,
+      "title": "Grants Move",
+      "type": "boolean"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": {
+        "enum": [
+          "character",
+          "item",
+          "location",
+          "feature",
+          "entity",
+          "text"
+        ],
+        "type": "string"
+      },
+      "minProperties": 1,
+      "title": "Params",
+      "type": "object"
+    },
+    "tree": {
+      "additionalProperties": true,
+      "title": "Tree",
+      "type": "object"
+    }
+  },
+  "required": [
+    "name",
+    "description",
+    "cost",
+    "params",
+    "tree"
+  ],
+  "title": "CommandFile",
+  "type": "object"
+}

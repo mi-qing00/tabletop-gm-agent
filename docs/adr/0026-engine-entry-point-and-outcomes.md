@@ -1,6 +1,6 @@
 # 0026. One engine entry point; outcomes as a contract
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0030 (names) and ADR 0032 (`next_turn`)
 - Date: 2026-12-05
 
 ## Context

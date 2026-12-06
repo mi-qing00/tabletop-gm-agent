@@ -1,6 +1,11 @@
 id: loc.square
-kind: location
+type: location
 name: the village square
 notes: ["Muddy, quiet, doors barred since the raids began."]
+relations: {parent: loc.thornfield}
+size: [80, 80]
 exits:
-  east: {to: loc.gate_road}
+  east: {to: loc.gate_road, at: [75, 40]}
+layout:
+  - {entity: pc.traveler, at: [10, 40]}
+  - {entity: npc.odo, at: [25, 40]}  # 15 ft away

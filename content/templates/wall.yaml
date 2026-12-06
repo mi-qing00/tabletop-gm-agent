@@ -1,0 +1,7 @@
+# A section of wall. Placements set its `size` to shape irregular rooms
+# inside a location's box (ADR 0031).
+id: tpl.wall
+type: feature
+name: a wall
+size: [5, 5]
+blocks: {movement: true, sight: true}

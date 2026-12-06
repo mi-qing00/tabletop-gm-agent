@@ -1,0 +1,7 @@
+# Turn someone down. Only GM characters' menus list it; the engine only
+# records it, for the narrator (ADR 0033).
+name: refuse
+description: "turn someone down"
+cost: free
+params: {actor: character, target: character}
+tree: {type: sequence, steps: []}

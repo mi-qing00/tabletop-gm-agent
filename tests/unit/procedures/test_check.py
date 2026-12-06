@@ -2,12 +2,12 @@ import pytest
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import LOCATION
-from tabletop_gm.core.outcome import Verdict
+from tabletop_gm.core.resolution import Verdict
 from tabletop_gm.effects.interpreter import (
     RESOLUTION,
     RESOLUTION_SETTLED,
     TreeRefused,
-    outcomes_in,
+    resolutions_in,
     run,
 )
 from tabletop_gm.effects.tree import parse_tree
@@ -43,34 +43,34 @@ def state(strength: int = 10):
 def check(dice: Dice, strength: int = 10, **params):
     ctx = context(state(strength), dice)
     run(parse_tree(resolve("check", actor="pc.hero", **params)), ctx)
-    [outcome] = outcomes_in(ctx)
-    return outcome, ctx
+    [resolution] = resolutions_in(ctx)
+    return resolution, ctx
 
 
 def test_a_natural_20_always_succeeds():
     # str 1 (-5) + proficiency 2 + 20 = 17 against desperate 20.
-    outcome, _ = check(
+    resolution, _ = check(
         Dice(replay=[20]),
         strength=1,
         skill="athletics",
         circumstance="desperate",
     )
 
-    assert outcome.working.roll.value < outcome.working.difficulty.value
-    assert (outcome.outcome, outcome.critical) == (Verdict.SUCCESS, True)
+    assert resolution.working.roll.value < resolution.working.difficulty.value
+    assert (resolution.verdict, resolution.critical) == (Verdict.SUCCESS, True)
 
 
 def test_a_natural_1_always_fails():
     # str 30 (+10) + proficiency 2 + 1 = 13 against favourable 10.
-    outcome, _ = check(
+    resolution, _ = check(
         Dice(replay=[1]),
         strength=30,
         skill="athletics",
         circumstance="favourable",
     )
 
-    assert outcome.working.roll.value >= outcome.working.difficulty.value
-    assert (outcome.outcome, outcome.critical) == (Verdict.FAILURE, True)
+    assert resolution.working.roll.value >= resolution.working.difficulty.value
+    assert (resolution.verdict, resolution.critical) == (Verdict.FAILURE, True)
 
 
 @pytest.mark.parametrize(
@@ -79,10 +79,10 @@ def test_a_natural_1_always_fails():
 )
 def test_an_unopposed_check_meets_the_base_difficulty(face, verdict, margin):
     # d20 + str 0 + proficiency 2 against standard 15.
-    outcome, _ = check(Dice(replay=[face]), skill="athletics")
+    resolution, _ = check(Dice(replay=[face]), skill="athletics")
 
-    assert outcome.working.difficulty.value == 15
-    assert (outcome.outcome, outcome.critical, outcome.margin) == (
+    assert resolution.working.difficulty.value == 15
+    assert (resolution.verdict, resolution.critical, resolution.margin) == (
         verdict,
         False,
         margin,
@@ -90,7 +90,7 @@ def test_an_unopposed_check_meets_the_base_difficulty(face, verdict, margin):
 
 
 def test_an_opposed_check_reads_the_target():
-    outcome, _ = check(
+    resolution, _ = check(
         Dice(replay=[10]),
         skill="persuasion",
         target="npc.odo",
@@ -98,7 +98,8 @@ def test_an_opposed_check_reads_the_target():
     )
 
     assert [
-        (line.term, line.value) for line in outcome.working.difficulty.working
+        (line.term, line.value)
+        for line in resolution.working.difficulty.working
     ] == [
         ("const", 10),
         ("wis mod (target)", 2),
@@ -110,7 +111,7 @@ def test_an_opposed_check_reads_the_target():
 def test_the_resolution_event_working_matches_its_total():
     _, ctx = check(Dice(replay=[11]), skill="athletics")
 
-    [event] = [e for e in ctx.events if e.kind == RESOLUTION]
+    [event] = [e for e in ctx.events if e.type == RESOLUTION]
     roll = event.data["working"]["roll"]
     assert sum(line["value"] for line in roll["working"]) == roll["value"] == 13
     assert event.rolls == [11]
@@ -139,7 +140,7 @@ def test_a_missing_critical_branch_runs_the_normal_branch(face, hp):
     assert ctx.state.get("npc.odo").number("hp") == hp
 
 
-def test_branch_effects_join_the_outcome_with_health_labels():
+def test_branch_effects_join_the_resolution_with_health_labels():
     tree = resolve(
         "check", on_success=damage_odo(8), actor="pc.hero", skill="athletics"
     )
@@ -147,15 +148,15 @@ def test_branch_effects_join_the_outcome_with_health_labels():
 
     run(parse_tree(tree), ctx)
 
-    [outcome] = outcomes_in(ctx)
-    assert [r.effect for r in outcome.effects] == ["damage"]
-    assert outcome.health["npc.odo"].model_dump() == {
+    [resolution] = resolutions_in(ctx)
+    assert [r.effect for r in resolution.effects] == ["damage"]
+    assert resolution.health["npc.odo"].model_dump() == {
         "before": "up",
         "after": "defeated",
     }
     resolution, damage, settled = ctx.events
     assert damage.caused_by == resolution.id
-    assert settled.kind == RESOLUTION_SETTLED
+    assert settled.type == RESOLUTION_SETTLED
     assert settled.data["resolution_id"] == resolution.id
     assert settled.data["effect_events"] == [damage.id]
 

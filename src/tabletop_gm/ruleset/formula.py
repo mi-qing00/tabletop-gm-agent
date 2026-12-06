@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, cast
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
 from tabletop_gm.core.entity import Entity
-from tabletop_gm.core.outcome import Total, WorkingLine
+from tabletop_gm.core.resolution import Total, WorkingLine
 from tabletop_gm.ruleset.stats import (
     ability_mod,
     proficiency_bonus,
@@ -87,7 +87,7 @@ class TableBody(_Body):
     """The body of `table`: a label set looked up by a bound value.
 
     Attributes:
-        set: An inbound label set, e.g. "attitude".
+        set: A choice label set, e.g. "attitude".
         key: Where the label comes from.
     """
 
@@ -125,16 +125,16 @@ class Table(_Body):
     table: TableBody
 
 
-_KINDS = ("const", "ability_mod", "skill_bonus", "proficiency", "table")
+_TYPES = ("const", "ability_mod", "skill_bonus", "proficiency", "table")
 
 
-def _kind_of(data: object) -> str | None:
+def _type_of(data: object) -> str | None:
     if isinstance(data, dict):
         keys = [str(key) for key in cast(dict[object, object], data)]
         return keys[0] if len(keys) == 1 else None
-    for kind in _KINDS:
-        if hasattr(data, kind):
-            return kind
+    for part in _TYPES:
+        if hasattr(data, part):
+            return part
     return None
 
 
@@ -144,7 +144,7 @@ Term = Annotated[
     | Annotated[SkillBonus, Tag("skill_bonus")]
     | Annotated[Proficiency, Tag("proficiency")]
     | Annotated[Table, Tag("table")],
-    Discriminator(_kind_of),
+    Discriminator(_type_of),
 ]
 """One term of a formula."""
 
@@ -170,7 +170,7 @@ class Bindings:
 
     Attributes:
         actor: Who acts.
-        target: Who the action is against, if anyone.
+        target: Who the command is against, if anyone.
         inputs: Named values from the caller, e.g. a circumstance label.
     """
 
@@ -255,7 +255,7 @@ def _line(
             return WorkingLine(term=f"proficiency ({body.of})", value=value)
         case Table(table=body):
             label, whose = _label(body.key, bindings)
-            value = translator.to_number(body.set, label)
+            value = translator.modifier(body.set, label)
             return WorkingLine(term=f"{body.set} {label}{whose}", value=value)
 
 

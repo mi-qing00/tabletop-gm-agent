@@ -193,7 +193,7 @@
     },
     "TableBody": {
       "additionalProperties": false,
-      "description": "The body of `table`: a label set looked up by a bound value.\n\nAttributes:\n    set: An inbound label set, e.g. \"attitude\".\n    key: Where the label comes from.",
+      "description": "The body of `table`: a label set looked up by a bound value.\n\nAttributes:\n    set: A choice label set, e.g. \"attitude\".\n    key: Where the label comes from.",
       "properties": {
         "key": {
           "anyOf": [

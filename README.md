@@ -4,16 +4,18 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: the engine works (milestone 2). Given an actor and an authored action, `Engine.act`
-> resolves it completely (rolls, rules, state changes, outcome labels) with no model involved,
-> and `Engine.next_turn` plays scripted creature turns in combat. A scenario test plays the whole
+> Status: the engine works on a grid (milestone 2.5). Given an actor and a command, `Engine.execute` resolves it
+> completely (rolls, rules, state changes, resolution labels) with no model involved. The engine
+> keeps the turn order (`whose_turn`, `end_turn`); a small loop in the pipeline asks each
+> character's controller, such as a scripted behaviour, what to do. GM characters are limited to
+> their menus, and triggers give them reaction turns. A scenario test plays the whole
 > v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
-> turn pipeline come next (see the milestones below).
+> pipeline come next (see the milestones below).
 
 ## Design in one picture
 
 ```text
-player input -> interpreter -> authored action fits? -- yes --> authored effect tree --+
+player input -> interpreter -> command fits? ---------- yes --> authored effect tree --+
                                          | no                                         |
                                          v                                            v
                                     adjudicator (chooses labels) ----------------> validator
@@ -29,7 +31,8 @@ player input -> interpreter -> authored action fits? -- yes --> authored effect 
 - **Models choose labels, never numbers.** "desperate" becomes +5 difficulty through the ruleset;
   "near_death" is what the narrator reads instead of "1/7 hp".
 - **Stakes before dice.** A ruling commits to its success and failure consequences before the roll.
-- **One transaction per turn.** Effects change a working copy; the turn commits or rolls back whole.
+- **One transaction per command.** Effects change a working copy; the command commits or rolls
+  back whole.
 - **Deterministic.** Only `core/dice.py` makes random numbers, every roll is recorded, and a saved
   game replays exactly.
 
@@ -39,28 +42,35 @@ Decisions and their reasons are in [`docs/adr/`](docs/adr/).
 
 ```text
 src/tabletop_gm/
-  core/           frozen entities (exits, inventories), state (range bands, combat),
-                  conditions, ids and IdFactory, dice and dice notation, events, context,
-                  outcome records, per-turn transaction, the Registry class
+  core/           frozen entities (exits, inventories), state, the turn order and budget,
+                  space (geometry, layouts, the grid, paths, sight, distance),
+                  requirements, ids and IdFactory, dice and dice notation, events, command
+                  context, resolution records, command transaction, the Registry class
   ruleset/        content schemas and loader, strict YAML loader, exported JSON Schemas,
-                  translation layer (labels <-> numbers), formulas, stats, authored
-                  actions and bindings, linter rules
+                  translation layer (labels <-> numbers), formulas, stats, commands
+                  and bindings, layouts (template copies), modes (turn order strategies),
+                  linter rules
   effects/        effect primitives (move, damage, pay, transfer, wield, tags,
                   set_attribute) + registry, typed effect trees with Resolve,
-                  interpreter, action instantiation
-  procedures/     automatic, check, attack, initiative, combat start and end rules
-  behaviours/     scripted creature turns in combat (aggressive)
-  engine.py       Engine.act and Engine.next_turn: the one way an action runs
+                  interpreter, command instantiation
+  procedures/     automatic, check, attack, turns, rounds and mode changes,
+                  initiative, who takes part in a fight, triggers and reactions
+  behaviours/     scripted choices for GM characters (aggressive)
+  engine.py       whose_turn, execute and end_turn: the one way a command runs
+  registry_lint.py  gm-lint's checks of names against the filled registries
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
   context/        compact label-only views for each role
-  turn/           the turn pipeline
+  pipeline/       controllers and the turn loop; the per-message pipeline (M4)
   observe/        event log storage, decision records, trace viewer
 content/
   rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their
-                      rules), label sets with their numbers, difficulty formulas, actions/
-  worlds/thornfield/  world.yaml, starting bands, one YAML file per entity and location
+                      rules), label sets with their numbers, difficulty formulas, modes,
+                      commands/
+  templates/          shared templates (tpl.*) that layouts place any number of times
+  worlds/thornfield/  world.yaml, one YAML file per entity and location;
+                      each location's layout places its templates and entities
 schemas/          JSON Schema of every content file, for editors
 tests/            unit tests, architecture tests (determinism, layering), scenarios
                   (whole adventures through the engine), golden replays
@@ -104,9 +114,9 @@ Red Hat YAML extension) and map the schemas to the files, for example in `.vscod
   "yaml.schemas": {
     "schemas/entity.json": "content/worlds/*/entities/*.yaml",
     "schemas/world.json": "content/worlds/*/world.yaml",
-    "schemas/bands.json": "content/worlds/*/bands.yaml",
     "schemas/policies.json": "content/worlds/*/policies.yaml",
     "schemas/ruleset.json": "content/rulesets/*/ruleset.yaml",
+    "schemas/modes.json": "content/rulesets/*/modes.yaml",
     "schemas/abilities.json": "content/rulesets/*/abilities.yaml",
     "schemas/tags.json": "content/rulesets/*/tags.yaml",
     "schemas/labels.json": "content/rulesets/*/labels.yaml"
@@ -126,8 +136,8 @@ class Heal(Effect[HealParams]):
 ```
 
 Entities are frozen: `apply` returns changed copies (`entity.with_attributes(hp=3)`) and the
-interpreter swaps them into the turn's working state. A tree runs it as
-`{"kind": "effect", "effect": "heal", "params": {...}}`.
+interpreter swaps them into the command's working state. A tree runs it as
+`{"type": "effect", "effect": "heal", "params": {...}}`.
 
 Import it in `effects/__init__.py` and add `tests/unit/effects/test_heal.py`. Its parameter
 schema is exported automatically for prompts and docs.
@@ -137,11 +147,14 @@ schema is exported automatically for prompts and docs.
 1. Skeleton: core, effect registry, content linter, CI, ADRs ✓
 2. Foundation hardening ([plan](docs/plan/m1.5-foundation.md)) ✓
 3. Engine: effects, procedures (`automatic`, `check`, `attack`), the translation layer, combat
-   turns, authored actions and `Engine.act` ([plan](docs/plan/m2-engine.md)) ✓
-4. Agents, consequences and the adjudicator ← **next**
-5. Narrator on labels, decision records, replay from stored rulings, a playable CLI
-6. More procedures (`contest`, `save`, `progress`) and precedents
-7. World expansion (`introduce`) and tooling
+   turns, commands and `Engine.execute` ([plan](docs/plan/m2-engine.md)) ✓
+4. Space: positions, paths, sight, templates and layouts, modes and the turn loop, menus and
+   triggers ([plan](docs/plan/m2.5-space.md)) ✓; routes between locations and the grid renderer
+   come after M3
+5. Agents, consequences and the adjudicator ← **next**
+6. Narrator on labels, decision records, replay from stored rulings, a playable CLI
+7. More procedures (`contest`, `save`, `progress`) and precedents
+8. World expansion (`introduce`) and tooling
 
 Contributors (people and Claude Code): read [`CLAUDE.md`](CLAUDE.md) and
 [`CONTRIBUTING.md`](CONTRIBUTING.md) first.

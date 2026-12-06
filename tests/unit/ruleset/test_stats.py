@@ -28,7 +28,7 @@ def hero(**attributes: object) -> Entity:
     return Entity.model_validate(
         {
             "id": "pc.hero",
-            "kind": "character",
+            "type": "character",
             "name": "hero",
             "attributes": {"str": 15, "dex": 8, **attributes},
             "proficiencies": ["athletics"],

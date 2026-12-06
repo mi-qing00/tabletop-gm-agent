@@ -6,10 +6,10 @@ from tabletop_gm.effects.tree import BadTree, Leaf, Sequence, parse_tree
 def test_a_nested_tree_parses_into_typed_nodes():
     tree = parse_tree(
         {
-            "kind": "sequence",
+            "type": "sequence",
             "steps": [
-                {"kind": "effect", "effect": "damage", "params": {"amount": 1}},
-                {"kind": "sequence", "steps": []},
+                {"type": "effect", "effect": "damage", "params": {"amount": 1}},
+                {"type": "sequence", "steps": []},
             ],
         }
     )
@@ -21,10 +21,10 @@ def test_a_nested_tree_parses_into_typed_nodes():
 
 def test_an_unknown_kind_names_the_bad_node():
     data = {
-        "kind": "sequence",
+        "type": "sequence",
         "steps": [
-            {"kind": "effect", "effect": "damage"},
-            {"kind": "sequnce", "steps": []},
+            {"type": "effect", "effect": "damage"},
+            {"type": "sequnce", "steps": []},
         ],
     }
 
@@ -42,4 +42,4 @@ def test_a_node_without_a_kind_is_rejected():
 
 def test_an_unexpected_field_is_rejected():
     with pytest.raises(BadTree, match="target"):
-        parse_tree({"kind": "effect", "effect": "damage", "target": "npc.a"})
+        parse_tree({"type": "effect", "effect": "damage", "target": "npc.a"})

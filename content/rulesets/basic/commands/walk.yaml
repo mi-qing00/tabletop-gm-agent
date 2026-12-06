@@ -1,0 +1,10 @@
+# Walk up to someone or something here, around anything in the way
+# (ADR 0029).
+name: walk
+description: "move closer to someone or something here"
+cost: move
+params: {actor: character, toward: entity}
+tree:
+  type: effect
+  effect: move
+  params: {mover: {param: actor}, toward: {param: toward}}

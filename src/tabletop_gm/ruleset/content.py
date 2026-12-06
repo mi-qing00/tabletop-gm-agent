@@ -3,9 +3,10 @@
 Design: a content error fails at load, never mid-game (ADR 0009).
 """
 
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Self, cast
 
 from pydantic import (
     BaseModel,
@@ -16,15 +17,20 @@ from pydantic import (
     model_validator,
 )
 
-from tabletop_gm.core.entity import LOCATION, Entity, PolicyValue
-from tabletop_gm.core.ids import EntityRef
-from tabletop_gm.core.state import Band, GameState
-from tabletop_gm.ruleset.actions import ActionFile
+from tabletop_gm.core.entity import Entity, PolicyValue
+from tabletop_gm.core.state import GameState
+from tabletop_gm.ruleset.commands import CommandFile
 from tabletop_gm.ruleset.formula import Difficulty
+from tabletop_gm.ruleset.layouts import (
+    LayoutError,
+    is_template_id,
+    place_layouts,
+)
+from tabletop_gm.ruleset.modes import Mode, mode_problems
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
-"""The label set for how favourable an action's circumstances are."""
+"""The label set for how favourable a command's circumstances are."""
 ATTITUDE = "attitude"
 """The label set, in order, for how a character feels about others."""
 
@@ -53,7 +59,7 @@ class TagDef(BaseModel):
 
     Attributes:
         description: Shown to agents.
-        categories: Labels such as "hostile".
+        categories: Labels such as "harmful".
         grants_policy: Policies every entity with this tag gets.
         check_modifier: A circumstance applied by procedures.
     """
@@ -76,9 +82,10 @@ class LabelDef(BaseModel):
 
     Attributes:
         description: Shown to models.
-        modifier: For inbound labels: added to a difficulty.
-        min: For outbound labels: the lowest value it covers; None if open.
-        max: For outbound labels: the highest value it covers; None if open.
+        modifier: For choice and category labels: the number the label
+            adds; the code that reads it decides what it adds to.
+        min: For range labels: the lowest value it covers; None if open.
+        max: For range labels: the highest value it covers; None if open.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -88,14 +95,20 @@ class LabelDef(BaseModel):
     min: int | None = None
     max: int | None = None
 
-    @property
-    def is_inbound(self) -> bool:
-        """Whether this label carries a modifier rather than a range."""
-        return self.modifier is not None
+
+class LabelType(StrEnum):
+    """How a label in a set is picked (ADR 0001 amendment)."""
+
+    CHOICE = "choice"
+    """A model chooses it from a menu; each label has a modifier."""
+    RANGE = "range"
+    """The engine computes it from a number; labels cover ranges."""
+    CATEGORY = "category"
+    """The engine assigns it by name; a label may have a modifier."""
 
 
 class Measure(StrEnum):
-    """What an outbound set's ranges are measured in."""
+    """What a range set's ranges are measured in."""
 
     VALUE = "value"
     PERCENT = "percent"
@@ -103,31 +116,54 @@ class Measure(StrEnum):
 
 
 class LabelSet(BaseModel):
-    """A set of labels: inbound (modifiers) or outbound (ranges).
+    """A set of labels of one type.
 
     Attributes:
-        measure: For outbound sets: how values are measured. None for an
-            inbound set.
-        labels: The labels by name, in scale order (outbound: highest
+        type: How its labels are picked.
+        measure: For range sets: how values are measured.
+        labels: The labels by name, in scale order (range sets: highest
             first).
     """
 
     model_config = ConfigDict(extra="forbid")
 
+    # Design: `type`, not `kind`, though it shadows a builtin: one word
+    # for what an object is (ADR 0030).
+    type: LabelType
     measure: Measure | None = None
     labels: dict[str, LabelDef] = Field(min_length=1)
 
-    @property
-    def is_inbound(self) -> bool:
-        """Whether models choose from this set (it has no measure)."""
-        return self.measure is None
+    def problem(self) -> str | None:
+        """Describes what is wrong with the set for its type, if anything.
+
+        Returns:
+            A sentence, or None if the set is well formed.
+        """
+        if self.type == LabelType.RANGE:
+            if self.measure is None:
+                return "a range set needs a `measure`"
+            return _threshold_problem(self.labels)
+        if self.measure is not None:
+            return f"a {self.type} set has no `measure`"
+        ranged = [
+            n
+            for n, d in self.labels.items()
+            if d.min is not None or d.max is not None
+        ]
+        if ranged:
+            return f"a {self.type} set has no `min` or `max`; {ranged} do"
+        if self.type == LabelType.CHOICE:
+            bare = [n for n, d in self.labels.items() if d.modifier is None]
+            if bare:
+                return f"every label of a choice set needs a modifier; {bare}"
+        return None
 
 
 def _threshold_problem(labels: dict[str, LabelDef]) -> str | None:
-    """Describes a gap, overlap or misordering in outbound ranges."""
+    """Describes a gap, overlap or misordering in a range set."""
     entries = list(labels.items())
     for index, (name, label) in enumerate(entries):
-        if label.is_inbound:
+        if label.modifier is not None:
             return f"label '{name}' has a modifier, not a range"
         is_first, is_last = index == 0, index == len(entries) - 1
         if label.max is None and not is_first:
@@ -186,6 +222,12 @@ class RulesetInfo(BaseModel):
         version: Stamped on events.
         proficiency: The proficiency bonus by level, lowest levels first,
             with no gaps (ADR 0021).
+        default_speed: Feet a character moves in a turn unless its `speed`
+            attribute says otherwise (ADR 0029).
+        default_reach: How close, in feet, a melee attack must be unless
+            the weapon's `reach` says otherwise; also unarmed (ADR 0029).
+        join_distance: How close, in feet, a hostile character that can see
+            a participant must be to take part in a fight (ADR 0024).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -193,6 +235,9 @@ class RulesetInfo(BaseModel):
     id: str
     version: str
     proficiency: list[ProficiencyBand] = Field(min_length=1)
+    default_speed: int = Field(gt=0, multiple_of=5)
+    default_reach: int = Field(gt=0, multiple_of=5)
+    join_distance: int = Field(gt=0, multiple_of=5)
 
     @model_validator(mode="after")
     def _check_levels_contiguous(self) -> Self:
@@ -215,15 +260,15 @@ class RulesetInfo(BaseModel):
         )
 
 
-class LoadedAction(BaseModel):
-    """An authored action plus the file it came from, for error messages.
+class LoadedCommand(BaseModel):
+    """A command plus the file it came from, for error messages.
 
     Attributes:
-        action: The action.
+        command: The command.
         path: Its file.
     """
 
-    action: ActionFile
+    command: CommandFile
     path: Path
 
 
@@ -237,7 +282,8 @@ class Ruleset(RulesetInfo):
         labels: Label sets by name.
         difficulty: The check difficulty formulas, if the ruleset has
             difficulty.yaml.
-        actions: Authored actions by name, from actions/*.yaml.
+        commands: Commands by name, from commands/*.yaml.
+        modes: Turn modes by name, from modes.yaml (ADR 0032).
     """
 
     abilities: list[str]
@@ -245,24 +291,22 @@ class Ruleset(RulesetInfo):
     tags: dict[str, TagDef]
     labels: dict[str, LabelSet] = Field(default_factory=dict[str, LabelSet])
     difficulty: Difficulty | None = None
-    actions: dict[str, LoadedAction] = Field(
-        default_factory=dict[str, LoadedAction]
+    commands: dict[str, LoadedCommand] = Field(
+        default_factory=dict[str, LoadedCommand]
     )
+    modes: dict[str, Mode]
+
+    @model_validator(mode="after")
+    def _check_modes(self) -> Self:
+        problems = mode_problems(self.modes)
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
 
     @model_validator(mode="after")
     def _check_label_sets(self) -> Self:
         for name, label_set in self.labels.items():
-            if label_set.is_inbound:
-                bad = [
-                    n for n, d in label_set.labels.items() if not d.is_inbound
-                ]
-                if bad:
-                    raise ValueError(
-                        f"label set '{name}' has no measure, so every label "
-                        f"needs a modifier; {bad} have none"
-                    )
-                continue
-            problem = _threshold_problem(label_set.labels)
+            problem = label_set.problem()
             if problem is not None:
                 raise ValueError(f"label set '{name}': {problem}")
         return self
@@ -293,24 +337,67 @@ class WorldInfo(BaseModel):
 
 
 class LoadedEntity(BaseModel):
-    """An entity plus the file it came from, so errors can name the file."""
+    """An entity plus the file it came from, so errors can name the file.
+
+    Attributes:
+        entity: The entity, placed if a layout placed it.
+        path: Its own file; for a template copy, the file of the location
+            whose layout made it.
+        placed_by: The location whose layout placed or made it, if any.
+        copy_of: For a template copy, the template's id.
+    """
 
     entity: Entity
     path: Path
+    placed_by: str | None = None
+    copy_of: str | None = None
 
 
-class StartingBand(BaseModel):
-    """One entry of bands.yaml: the band between two entities at the start.
+def _has_key(data: object, key: str) -> bool:
+    """Whether raw YAML is a mapping with this key."""
+    return isinstance(data, dict) and key in cast(dict[str, Any], data)
 
-    Attributes:
-        between: The two entity ids, in any order.
-        band: The range band between them.
+
+def _without_position(schema: dict[str, Any]) -> None:
+    """Leaves `position` out of the file schema shown to editors."""
+    properties = schema.get("properties")
+    if isinstance(properties, dict):
+        cast(dict[str, Any], properties).pop("position", None)
+
+
+class EntityFile(Entity):
+    """A file in a world's entities/ folder.
+
+    Design: a file has no `position`; where things start is the job of
+    their location's layout (ADR 0031).
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(json_schema_extra=_without_position)
 
-    between: tuple[EntityRef, EntityRef]
-    band: Band
+    @model_validator(mode="before")
+    @classmethod
+    def _no_position(cls, data: Any) -> Any:
+        # Any: raw YAML, checked by the fields after this runs.
+        if _has_key(data, "position"):
+            raise ValueError(
+                "an entity file has no `position`; place it in its "
+                "location's `layout` (ADR 0031)"
+            )
+        return data
+
+
+class TemplateFile(EntityFile):
+    """A file in content/templates/ or a world's templates/ folder.
+
+    A reusable entity definition placed by layouts; its id starts with
+    "tpl." (ADR 0031).
+    """
+
+    @model_validator(mode="after")
+    def _template_id(self) -> Self:
+        if not is_template_id(self.id):
+            raise ValueError(f"template id '{self.id}' must start with 'tpl.'")
+        return self
 
 
 class World(BaseModel):
@@ -318,14 +405,17 @@ class World(BaseModel):
 
     Attributes:
         info: Its world.yaml.
-        entities: Its entities and their files.
+        entities: Its entities and their files, after layouts are applied:
+            the unique entities, then the template copies.
+        templates: The templates it may place, by id.
         policies: World default policies from the optional policies.yaml.
-        bands: Starting range bands from the optional bands.yaml.
     """
 
     info: WorldInfo
     entities: list[LoadedEntity]
-    bands: list[StartingBand] = Field(default_factory=list[StartingBand])
+    templates: dict[str, LoadedEntity] = Field(
+        default_factory=dict[str, LoadedEntity]
+    )
     policies: dict[str, PolicyValue] = Field(
         default_factory=dict[str, PolicyValue]
     )
@@ -340,21 +430,25 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
     "tags": TypeAdapter(dict[str, TagDef]),
     "labels": TypeAdapter(dict[str, LabelSet]),
     "difficulty": TypeAdapter(Difficulty),
+    "modes": TypeAdapter(dict[str, Mode]),
 }
 """The model of each file in a ruleset folder, by file name without .yaml."""
 
-ACTION_FILE: TypeAdapter[ActionFile] = TypeAdapter(ActionFile)
-"""The model of each file in a ruleset's actions/ folder."""
-ACTIONS_FOLDER = "actions"
+COMMAND_FILE: TypeAdapter[CommandFile] = TypeAdapter(CommandFile)
+"""The model of each file in a ruleset's commands/ folder."""
+COMMANDS_FOLDER = "commands"
 
 WORLD_FILES: dict[str, TypeAdapter[Any]] = {
     "world": TypeAdapter(WorldInfo),
-    "entity": TypeAdapter(Entity),
-    "bands": TypeAdapter(list[StartingBand]),
+    "entity": TypeAdapter(EntityFile),
+    "template": TypeAdapter(TemplateFile),
     "policies": TypeAdapter(dict[str, PolicyValue]),
 }
 """The model of each file in a world folder. "entity" is any file in
-entities/."""
+entities/, "template" any file in templates/."""
+
+TEMPLATES_FOLDER = "templates"
+"""Where templates live: in content/ for every world, and in a world."""
 
 
 def load_ruleset(folder: Path) -> Ruleset:
@@ -376,21 +470,21 @@ def load_ruleset(folder: Path) -> Ruleset:
             data.update(loaded.model_dump())
         else:
             data[name] = loaded
-    data["actions"] = _load_actions(folder / ACTIONS_FOLDER)
+    data["commands"] = _load_commands(folder / COMMANDS_FOLDER)
     return Ruleset.model_validate(data)
 
 
-def _load_actions(folder: Path) -> dict[str, LoadedAction]:
-    actions: dict[str, LoadedAction] = {}
+def _load_commands(folder: Path) -> dict[str, LoadedCommand]:
+    commands: dict[str, LoadedCommand] = {}
     for path in sorted(folder.glob("*.yaml")):
-        action = validate_file(ACTION_FILE, path)
-        if action.name in actions:
+        command = validate_file(COMMAND_FILE, path)
+        if command.name in commands:
             raise ContentError(
-                f"{path}: action '{action.name}' is already defined in "
-                f"{actions[action.name].path}"
+                f"{path}: command '{command.name}' is already defined in "
+                f"{commands[command.name].path}"
             )
-        actions[action.name] = LoadedAction(action=action, path=path)
-    return actions
+        commands[command.name] = LoadedCommand(command=command, path=path)
+    return commands
 
 
 def validate_file[T](model: TypeAdapter[T], path: Path) -> T:
@@ -413,7 +507,10 @@ def validate_file[T](model: TypeAdapter[T], path: Path) -> T:
 
 
 def load_world(folder: Path) -> World:
-    """Loads a world folder.
+    """Loads a world folder, placing its locations' layouts.
+
+    Templates come from content/templates/ (two levels above the world
+    folder) and from the world's own templates/ folder.
 
     Args:
         folder: For example content/worlds/thornfield.
@@ -422,46 +519,97 @@ def load_world(folder: Path) -> World:
         The validated world.
 
     Raises:
-        ValueError: If a starting band names an unknown entity or two
-            entities in different locations.
+        ContentError: If a file does not match its model, or two templates
+            share an id; names the file.
     """
     info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
-    entities = [
-        LoadedEntity(entity=Entity.model_validate(load_yaml(path)), path=path)
+    files = [
+        (_validated(ENTITY_FILE, path), path)
         for path in sorted((folder / "entities").glob("*.yaml"))
     ]
+    templates = _load_templates(
+        [folder.parent.parent / TEMPLATES_FOLDER, folder / TEMPLATES_FOLDER]
+    )
     world = World.model_validate(
         {
             "info": info,
-            "entities": entities,
+            "entities": apply_layouts(files, templates),
+            "templates": templates,
             "policies": _load_optional(folder / "policies.yaml", {}),
-            "bands": _load_optional(folder / "bands.yaml", []),
         }
     )
-    _check_bands(world, folder / "bands.yaml")
     return world
+
+
+ENTITY_FILE: TypeAdapter[EntityFile] = TypeAdapter(EntityFile)
+TEMPLATE_FILE: TypeAdapter[TemplateFile] = TypeAdapter(TemplateFile)
+
+
+def _validated(model: TypeAdapter[Any], path: Path) -> Entity:
+    """Checks a file against its file model, then loads it as an Entity."""
+    validate_file(model, path)
+    return Entity.model_validate(load_yaml(path))
+
+
+def _load_templates(folders: list[Path]) -> dict[str, LoadedEntity]:
+    templates: dict[str, LoadedEntity] = {}
+    for folder in folders:
+        for path in sorted(folder.glob("*.yaml")):
+            template = _validated(TEMPLATE_FILE, path)
+            if template.id in templates:
+                raise ContentError(
+                    f"{path}: template '{template.id}' is already defined "
+                    f"in {templates[template.id].path}"
+                )
+            templates[template.id] = LoadedEntity(entity=template, path=path)
+    return templates
+
+
+def apply_layouts(
+    files: Sequence[tuple[Entity, Path]], templates: Mapping[str, LoadedEntity]
+) -> list[LoadedEntity]:
+    """Applies the locations' layouts to a world's entity files (ADR 0031).
+
+    Args:
+        files: Each unique entity with its file, in file order.
+        templates: The templates the layouts may copy, by id.
+
+    Returns:
+        The unique entities, placed where a layout puts them, then the
+        template copies; each copy's path is its location's file.
+
+    Raises:
+        ContentError: If a placement can't be made, such as a copy whose
+            `id` is taken; names the location file.
+    """
+    location_files = {entity.id: path for entity, path in reversed(files)}
+    try:
+        placed = place_layouts(
+            [entity for entity, _ in files],
+            {tid: loaded.entity for tid, loaded in templates.items()},
+        )
+    except LayoutError as error:
+        path = location_files[error.location]
+        raise ContentError(f"{path}: {error}") from None
+    paths = [path for _, path in files] + [
+        location_files[p.placed_by]
+        for p in placed[len(files) :]
+        if p.placed_by is not None
+    ]
+    return [
+        LoadedEntity(
+            entity=p.entity,
+            path=path,
+            placed_by=p.placed_by,
+            copy_of=p.copy_of,
+        )
+        for p, path in zip(placed, paths, strict=True)
+    ]
 
 
 def _load_optional(path: Path, default: Any) -> Any:
     # Any: optional files are validated by the caller's schema.
     return load_yaml(path) if path.exists() else default
-
-
-def _check_bands(world: World, path: Path) -> None:
-    locations = {
-        loaded.entity.id: loaded.entity.relations.get(LOCATION)
-        for loaded in world.entities
-    }
-    for entry in world.bands:
-        first, second = entry.between
-        for entity_id in entry.between:
-            if entity_id not in locations:
-                raise ValueError(f"{path}: unknown entity '{entity_id}'")
-        if locations[first] is None or locations[first] != locations[second]:
-            raise ValueError(
-                f"{path}: '{first}' and '{second}' are not in the same "
-                "location, so they have no range band"
-            )
 
 
 def initial_state(world: World) -> GameState:
@@ -471,11 +619,10 @@ def initial_state(world: World) -> GameState:
         world: The loaded world.
 
     Returns:
-        Turn 0, with every entity and the starting range bands.
+        Every entity, before any command; the first command starts
+        freeform play (ADR 0032).
     """
     state = GameState()
     for loaded in world.entities:
         state.add(loaded.entity)
-    for entry in world.bands:
-        state.set_band(*entry.between, entry.band)
     return state

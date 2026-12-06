@@ -1,350 +1,162 @@
 """The engine entry point, on a small state built in code."""
 
-from pathlib import Path
-
 import pytest
 
-from tabletop_gm.behaviours import BEHAVIOURS, Choice
-from tabletop_gm.core.combat import Combat
 from tabletop_gm.core.dice import Dice
-from tabletop_gm.core.entity import DEFEATED, LOCATION, WIELDING, Tag
-from tabletop_gm.core.state import Band
+from tabletop_gm.core.entity import DEFEATED, Tag
 from tabletop_gm.effects.tree import parse_tree
-from tabletop_gm.engine import DECISION, Engine, hostile_targets
-from tabletop_gm.ruleset.actions import ActionFile
-from tabletop_gm.ruleset.content import LoadedAction, TagDef, initial_state
-from tests.unit.procedures.helpers import RULES
+from tabletop_gm.engine import NOT_YOUR_TURN, Engine, harmful_targets
+from tabletop_gm.ruleset.content import initial_state
+from tabletop_gm.ruleset.modes import Mode
+from tests.unit.engine_helpers import (
+    ENGINE,
+    ENTITIES,
+    HERE,
+    RULESET,
+    SPEED,
+    arena,
+    fighter,
+    hero_does,
+    hero_turn,
+    placed,
+)
 from tests.unit.ruleset.helpers import world
 
-NOTHING = {"kind": "sequence", "steps": []}
-ACTIONS = {
-    "walk": {
-        "cost": "move",
-        "params": {"actor": "character", "toward": "entity"},
-        "tree": {
-            "kind": "effect",
-            "effect": "move",
-            "params": {
-                "mover": {"param": "actor"},
-                "toward": {"param": "toward"},
-            },
-        },
-    },
-    "attack": {
-        "cost": "action",
-        "params": {"actor": "character", "target": "character"},
-        "tree": {
-            "kind": "resolve",
-            "procedure": "attack",
-            "params": {
-                "actor": {"param": "actor"},
-                "target": {"param": "target"},
-            },
-            "on_success": NOTHING,
-            "on_failure": NOTHING,
-        },
-    },
-    "dash": {
-        "cost": "action",
-        "grants_move": True,
-        "params": {"actor": "character"},
-        "tree": NOTHING,
-    },
-    "end_turn": {
-        "cost": "free",
-        "ends_turn": True,
-        "params": {"actor": "character"},
-        "tree": NOTHING,
-    },
-}
-TAGS = {
-    "defeated": TagDef(description="down", grants_policy={"hostile": "forbid"}),
-    "protected": TagDef(
-        description="kept safe", grants_policy={"hostile": "forbid"}
-    ),
-}
-RULESET = RULES.model_copy(
-    update={
-        "tags": TAGS,
-        "actions": {
-            name: LoadedAction(
-                action=ActionFile.model_validate(
-                    {"name": name, "description": name, **data}
-                ),
-                path=Path(f"{name}.yaml"),
-            )
-            for name, data in ACTIONS.items()
-        }
-    }
-)
-HERE = {LOCATION: "loc.cave"}
 
+def test_a_refused_command_returns_the_original_state_and_no_events():
+    state = placed((0, 0), (30, 0))
 
-def fighter(entity_id: str, controller: str, **fields) -> dict:
-    return {
-        "id": entity_id,
-        "kind": "character",
-        "name": entity_id,
-        "controller": controller,
-        "attributes": {
-            "str": 12,
-            "dex": 14,
-            "hp": 10,
-            "max_hp": 10,
-            "ac": 12,
-            "level": 1,
-            **fields.pop("attributes", {}),
-        },
-        **fields,
-    }
+    result = hero_does(state, "attack", target="npc.goblin")
 
-
-ENTITIES = (
-    {"id": "loc.cave", "kind": "location", "name": "cave"},
-    fighter(
-        "pc.hero",
-        "player",
-        inventory=["item.sword"],
-        relations={**HERE, WIELDING: "item.sword"},
-    ),
-    fighter(
-        "npc.goblin",
-        "gm",
-        behaviour="aggressive",
-        attributes={"attitude": "hostile", "hp": 7, "max_hp": 7, "ac": 13},
-        inventory=["item.knife"],
-        relations={**HERE, WIELDING: "item.knife"},
-    ),
-    {
-        "id": "item.sword",
-        "kind": "item",
-        "name": "sword",
-        "attributes": {"damage": "1d8", "finesse": False},
-    },
-    {
-        "id": "item.knife",
-        "kind": "item",
-        "name": "knife",
-        "attributes": {"damage": "1d4", "finesse": True},
-    },
-)
-WORLD = world(*ENTITIES)
-ENGINE = Engine(RULESET, WORLD)
-
-
-def start(band: Band | None = None):
-    state = initial_state(WORLD)
-    if band is not None:
-        state.set_band("pc.hero", "npc.goblin", band)
-    return state
-
-
-def test_a_refused_action_returns_the_original_state_and_no_events():
-    state = start()
-
-    result = ENGINE.act(
-        state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
-    )
-
-    assert result.refusal is not None and result.refusal.reason == "not_engaged"
+    assert result.refusal is not None
+    assert result.refusal.reason == "out_of_reach"
     assert result.state is state
-    assert result.events == [] and result.outcomes == []
+    assert result.events == [] and result.resolutions == []
 
 
 @pytest.mark.parametrize(
-    ("action", "args", "reason"),
+    ("command", "args", "reason"),
     [
-        ("dance", {}, "unknown_action"),
-        ("attack", {"target": "item.sword"}, "wrong_kind"),
+        ("dance", {}, "unknown_command"),
+        ("attack", {"target": "item.sword"}, "wrong_type"),
         ("attack", {}, "missing_argument"),
     ],
 )
-def test_refusals_before_anything_runs(action, args, reason):
-    state = start()
+def test_refusals_before_anything_runs(command, args, reason):
+    state = placed((0, 0), (100, 0))
 
-    result = ENGINE.act(state, "pc.hero", action, args, Dice(seed=1))
+    result = ENGINE.execute(state, "pc.hero", command, args, Dice(seed=1))
 
     assert result.refusal.reason == reason
     assert result.state is state
 
 
-def test_walking_near_a_hostile_creature_starts_combat():
-    result = ENGINE.act(
-        start(), "pc.hero", "walk", {"toward": "npc.goblin"}, Dice(seed=1)
-    )
+def test_every_event_of_a_command_carries_its_id_and_actor():
+    first = hero_does(placed((0, 0), (60, 0)), "walk", toward="npc.goblin")
 
-    assert result.refusal is None
-    assert result.state.band_between("pc.hero", "npc.goblin") == Band.NEAR
-    assert result.state.combat is not None
-    assert result.combat.current in ("pc.hero", "npc.goblin")
-    assert [e.kind for e in result.events][-2:] == [
-        "initiative",
-        "combat.start",
-    ]
-
-
-def hero_first(band: Band):
-    """A fight in progress where it is the hero's turn."""
-    state = start(band)
-    state.combat = Combat(order=("pc.hero", "npc.goblin"), current="pc.hero")
-    return state
-
-
-def test_walking_up_and_attacking_is_one_turn():
-    state = hero_first(Band.NEAR)
-
-    walked = ENGINE.act(
-        state, "pc.hero", "walk", {"toward": "npc.goblin"}, Dice(seed=1)
-    )
-    assert walked.combat.model_dump() == {
-        "current": "pc.hero",
-        "round": 1,
-        "may_move": False,
-        "may_act": True,
+    assert {(e.command, e.actor) for e in first.events} == {
+        ("c1", "pc.hero")
     }
-    attacked = ENGINE.act(
-        walked.state,
-        "pc.hero",
-        "attack",
-        {"target": "npc.goblin"},
-        Dice(replay=[2]),
+    assert first.events[0].id == "e1"
+
+
+def test_events_carry_the_round_and_whose_turn_it_is():
+    walked = hero_does(
+        hero_turn(placed((0, 0), (100, 0))), "walk", toward="npc.goblin"
     )
 
-    assert attacked.refusal is None
-    assert attacked.combat.current == "npc.goblin"
+    assert {(e.round, e.turn_of) for e in walked.events} == {(1, "pc.hero")}
+
+
+def test_a_walk_beyond_the_speed_moves_30_ft_and_stops_short():
+    walked = hero_does(
+        hero_turn(placed((0, 0), (50, 0))), "walk", toward="npc.goblin"
+    )
+
+    [move] = [e for e in walked.events if e.type == "effect.move"]
+    assert move.data["feet"] == SPEED and move.data["stopped_short"] is True
+    assert walked.state.get("pc.hero").position == (30, 0)
+    assert walked.turn.feet_left == 0 and walked.turn.actions_left == 1
+
+
+def test_dash_then_walk_covers_60_ft():
+    dashed = hero_does(hero_turn(placed((0, 0), (100, 0))), "dash")
+    walked = hero_does(dashed.state, "walk", toward="npc.goblin")
+
+    assert walked.refusal is None
+    assert walked.state.get("pc.hero").position == (60, 0)
+
+
+def test_walking_attacking_and_walking_again_is_one_turn():
+    state = hero_turn(placed((0, 0), (15, 0)))
+
+    walked = hero_does(state, "walk", toward="npc.goblin")
+    attacked = hero_does(
+        walked.state, "attack", Dice(replay=[2]), target="npc.goblin"
+    )
+    retreated = hero_does(attacked.state, "retreat", away_from="npc.goblin")
+    again = hero_does(retreated.state, "end_turn")
+
+    assert walked.turn.feet_left == 20
+    assert attacked.refusal is None and attacked.turn.actor == "pc.hero"
+    [move] = [e for e in retreated.events if e.type == "effect.move"]
+    assert move.data["feet"] == 20
+    assert retreated.turn.actor == "npc.goblin"
+    assert again.refusal.reason == NOT_YOUR_TURN
+
+
+def test_walking_again_with_no_feet_left_is_refused():
+    walked = hero_does(
+        hero_turn(placed((0, 0), (100, 0))), "walk", toward="npc.goblin"
+    )
+
+    again = hero_does(walked.state, "walk", toward="npc.goblin")
+
+    assert again.refusal.reason == "no_movement_left"
+    assert again.state is walked.state
 
 
 def test_a_second_attack_in_the_same_turn_is_refused():
-    state = hero_first(Band.ENGAGED)
-    first = ENGINE.act(
-        state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(replay=[2])
-    )
+    state = hero_turn(placed((0, 0), (5, 0)))
+    first = hero_does(state, "attack", Dice(replay=[2]), target="npc.goblin")
 
-    second = ENGINE.act(
-        first.state,
-        "pc.hero",
-        "attack",
-        {"target": "npc.goblin"},
-        Dice(replay=[2]),
+    second = hero_does(
+        first.state, "attack", Dice(replay=[2]), target="npc.goblin"
     )
 
     assert second.refusal.reason == "no_action_left"
 
 
-def test_dashing_from_far_to_engaged_leaves_no_action():
-    state = hero_first(Band.FAR)
-    for action, args in (
-        ("walk", {"toward": "npc.goblin"}),
-        ("dash", {}),
-        ("walk", {"toward": "npc.goblin"}),
-    ):
-        result = ENGINE.act(state, "pc.hero", action, args, Dice(seed=1))
-        assert result.refusal is None, action
-        state = result.state
-
-    assert state.band_between("pc.hero", "npc.goblin") == Band.ENGAGED
-    assert state.combat.current == "npc.goblin"
-
-
 def test_acting_out_of_turn_is_refused():
-    state = hero_first(Band.ENGAGED)
+    state = hero_turn(placed((0, 0), (5, 0)))
 
-    result = ENGINE.act(
+    result = ENGINE.execute(
         state, "npc.goblin", "attack", {"target": "pc.hero"}, Dice(seed=1)
     )
 
-    assert result.refusal.reason == "not_your_turn"
+    assert result.refusal.reason == NOT_YOUR_TURN
 
 
 def test_a_defeated_actor_cannot_act():
-    state = start(Band.ENGAGED)
+    state = placed((0, 0), (5, 0))
     state.replace(state.get("pc.hero").with_tags(Tag(name=DEFEATED)))
 
-    result = ENGINE.act(
-        state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
-    )
+    result = hero_does(state, "attack", target="npc.goblin")
 
     assert result.refusal.reason == "actor_defeated"
 
 
-def test_after_the_hero_ends_their_turn_next_turn_runs_the_goblin():
-    state = hero_first(Band.NEAR)
-    ended = ENGINE.act(state, "pc.hero", "end_turn", {}, Dice(seed=1))
-    assert ended.combat.current == "npc.goblin"
+def test_ending_a_turn_starts_the_next_ones():
+    state = hero_turn(placed((0, 0), (20, 0)))
 
-    # Goblin walks to engaged, then attacks: d20 15 hits, 1d4 shows 3.
-    results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
+    ended = hero_does(state, "end_turn")
+    goblin_ended = ENGINE.end_turn(ended.state, Dice(seed=1))
 
-    walked, attacked = results
-    assert [e.kind for e in walked.events][:2] == [DECISION, "action"]
-    assert walked.events[0].data["behaviour"] == "aggressive"
-    [outcome] = attacked.outcomes
-    assert (outcome.procedure, outcome.actor, outcome.outcome) == (
-        "attack",
-        "npc.goblin",
-        "success",
-    )
-    final = results[-1].state
-    assert final.get("pc.hero").number("hp") == 10 - (3 + 2)
-    assert final.combat.current == "pc.hero"
-
-
-def test_a_creature_that_cannot_reach_ends_its_turn_quietly():
-    state = hero_first(Band.FAR)
-    ended = ENGINE.act(state, "pc.hero", "end_turn", {}, Dice(seed=1))
-
-    results = ENGINE.next_turn(ended.state, Dice(seed=1))
-
-    assert [r.refusal for r in results] == [None, None]
-    assert [e.kind for e in results[-1].events] == ["turn.end", "combat.turn"]
-    assert results[-1].state.band_between("pc.hero", "npc.goblin") == Band.NEAR
-    assert results[-1].combat.current == "pc.hero"
-
-
-def test_next_turn_does_nothing_out_of_combat_or_on_a_players_turn():
-    assert ENGINE.next_turn(start(), Dice(seed=1)) == []
-    assert ENGINE.next_turn(hero_first(Band.NEAR), Dice(seed=1)) == []
-
-
-def test_an_unknown_behaviour_fails_when_the_engine_is_built():
-    bad = world(
-        fighter("pc.hero", "player"),
-        fighter("npc.bat", "gm", behaviour="flappy"),
-    )
-
-    with pytest.raises(ValueError, match="behaviour 'flappy'"):
-        Engine(RULESET, bad)
-
-
-def test_a_refused_creature_action_is_returned_and_the_turn_ends(
-    monkeypatch,
-):
-    # A behaviour that always attacks, even from far away.
-    def reckless(state, creature):
-        return Choice(action="attack", args={"target": "pc.hero"})
-
-    monkeypatch.setitem(BEHAVIOURS._items, "aggressive", reckless)
-    state = hero_first(Band.FAR)
-    ended = ENGINE.act(state, "pc.hero", "end_turn", {}, Dice(seed=1))
-
-    refused, turn_ended = ENGINE.next_turn(ended.state, Dice(seed=1))
-
-    assert refused.refusal.reason == "not_engaged"
-    assert refused.decided_by == "aggressive"
-    assert refused.state is ended.state
-    assert refused.events == []
-    assert turn_ended.refusal is None
-    assert [e.kind for e in turn_ended.events] == ["turn.end", "combat.turn"]
-    assert turn_ended.combat.current == "pc.hero"
-
-
-def test_a_creature_action_records_its_behaviour():
-    state = hero_first(Band.NEAR)
-    ended = ENGINE.act(state, "pc.hero", "end_turn", {}, Dice(seed=1))
-
-    results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
-
-    assert [r.decided_by for r in results] == ["aggressive", "aggressive"]
+    assert ended.turn.actor == "npc.goblin" and ended.turn.round == 1
+    assert [e.type for e in goblin_ended.events] == ["turn.end", "turn.start"]
+    assert goblin_ended.turn.actor == "pc.hero"
+    assert goblin_ended.turn.round == 2
+    assert goblin_ended.turn.feet_left == SPEED
 
 
 ODO = fighter(
@@ -356,75 +168,62 @@ ODO = fighter(
 )
 
 
-def with_odo_engaged():
-    odo_world = world(*ENTITIES, ODO)
-    state = initial_state(odo_world)
-    state.set_band("pc.hero", "npc.odo", Band.ENGAGED)
-    return Engine(RULESET, odo_world), state
-
-
 def test_attacking_a_protected_character_is_not_allowed():
-    engine, state = with_odo_engaged()
+    engine, state = arena(ODO, pc_hero=(0, 0), npc_odo=(5, 0))
 
-    result = engine.act(
-        state, "pc.hero", "attack", {"target": "npc.odo"}, Dice(seed=1)
-    )
+    result = hero_does(state, "attack", engine=engine, target="npc.odo")
 
     assert result.refusal.reason == "not_allowed"
-    assert result.refusal.details == {"target": "npc.odo", "policy": "hostile"}
+    assert result.refusal.details == {"target": "npc.odo", "policy": "harmful"}
     assert result.state is state
     assert result.events == []
-    assert result.state.combat is None
+    assert result.state.turn_order is None
 
 
 def test_attacking_a_defeated_creature_is_not_allowed():
-    state = start(Band.ENGAGED)
+    state = placed((0, 0), (5, 0))
     goblin = state.get("npc.goblin")
     state.replace(goblin.model_copy(update={"tags": (Tag(name=DEFEATED),)}))
 
-    result = ENGINE.act(
-        state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
-    )
+    result = hero_does(state, "attack", target="npc.goblin")
 
     assert result.refusal.reason == "not_allowed"
     assert result.state is state
     assert result.events == []
-    assert result.state.combat is None
 
 
-def test_an_entitys_own_policy_can_forbid_hostile_actions():
-    goblin = {**ENTITIES[2], "policies": {"hostile": "forbid"}}
+def test_an_entitys_own_policy_can_forbid_harmful_commands():
+    goblin = {**ENTITIES[2], "policies": {"harmful": "forbid"}}
     strict = world(*ENTITIES[:2], goblin, *ENTITIES[3:])
     state = initial_state(strict)
-    state.set_band("pc.hero", "npc.goblin", Band.ENGAGED)
 
-    result = Engine(RULESET, strict).act(
+    result = Engine(RULESET, strict).execute(
         state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
     )
 
     assert result.refusal.reason == "not_allowed"
 
 
-def test_hostile_targets_include_both_branches_of_a_resolution():
+def test_harmful_targets_include_both_branches_of_a_resolution():
     tree = parse_tree(
         {
-            "kind": "resolve",
+            "type": "resolve",
             "procedure": "check",
             "params": {"actor": "pc.hero", "skill": "athletics"},
             "on_success": {
-                "kind": "effect",
+                "type": "effect",
                 "effect": "damage",
                 "params": {"target": "npc.goblin", "amount": 1},
             },
             "on_failure": {
-                "kind": "effect",
+                "type": "effect",
                 "effect": "damage",
                 "params": {"target": "npc.odo", "amount": 1},
             },
         }
     )
 
-    assert hostile_targets(tree) == ["npc.goblin", "npc.odo"]
+    assert harmful_targets(tree) == ["npc.goblin", "npc.odo"]
 
 
 def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
@@ -437,31 +236,47 @@ def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
     calm = world(*ENTITIES[:2], *ENTITIES[3:], bandit)
     engine = Engine(RULESET, calm)
     state = initial_state(calm)
-    state.set_band("pc.hero", "npc.bandit", Band.ENGAGED)
+    state.replace(state.get("loc.cave").model_copy(update={"size": (20, 20)}))
+    for entity_id, at in (("pc.hero", (0, 0)), ("npc.bandit", (5, 0))):
+        entity = state.get(entity_id)
+        state.replace(entity.model_copy(update={"position": at}))
 
     # d20 15 hits AC 12 and 1d8 shows 1: 2 damage. Initiative, rolled in
     # id order: bandit 5, hero 10, so the hero goes first.
-    first = engine.act(
+    first = hero_does(
         state,
-        "pc.hero",
         "attack",
-        {"target": "npc.bandit"},
         Dice(replay=[15, 1, 5, 10]),
+        engine=engine,
+        target="npc.bandit",
     )
 
     assert first.refusal is None
     assert first.state.get("npc.bandit").attributes["attitude"] == "hostile"
-    assert first.state.combat.order == ("pc.hero", "npc.bandit")
-    assert "combat.turned_hostile" in [e.kind for e in first.events]
+    assert first.state.turn_order.order == ("pc.hero", "npc.bandit")
+    assert "combat.turned_hostile" in [e.type for e in first.events]
 
     # 1d8 shows 8: the bandit is defeated and the fight is over.
-    second = engine.act(
+    second = hero_does(
         first.state,
-        "pc.hero",
         "attack",
-        {"target": "npc.bandit"},
         Dice(replay=[15, 8]),
+        engine=engine,
+        target="npc.bandit",
     )
 
     assert second.state.get("npc.bandit").has_tag(DEFEATED)
-    assert second.state.combat is None
+    assert second.state.turn_order.mode == "freeform"
+
+
+
+def test_building_an_engine_with_a_misspelt_mode_order_fails():
+    misspelt = Mode(order="initiativ", budget="none")
+    ruleset = RULESET.model_copy(
+        update={"modes": {**RULESET.modes, "combat": misspelt}}
+    )
+
+    with pytest.raises(
+        ValueError, match="mode 'combat': order 'initiativ' is not registered"
+    ):
+        Engine(ruleset, ENGINE.world)

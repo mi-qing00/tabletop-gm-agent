@@ -1,10 +1,10 @@
 import pytest
 
 from tabletop_gm.core.dice import Dice
-from tabletop_gm.core.outcome import Verdict
-from tabletop_gm.core.transaction import TurnTransaction
+from tabletop_gm.core.resolution import Verdict
+from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.context import EffectContext
-from tabletop_gm.effects.interpreter import TreeRefused, outcomes_in, run
+from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
 from tabletop_gm.effects.tree import BadTree, parse_tree
 from tests.unit.effects.helpers import entity, make_state
 from tests.unit.procedures.helpers import RULES, context, resolve
@@ -20,9 +20,9 @@ def test_automatic_succeeds_without_rolling():
 
     run(parse_tree(resolve("automatic", actor="pc.hero")), ctx)
 
-    [outcome] = outcomes_in(ctx)
-    assert outcome.outcome == Verdict.SUCCESS
-    assert outcome.rolls == () and dice.rolled == []
+    [resolution] = resolutions_in(ctx)
+    assert resolution.verdict == Verdict.SUCCESS
+    assert resolution.rolls == () and dice.rolled == []
 
 
 def test_automatic_refuses_an_unknown_target():
@@ -49,7 +49,7 @@ def test_an_unknown_procedure_is_refused():
 
 def test_a_tree_with_no_procedure_runner_refuses_resolve_nodes():
     ctx = EffectContext.within(
-        TurnTransaction(state(), Dice(seed=1)).context, RULES
+        CommandTransaction(state(), Dice(seed=1)).context, RULES
     )
 
     with pytest.raises(TreeRefused) as refused:

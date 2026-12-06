@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "description": "What one turn may spend.\n\nAttributes:\n    movement: The registered rule giving a character's feet per turn,\n        e.g. \"speed\".\n    actions: Actions per turn.",
+      "properties": {
+        "actions": {
+          "minimum": 1,
+          "title": "Actions",
+          "type": "integer"
+        },
+        "movement": {
+          "title": "Movement",
+          "type": "string"
+        }
+      },
+      "required": [
+        "movement",
+        "actions"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "Mode": {
+      "additionalProperties": false,
+      "description": "One entry of modes.yaml.\n\nAttributes:\n    order: The registered order strategy, e.g. \"initiative\".\n    budget: What a turn may spend, or \"none\".",
+      "properties": {
+        "budget": {
+          "anyOf": [
+            {
+              "const": "none",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Budget"
+            }
+          ],
+          "title": "Budget"
+        },
+        "order": {
+          "title": "Order",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order",
+        "budget"
+      ],
+      "title": "Mode",
+      "type": "object"
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/Mode"
+  },
+  "type": "object"
+}

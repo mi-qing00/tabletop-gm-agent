@@ -6,12 +6,19 @@ any character entity (ADR 0021).
 
 from typing import TYPE_CHECKING
 
-from tabletop_gm.core.entity import Entity
+from tabletop_gm.core.entity import WIELDING, Entity
+from tabletop_gm.core.state import GameState
 
 if TYPE_CHECKING:
     # Only for annotations: content imports formula, which imports this.
     from tabletop_gm.ruleset.content import Ruleset
 
+SPEED = "speed"
+"""The attribute giving a character's speed in feet (ADR 0029)."""
+REACH = "reach"
+"""The attribute giving how far, in feet, a melee weapon reaches."""
+RANGE = "range"
+"""The attribute that makes a weapon ranged: how far it shoots, in feet."""
 LEVEL = "level"
 """The attribute holding a character's level."""
 DEFAULT_LEVEL = 1
@@ -91,3 +98,62 @@ def skill_bonus(entity: Entity, skill: str, ruleset: "Ruleset") -> int:
     if skill in entity.proficiencies:
         bonus += proficiency_bonus(entity, ruleset)
     return bonus
+
+
+def speed(entity: Entity, ruleset: "Ruleset") -> int:
+    """Returns how many feet a character moves in a turn.
+
+    Args:
+        entity: The character.
+        ruleset: Supplies the default speed.
+
+    Returns:
+        Its `speed` attribute, or the ruleset's `default_speed`.
+    """
+    return entity.number(SPEED, ruleset.default_speed)
+
+
+def wielded(state: GameState, actor: Entity) -> Entity | None:
+    """Returns the weapon a character fights with, if any.
+
+    Args:
+        state: The state, to find the weapon.
+        actor: The character.
+
+    Returns:
+        The item its `wielding` relation names, if it carries it; None
+        when it fights unarmed (ADR 0021).
+    """
+    weapon_id = actor.relations.get(WIELDING)
+    if weapon_id is None or weapon_id not in actor.inventory:
+        return None
+    return state.get(weapon_id)
+
+
+def reach(weapon: Entity | None, ruleset: "Ruleset") -> int:
+    """Returns how close, in feet, a melee attack with a weapon must be.
+
+    Args:
+        weapon: The weapon; None for unarmed.
+        ruleset: Supplies the default reach.
+
+    Returns:
+        Its `reach` attribute, or the ruleset's `default_reach`.
+    """
+    if weapon is None:
+        return ruleset.default_reach
+    return weapon.number(REACH, ruleset.default_reach)
+
+
+def weapon_range(weapon: Entity | None) -> int | None:
+    """Returns how far a ranged weapon shoots, in feet.
+
+    Args:
+        weapon: The weapon; None for unarmed.
+
+    Returns:
+        Its `range` attribute; None for a melee weapon or unarmed.
+    """
+    if weapon is None or RANGE not in weapon.attributes:
+        return None
+    return weapon.number(RANGE)

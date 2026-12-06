@@ -41,7 +41,7 @@ class RemoveTag(Effect[RemoveTagParams]):
         """Refuses unknown tags and entities that don't carry the tag.
 
         Args:
-            ctx: The turn's context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -64,7 +64,7 @@ class RemoveTag(Effect[RemoveTagParams]):
         """Removes the tag.
 
         Args:
-            ctx: The turn's context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:

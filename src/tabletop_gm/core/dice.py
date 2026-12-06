@@ -1,7 +1,7 @@
 """The only source of randomness in the game.
 
 Design: code never imports `random` outside this module, and every roll is
-recorded, so a saved turn replays with exactly the same results (ADR 0006).
+recorded, so a saved command replays with exactly the same results (ADR 0006).
 """
 
 import random
@@ -40,7 +40,7 @@ class NotationRoll:
 class DiceExhausted(RuntimeError):
     """A replay asked for more rolls than were recorded.
 
-    This means the engine's behaviour changed since the turn was saved.
+    This means the engine's behaviour changed since the command was saved.
     """
 
 

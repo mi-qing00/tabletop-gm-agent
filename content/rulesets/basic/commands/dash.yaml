@@ -1,0 +1,7 @@
+# Spend the turn's action on a second move (ADR 0024).
+name: dash
+description: "use your action to move again this turn"
+cost: action
+grants_move: true
+params: {actor: character}
+tree: {type: sequence, steps: []}

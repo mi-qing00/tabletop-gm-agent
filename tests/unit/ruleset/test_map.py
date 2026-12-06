@@ -1,12 +1,9 @@
-"""Locations, exits and range bands in content and in the linter."""
+"""Locations and exits in content and in the linter."""
 
 import shutil
 
-import pytest
-
-from tabletop_gm.core.entity import Kind
-from tabletop_gm.core.state import Band
-from tabletop_gm.ruleset.content import initial_state, load_world
+from tabletop_gm.core.entity import EntityType
+from tabletop_gm.ruleset.content import load_world
 from tabletop_gm.ruleset.lint import WARNING, lint, main, problems_in
 from tests.conftest import ROOT
 from tests.unit.ruleset.helpers import character, ruleset, world
@@ -14,48 +11,34 @@ from tests.unit.ruleset.helpers import character, ruleset, world
 THORNFIELD = ROOT / "content/worlds/thornfield"
 
 
+# Each exit sits on the matching edge of a 20 by 20 ft location.
+EDGE = {"east": [15, 10], "west": [0, 10], "north": [10, 0], "south": [10, 15]}
+
+
 def location(entity_id: str, **exits: object) -> dict:
     return {
         "id": entity_id,
-        "kind": "location",
+        "type": "location",
         "name": entity_id,
+        "size": [20, 20],
         "exits": {
-            direction: way if isinstance(way, dict) else {"to": way}
+            direction: {
+                "at": EDGE[direction],
+                **(way if isinstance(way, dict) else {"to": way}),
+            }
             for direction, way in exits.items()
         },
     }
 
 
-def test_the_shipped_world_has_three_locations_and_lints_clean():
+def test_the_shipped_world_has_a_site_and_three_scenes_and_lints_clean():
     thornfield = load_world(THORNFIELD)
     locations = [
-        e for e in thornfield.entities if e.entity.kind == Kind.LOCATION
+        e for e in thornfield.entities if e.entity.type == EntityType.LOCATION
     ]
 
-    assert len(locations) == 3
+    assert len(locations) == 4
     assert lint(ROOT / "content") == []
-
-
-def test_starting_bands_reach_the_initial_state():
-    state = initial_state(load_world(THORNFIELD))
-
-    assert state.band_between("npc.odo", "pc.traveler") == Band.NEAR
-
-
-@pytest.mark.parametrize(
-    ("bands", "message"),
-    [
-        ("- {between: [pc.traveler, npc.nobody], band: near}\n", "unknown"),
-        ("- {between: [pc.traveler, loc.cave], band: near}\n", "same location"),
-    ],
-)
-def test_bad_starting_bands_fail_at_load(tmp_path, bands, message):
-    folder = tmp_path / "thornfield"
-    shutil.copytree(THORNFIELD, folder)
-    (folder / "bands.yaml").write_text(bands)
-
-    with pytest.raises(ValueError, match=message):
-        load_world(folder)
 
 
 def test_an_exit_to_a_non_location_is_reported():
@@ -99,7 +82,7 @@ def test_an_unknown_blocker_is_reported():
 def gate(**attributes: object) -> dict:
     return {
         "id": "feat.gate",
-        "kind": "feature",
+        "type": "feature",
         "name": "gate",
         "attributes": attributes,
     }
@@ -116,7 +99,7 @@ def gated_square(requires: dict) -> dict:
     )
 
 
-def test_an_exit_condition_naming_an_unknown_entity_names_the_file():
+def test_an_exit_requirement_naming_an_unknown_entity_names_the_file():
     square = gated_square(
         {"has_tag": {"entity": "npc.troll", "tag": "protected"}}
     )
@@ -128,7 +111,7 @@ def test_an_exit_condition_naming_an_unknown_entity_names_the_file():
     assert "unknown entity 'npc.troll'" in problem
 
 
-def test_an_exit_condition_on_a_missing_attribute_is_reported():
+def test_an_exit_requirement_on_a_missing_attribute_is_reported():
     square = gated_square(
         {"attribute": {"entity": "feat.gate", "name": "opne", "equals": True}}
     )
@@ -179,7 +162,9 @@ def test_warnings_do_not_fail_the_command(tmp_path, capsys):
     shutil.copytree(ROOT / "content", content)
     cave = content / "worlds/thornfield/entities/cave.yaml"
     cave.write_text(
-        cave.read_text().replace("exits:\n  west: {to: loc.gate_road}\n", "")
+        cave.read_text().replace(
+            "exits:\n  west: {to: loc.gate_road, at: [0, 20]}\n", ""
+        )
     )
 
     assert main([str(content)]) == 0

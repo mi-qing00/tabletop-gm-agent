@@ -2,8 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from tabletop_gm.core.entity import Controller, Entity, Kind
+# Registers the lint rules that need every registry, as `gm-lint` does, so
+# lint tests see the same rules whatever order they run in (ADR 0033).
+import tabletop_gm.registry_lint as registry_lint
+from tabletop_gm.core.entity import Controller, Entity, EntityType
 from tabletop_gm.core.state import GameState
+
+__all__ = ["registry_lint"]
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,7 +20,7 @@ def state() -> GameState:
     s.add(
         Entity(
             id="pc.hero",
-            kind=Kind.CHARACTER,
+            type=EntityType.CHARACTER,
             name="hero",
             controller=Controller.PLAYER,
             attributes={"hp": 10, "max_hp": 10},
@@ -24,11 +29,11 @@ def state() -> GameState:
     s.add(
         Entity(
             id="npc.goblin",
-            kind=Kind.CHARACTER,
+            type=EntityType.CHARACTER,
             name="goblin",
-            controller=Controller.GM,
+            controller="gm",
             attributes={"hp": 7, "max_hp": 7},
         )
     )
-    s.add(Entity(id="feat.gate", kind=Kind.FEATURE, name="gate"))
+    s.add(Entity(id="feat.gate", type=EntityType.FEATURE, name="gate"))
     return s

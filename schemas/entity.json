@@ -16,7 +16,7 @@
     },
     "ActorHasSpec": {
       "additionalProperties": false,
-      "description": "The body of an `actor_has` condition.\n\nAttributes:\n    item: The item the actor must carry.",
+      "description": "The body of an `actor_has` requirement.\n\nAttributes:\n    item: The item the actor must carry.",
       "properties": {
         "item": {
           "title": "Item",
@@ -45,7 +45,7 @@
     },
     "ActorIsSpec": {
       "additionalProperties": false,
-      "description": "The body of an `actor_is` condition.\n\nAttributes:\n    entity: The only entity that qualifies.",
+      "description": "The body of an `actor_is` requirement.\n\nAttributes:\n    entity: The only entity that qualifies.",
       "properties": {
         "entity": {
           "title": "Entity",
@@ -84,7 +84,7 @@
                 "$ref": "#/$defs/AnyOf"
               },
               {
-                "$ref": "#/$defs/NotCondition"
+                "$ref": "#/$defs/NotRequirement"
               }
             ]
           },
@@ -125,7 +125,7 @@
                 "$ref": "#/$defs/AnyOf"
               },
               {
-                "$ref": "#/$defs/NotCondition"
+                "$ref": "#/$defs/NotRequirement"
               }
             ]
           },
@@ -156,7 +156,7 @@
     },
     "AttributeSpec": {
       "additionalProperties": false,
-      "description": "The body of an `attribute` condition.\n\nAttributes:\n    entity: Whose attribute.\n    name: The attribute's name.\n    equals: The value it must have.",
+      "description": "The body of an `attribute` requirement.\n\nAttributes:\n    entity: Whose attribute.\n    name: The attribute's name.\n    equals: The value it must have.",
       "properties": {
         "entity": {
           "anyOf": [
@@ -197,19 +197,61 @@
       "title": "AttributeSpec",
       "type": "object"
     },
-    "Controller": {
-      "description": "Who decides what a character does.\n\nThere is no hard-coded player: more players means more entities.",
+    "Blocks": {
+      "additionalProperties": false,
+      "description": "What a feature stops.\n\nAttributes:\n    movement: Nobody can enter its squares.\n    sight: Nobody can see through its squares.",
+      "properties": {
+        "movement": {
+          "default": false,
+          "title": "Movement",
+          "type": "boolean"
+        },
+        "sight": {
+          "default": false,
+          "title": "Sight",
+          "type": "boolean"
+        }
+      },
+      "title": "Blocks",
+      "type": "object"
+    },
+    "EntityType": {
+      "description": "What sort of thing an entity is.",
       "enum": [
-        "player",
-        "gm"
+        "character",
+        "item",
+        "location",
+        "feature"
       ],
-      "title": "Controller",
+      "title": "EntityType",
       "type": "string"
     },
     "Exit": {
       "additionalProperties": false,
-      "description": "A way out of a location.\n\nDesign: exits are objects with a shared condition, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.",
+      "description": "A way out of a location.\n\nDesign: exits are objects with a shared requirement, so a closed gate or a\nlocked door is content only (ADR 0023).\n\nAttributes:\n    to: The location it leads to.\n    requires: What must hold for someone to pass; None if always open.\n    blocked_by: The entity in the way when `requires` fails, if any.\n    at: In a location with a size, the square on its edge where the\n        exit is (ADR 0028).",
       "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At"
+        },
         "blocked_by": {
           "anyOf": [
             {
@@ -245,7 +287,7 @@
                   "$ref": "#/$defs/AnyOf"
                 },
                 {
-                  "$ref": "#/$defs/NotCondition"
+                  "$ref": "#/$defs/NotRequirement"
                 }
               ]
             },
@@ -283,7 +325,7 @@
     },
     "HasTagSpec": {
       "additionalProperties": false,
-      "description": "The body of a `has_tag` condition.\n\nAttributes:\n    entity: Who must carry the tag.\n    tag: The tag's name.",
+      "description": "The body of a `has_tag` requirement.\n\nAttributes:\n    entity: Who must carry the tag.\n    tag: The tag's name.",
       "properties": {
         "entity": {
           "anyOf": [
@@ -309,18 +351,7 @@
       "title": "HasTagSpec",
       "type": "object"
     },
-    "Kind": {
-      "description": "What sort of thing an entity is.",
-      "enum": [
-        "character",
-        "item",
-        "location",
-        "feature"
-      ],
-      "title": "Kind",
-      "type": "string"
-    },
-    "NotCondition": {
+    "NotRequirement": {
       "additionalProperties": false,
       "description": "Holds when its part does not.",
       "properties": {
@@ -345,7 +376,7 @@
               "$ref": "#/$defs/AnyOf"
             },
             {
-              "$ref": "#/$defs/NotCondition"
+              "$ref": "#/$defs/NotRequirement"
             }
           ],
           "title": "Not"
@@ -354,7 +385,343 @@
       "required": [
         "not"
       ],
-      "title": "NotCondition",
+      "title": "NotRequirement",
+      "type": "object"
+    },
+    "Overrides": {
+      "additionalProperties": false,
+      "description": "What a placement changes in its template's copy (ADR 0031).\n\nDesign: the same shape as an entity file, so an author writes an\noverride as they would the field itself. Each field given replaces the\ntemplate's; the mappings in `MERGED_OVERRIDES` merge key by key.\n\nAttributes:\n    name: The copy's name.\n    controller: What answers for it.\n    attributes: Attributes to set; the others are kept.\n    tags: Its tags.\n    notes: Its notes.\n    relations: Relations to set; the others are kept.\n    proficiencies: Its proficiencies.\n    menu: The commands it may use.\n    reacts_to: Its reactions.\n    policies: Policies to set; the others are kept.\n    blocks: What it blocks, for features.\n    cover: The cover it gives, for features.\n    blocks_while: When it blocks, for features.",
+      "properties": {
+        "attributes": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attributes"
+        },
+        "blocks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Blocks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "blocks_while": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/AttributeIs"
+                },
+                {
+                  "$ref": "#/$defs/ActorHas"
+                },
+                {
+                  "$ref": "#/$defs/HasTag"
+                },
+                {
+                  "$ref": "#/$defs/ActorIs"
+                },
+                {
+                  "$ref": "#/$defs/AllOf"
+                },
+                {
+                  "$ref": "#/$defs/AnyOf"
+                },
+                {
+                  "$ref": "#/$defs/NotRequirement"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocks While"
+        },
+        "controller": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Controller"
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "enum": [
+                "half",
+                "three_quarters"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cover"
+        },
+        "menu": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Menu"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "policies": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "enum": [
+                  "forbid",
+                  "allow",
+                  "allow_with_consequences"
+                ],
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Policies"
+        },
+        "proficiencies": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proficiencies"
+        },
+        "reacts_to": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "$ref": "#/$defs/Trigger"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reacts To"
+        },
+        "relations": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relations"
+        },
+        "tags": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Tag"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tags"
+        }
+      },
+      "title": "Overrides",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "One entry of a location's layout.\n\nAttributes:\n    template: A template to copy, e.g. \"tpl.goblin\".\n    entity: A unique entity, defined in its own file, to place.\n    at: The north-west corner of the placed footprint, after rotation.\n    facing: Which way it faces; east and west swap width and depth.\n    size: For features: the footprint when facing north, replacing the\n        template's (walls).\n    id: The copy's id; minted from the template's name if None.\n    overrides: For copies: entity fields replacing the template's,\n        with mappings such as `attributes` merged key by key.",
+      "properties": {
+        "at": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entity"
+        },
+        "facing": {
+          "default": "north",
+          "enum": [
+            "north",
+            "east",
+            "south",
+            "west"
+          ],
+          "title": "Facing",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "overrides": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overrides"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "title": "Placement",
       "type": "object"
     },
     "Provenance": {
@@ -368,7 +735,7 @@
     },
     "Tag": {
       "additionalProperties": false,
-      "description": "A named effect on an entity, e.g. charmed by the player until turn 14.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_turn: The last turn it lasts, if limited.",
+      "description": "A named effect on an entity, e.g. charmed by the player until round 3.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_round: The last round of the current combat it lasts, if\n        limited; it ends when that round or the combat ends (ADR 0024).",
       "properties": {
         "name": {
           "title": "Name",
@@ -386,7 +753,7 @@
           "default": null,
           "title": "Source"
         },
-        "until_turn": {
+        "until_round": {
           "anyOf": [
             {
               "type": "integer"
@@ -396,7 +763,7 @@
             }
           ],
           "default": null,
-          "title": "Until Turn"
+          "title": "Until Round"
         }
       },
       "required": [
@@ -404,10 +771,19 @@
       ],
       "title": "Tag",
       "type": "object"
+    },
+    "Trigger": {
+      "description": "What makes a GM character react (ADR 0033).\n\nThe other triggers in ADR 0033 (`item_taken`, `named`) come later.",
+      "enum": [
+        "addressed",
+        "harmful_in_view"
+      ],
+      "title": "Trigger",
+      "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "A character, item, location or feature.\n\nAttributes:\n    id: Unique id such as \"npc.odo\".\n    kind: What sort of thing it is.\n    name: The name shown to players.\n    controller: Who controls it; characters only.\n    attributes: Numbers and labels such as hp, str and attitude.\n    tags: Named effects on it.\n    notes: Free text read by agents, never by rules.\n    relations: Named links to other entities, such as location.\n    inventory: Ids of the items a character carries (ADR 0022).\n    exits: For locations: ways out, by direction (ADR 0023).\n    proficiencies: For characters: skills they are proficient in.\n    behaviour: For GM-controlled creatures: the registered behaviour\n        that decides their combat turns (ADR 0025).\n    policies: Per-entity policy overrides.\n    provenance: Authored or generated.",
+  "description": "A file in a world's entities/ folder.\n\nDesign: a file has no `position`; where things start is the job of\ntheir location's layout (ADR 0031).",
   "properties": {
     "attributes": {
       "additionalProperties": {
@@ -426,7 +802,52 @@
       "title": "Attributes",
       "type": "object"
     },
-    "behaviour": {
+    "blocks": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Blocks"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "blocks_while": {
+      "anyOf": [
+        {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AttributeIs"
+            },
+            {
+              "$ref": "#/$defs/ActorHas"
+            },
+            {
+              "$ref": "#/$defs/HasTag"
+            },
+            {
+              "$ref": "#/$defs/ActorIs"
+            },
+            {
+              "$ref": "#/$defs/AllOf"
+            },
+            {
+              "$ref": "#/$defs/AnyOf"
+            },
+            {
+              "$ref": "#/$defs/NotRequirement"
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Blocks While"
+    },
+    "controller": {
       "anyOf": [
         {
           "type": "string"
@@ -436,18 +857,23 @@
         }
       ],
       "default": null,
-      "title": "Behaviour"
+      "title": "Controller"
     },
-    "controller": {
+    "cover": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Controller"
+          "enum": [
+            "half",
+            "three_quarters"
+          ],
+          "type": "string"
         },
         {
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "title": "Cover"
     },
     "exits": {
       "additionalProperties": {
@@ -455,6 +881,17 @@
       },
       "title": "Exits",
       "type": "object"
+    },
+    "facing": {
+      "default": "north",
+      "enum": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ],
+      "title": "Facing",
+      "type": "string"
     },
     "id": {
       "title": "Id",
@@ -468,8 +905,28 @@
       "title": "Inventory",
       "type": "array"
     },
-    "kind": {
-      "$ref": "#/$defs/Kind"
+    "layout": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Placement"
+      },
+      "title": "Layout",
+      "type": "array"
+    },
+    "menu": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Menu"
     },
     "name": {
       "title": "Name",
@@ -507,12 +964,44 @@
       "$ref": "#/$defs/Provenance",
       "default": "authored"
     },
+    "reacts_to": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Trigger"
+      },
+      "title": "Reacts To",
+      "type": "object"
+    },
     "relations": {
       "additionalProperties": {
         "type": "string"
       },
       "title": "Relations",
       "type": "object"
+    },
+    "size": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Size"
     },
     "tags": {
       "default": [],
@@ -521,13 +1010,16 @@
       },
       "title": "Tags",
       "type": "array"
+    },
+    "type": {
+      "$ref": "#/$defs/EntityType"
     }
   },
   "required": [
     "id",
-    "kind",
+    "type",
     "name"
   ],
-  "title": "Entity",
+  "title": "EntityFile",
   "type": "object"
 }

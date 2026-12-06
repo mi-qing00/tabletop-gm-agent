@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from tabletop_gm.ruleset.content import ACTION_FILE, RULESET_FILES, WORLD_FILES
+from tabletop_gm.ruleset.content import COMMAND_FILE, RULESET_FILES, WORLD_FILES
 
 SCHEMA_DIR = Path("schemas")
 """Where the schemas are written, relative to the repository root."""
@@ -30,7 +30,7 @@ def content_schemas() -> dict[str, str]:
     """
     adapters: dict[str, TypeAdapter[Any]] = {
         **RULESET_FILES,
-        "action": ACTION_FILE,
+        "command": COMMAND_FILE,
         **WORLD_FILES,
     }
     return {

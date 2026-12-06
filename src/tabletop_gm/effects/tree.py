@@ -13,14 +13,15 @@ class Leaf(BaseModel):
     """Run one effect.
 
     Attributes:
-        kind: Always "effect".
+        type: Always "effect".
         effect: The registered effect name.
         params: The effect's parameters, validated when the leaf runs.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["effect"] = "effect"
+    # Design: `type` shadows a builtin on purpose (ADR 0030).
+    type: Literal["effect"] = "effect"
     effect: str
     # Any: each effect validates its own parameters with its Params model.
     params: dict[str, Any] = Field(default_factory=dict[str, Any])
@@ -30,24 +31,25 @@ class Sequence(BaseModel):
     """Run each step in order.
 
     Attributes:
-        kind: Always "sequence".
+        type: Always "sequence".
         steps: The nodes to run.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["sequence"] = "sequence"
+    # Design: `type` shadows a builtin on purpose (ADR 0030).
+    type: Literal["sequence"] = "sequence"
     steps: list["Node"]
 
 
 class Resolve(BaseModel):
-    """Settle an uncertain action with a procedure, then branch on it.
+    """Settle an uncertain command with a procedure, then branch on it.
 
     Design: the stakes (both branches) are fixed before the dice roll
     (ADR 0003). A missing critical branch falls back to the normal one.
 
     Attributes:
-        kind: Always "resolve".
+        type: Always "resolve".
         procedure: The registered procedure, e.g. "check".
         params: The procedure's parameters, validated when it runs.
         on_success: Runs on a success.
@@ -58,7 +60,8 @@ class Resolve(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["resolve"] = "resolve"
+    # Design: `type` shadows a builtin on purpose (ADR 0030).
+    type: Literal["resolve"] = "resolve"
     procedure: str
     # Any: each procedure validates its own parameters with its Params model.
     params: dict[str, Any] = Field(default_factory=dict[str, Any])
@@ -68,7 +71,7 @@ class Resolve(BaseModel):
     on_critical_failure: "Node | None" = None
 
 
-Node = Annotated[Leaf | Sequence | Resolve, Field(discriminator="kind")]
+Node = Annotated[Leaf | Sequence | Resolve, Field(discriminator="type")]
 """Any node of an effect tree."""
 
 NOTHING = Sequence(steps=[])
@@ -88,7 +91,7 @@ def parse_tree(data: object) -> Node:
     """Parses plain data (from YAML or a builder) into a typed tree.
 
     Args:
-        data: Nested dicts and lists, each node with a "kind".
+        data: Nested dicts and lists, each node with a "type".
 
     Returns:
         The root node.

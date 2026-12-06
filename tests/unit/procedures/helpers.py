@@ -4,16 +4,17 @@ from typing import Any
 
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.state import GameState
-from tabletop_gm.core.transaction import TurnTransaction
+from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.procedures import ProcedureTable
 from tests.unit.ruleset.helpers import ruleset
 
 
-def _outbound(
+def _range_set(
     measure: str, *labels: tuple[str, int | None, int | None]
 ) -> dict[str, Any]:
     return {
+        "type": "range",
         "measure": measure,
         "labels": {
             name: {
@@ -35,6 +36,7 @@ RULES = ruleset(
     tags={"defeated": {"description": "down"}},
     labels={
         "circumstance": {
+            "type": "choice",
             "labels": {
                 "favourable": {"description": "f", "modifier": -5},
                 "standard": {"description": "s", "modifier": 0},
@@ -42,16 +44,25 @@ RULES = ruleset(
             }
         },
         "attitude": {
+            "type": "choice",
             "labels": {
                 "hostile": {"description": "h", "modifier": 5},
                 "neutral": {"description": "n", "modifier": 0},
             }
         },
-        "health": _outbound("percent", ("up", 1, None), ("defeated", 0, 0)),
-        "margin": _outbound(
+        "health": _range_set("percent", ("up", 1, None), ("defeated", 0, 0)),
+        "margin": _range_set(
             "value", ("succeeded", 0, None), ("failed", None, -1)
         ),
-        "blow": _outbound("percent", ("heavy", 50, None), ("light", None, 49)),
+        "blow": _range_set("percent", ("heavy", 50, None), ("light", None, 49)),
+        "cover": {
+            "type": "category",
+            "labels": {
+                "none": {"description": "n", "modifier": 0},
+                "half": {"description": "h", "modifier": 2},
+                "three_quarters": {"description": "t", "modifier": 5},
+            },
+        },
     },
     difficulty={
         "opposed": [
@@ -89,7 +100,7 @@ RULES = ruleset(
 
 
 def context(state: GameState, dice: Dice) -> EffectContext:
-    tx = TurnTransaction(state, dice)
+    tx = CommandTransaction(state, dice)
     return EffectContext.within(tx.context, RULES, ProcedureTable())
 
 
@@ -99,9 +110,9 @@ def resolve(
     on_failure: Any = None,
     **params: Any,
 ) -> dict[str, Any]:
-    nothing = {"kind": "sequence", "steps": []}
+    nothing = {"type": "sequence", "steps": []}
     return {
-        "kind": "resolve",
+        "type": "resolve",
         "procedure": procedure,
         "params": params,
         "on_success": on_success or nothing,

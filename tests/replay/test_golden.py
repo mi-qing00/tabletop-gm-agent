@@ -1,5 +1,6 @@
 import pytest
 
+from tabletop_gm.core.space import path
 from tabletop_gm.effects.base import Applied
 from tabletop_gm.effects.damage import Damage
 from tabletop_gm.effects.pay import Pay
@@ -43,7 +44,7 @@ def test_changing_damage_fails_naming_the_first_differing_event(monkeypatch):
     # holds only the roll, so the damage event is the first to differ.
     assert difference is not None
     first_line = difference.splitlines()[0]
-    assert "(t10.e3 effect.damage) differs" in first_line
+    assert "(e28 effect.damage) differs" in first_line
     assert '"hp_after": 6' in difference or "'hp_after': 6" in difference
 
 
@@ -65,5 +66,19 @@ def test_changing_pay_fails_naming_the_first_differing_event(monkeypatch):
     first_line = difference.splitlines()[0]
     assert (
         "effect.pay" in first_line
-        and "event 3 (t2.e1 effect.pay)" in first_line
+        and "event 3 (e4 effect.pay)" in first_line
     )
+
+
+def test_changing_the_path_rules_fails_naming_the_first_differing_event(
+    monkeypatch,
+):
+    # Without the straight-line tie-break (ADR 0029), equal paths fall back
+    # to neighbour order and zig-zag.
+    monkeypatch.setattr(path, "_off_line", lambda start, goals: lambda _: 0)
+
+    difference = first_difference(GOLDEN / "v5_adventure.jsonl")
+
+    assert difference is not None
+    first_line = difference.splitlines()[0]
+    assert "effect.move) differs" in first_line

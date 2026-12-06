@@ -1,7 +1,7 @@
 import pytest
 from pydantic import TypeAdapter
 
-from tabletop_gm.core.entity import Entity, Kind
+from tabletop_gm.core.entity import Entity, EntityType
 from tabletop_gm.core.ids import EntityRef, IdFactory, slugify
 from tabletop_gm.core.state import GameState
 
@@ -11,7 +11,7 @@ def test_minting_twice_for_the_same_name_counts_up():
     ids = IdFactory()
 
     first = ids.mint("npc", "Bandit", state)
-    state.add(Entity(id=first, kind=Kind.CHARACTER, name="Bandit"))
+    state.add(Entity(id=first, type=EntityType.CHARACTER, name="Bandit"))
     second = ids.mint("npc", "Bandit", state)
 
     assert (first, second) == ("npc.bandit_1", "npc.bandit_2")
@@ -19,7 +19,7 @@ def test_minting_twice_for_the_same_name_counts_up():
 
 def test_minting_fills_the_smallest_free_number():
     state = GameState()
-    state.add(Entity(id="npc.bandit_2", kind=Kind.CHARACTER, name="b"))
+    state.add(Entity(id="npc.bandit_2", type=EntityType.CHARACTER, name="b"))
 
     assert IdFactory().mint("npc", "bandit", state) == "npc.bandit_1"
 

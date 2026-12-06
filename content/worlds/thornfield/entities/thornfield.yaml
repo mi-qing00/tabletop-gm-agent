@@ -1,0 +1,6 @@
+# The village and its surroundings: it has no size, so it only groups
+# the locations inside it (ADR 0031).
+id: loc.thornfield
+type: location
+name: Thornfield
+notes: ["A small village of thatch and mud, hemmed in by hedges and hills."]

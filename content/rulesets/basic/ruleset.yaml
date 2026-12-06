@@ -7,3 +7,12 @@ proficiency:
   - {levels: [9, 12], bonus: 4}
   - {levels: [13, 16], bonus: 5}
   - {levels: [17, 20], bonus: 6}
+# Feet a character moves in a turn unless it has a `speed` attribute
+# (ADR 0029).
+default_speed: 30
+# Feet a melee attack reaches unless the weapon has a `reach` attribute
+# (ADR 0029).
+default_reach: 5
+# A hostile character this close to a participant, and able to see them,
+# takes part in a fight (ADR 0024).
+join_distance: 30

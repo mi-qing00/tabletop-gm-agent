@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.core.entity import LOCATION, WIELDING, Entity, Kind
+from tabletop_gm.core.entity import LOCATION, WIELDING, Entity, EntityType
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.effects.base import (
     Applied,
@@ -49,7 +49,7 @@ class Transfer(Effect[TransferParams]):
         """Checks the item can reach the receiver from where it is.
 
         Args:
-            ctx: The turn's context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -62,12 +62,12 @@ class Transfer(Effect[TransferParams]):
         receiver = lookup(ctx, params.to)
         if isinstance(receiver, Refusal):
             return receiver
-        if item.kind != Kind.ITEM:
+        if item.type != EntityType.ITEM:
             return Refusal(
                 reason="not_an_item", message=f"{item.name} is not an item"
             )
         holder = ctx.state.holder_of(item.id)
-        if receiver.kind == Kind.LOCATION:
+        if receiver.type == EntityType.LOCATION:
             if holder is None:
                 return Refusal(
                     reason="not_held", message=f"nobody is holding {item.name}"
@@ -75,7 +75,7 @@ class Transfer(Effect[TransferParams]):
             if ctx.state.location_of(holder) != receiver.id:
                 return _not_here(item, receiver)
             return None
-        if receiver.kind != Kind.CHARACTER:
+        if receiver.type != EntityType.CHARACTER:
             return Refusal(
                 reason="cannot_hold",
                 message=f"{receiver.name} cannot hold things",
@@ -99,7 +99,7 @@ class Transfer(Effect[TransferParams]):
         """Takes the item from where it is and puts it with the receiver.
 
         Args:
-            ctx: The turn's context.
+            ctx: The command context.
             params: Validated parameters.
 
         Returns:
@@ -119,7 +119,7 @@ class Transfer(Effect[TransferParams]):
             source = holder_id
         else:
             source = item.relations.get(LOCATION)
-        if receiver.kind == Kind.LOCATION:
+        if receiver.type == EntityType.LOCATION:
             changed.append(item.with_relations(**{LOCATION: receiver.id}))
         else:
             if holder_id is None:

@@ -39,13 +39,14 @@ def test_every_content_file_has_a_schema():
     assert set(content_schemas()) == {
         "ruleset.json",
         "abilities.json",
-        "action.json",
+        "command.json",
         "difficulty.json",
         "skills.json",
         "tags.json",
         "labels.json",
         "world.json",
         "entity.json",
-        "bands.json",
+        "template.json",
+        "modes.json",
         "policies.json",
     }

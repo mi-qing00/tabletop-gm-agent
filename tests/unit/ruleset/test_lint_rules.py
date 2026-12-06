@@ -62,7 +62,7 @@ def test_character_needs_abilities():
 def test_controller_only_on_characters():
     rock = {
         "id": "feat.rock",
-        "kind": "feature",
+        "type": "feature",
         "name": "r",
         "controller": "gm",
     }
@@ -79,7 +79,7 @@ def test_ruleset_mismatch():
 
 
 def test_player_controlled_entity():
-    npc = character("npc.odo", controller="gm")
+    npc = character("npc.odo", controller="gm_agent", menu=[])
 
     [problem] = problems_in(ruleset(), world(npc))
 
@@ -113,3 +113,18 @@ def test_an_attitude_on_the_scale_is_fine():
     hero = character(attributes={"str": 10, "attitude": "friendly"})
 
     assert problems_in(ruleset(), world(hero)) == []
+
+
+def test_unknown_menu_commands():
+    npc = character(
+        "npc.odo",
+        controller="gm_agent",
+        menu=["haggle"],
+        reacts_to={"addressed": "shrug", "harmful_in_view": "join_combat"},
+    )
+
+    problems = problems_in(ruleset(), world(character(), npc))
+
+    assert len(problems) == 2
+    assert "names command 'haggle'" in problems[0]
+    assert "names command 'shrug'" in problems[1]

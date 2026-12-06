@@ -1,23 +1,28 @@
-# The v5 adventure, played through Engine.act with seeded dice (M2 plan,
-# T13). Only player actions are listed; creature turns come from
-# Engine.next_turn whenever it is not a player's turn.
+# The v5 adventure, played through the pipeline loop with seeded dice (M2.5
+# plan, T10). Only player commands are listed, as the player's controller;
+# GM characters answer through their own controllers. A refused command
+# spends nothing and leaves the player's turn open (ADR 0032).
 world: thornfield
 seed: 1
 steps:
-  - {actor: pc.traveler, action: walk, args: {toward: npc.odo}}
-  - {actor: pc.traveler, action: buy, args: {item: item.sword}}
-  - {actor: pc.traveler, action: wield, args: {item: item.sword}}
-  - {actor: pc.traveler, action: go, args: {direction: east}}
+  - {actor: pc.traveler, command: walk, args: {toward: npc.odo}}
+  - {actor: pc.traveler, command: buy, args: {item: item.sword}}
+  - {actor: pc.traveler, command: wield, args: {item: item.sword}}
+  - {actor: pc.traveler, command: go, args: {direction: east}}
   # The gate is shut: the way east is blocked.
-  - {actor: pc.traveler, action: go, args: {direction: east}, expect_refusal: exit_blocked}
-  - {actor: pc.traveler, action: open, args: {target: feat.gate}}
-  - {actor: pc.traveler, action: go, args: {direction: east}}
-  # far -> near: the goblin is hostile, so combat starts.
-  - {actor: pc.traveler, action: walk, args: {toward: npc.goblin}}
-  - {actor: pc.traveler, action: walk, args: {toward: npc.goblin}}
-  - {actor: pc.traveler, action: attack, args: {target: npc.goblin}}
+  - {actor: pc.traveler, command: go, args: {direction: east}, expect_refusal: exit_blocked}
+  - {actor: pc.traveler, command: open, args: {target: feat.gate}}
+  - {actor: pc.traveler, command: go, args: {direction: east}}
+  # Out of combat the walk stops where the goblin, behind the pillar, first
+  # sees the traveler within 30 ft; combat starts there (ADR 0024).
+  - {actor: pc.traveler, command: walk, args: {toward: npc.goblin}}
+  # In combat the traveler closes in, then swings.
+  - {actor: pc.traveler, command: walk, args: {toward: npc.goblin}}
+  - {actor: pc.traveler, command: attack, args: {target: npc.goblin}}
+  # Movement is left, so the turn ends only when the traveler says so.
+  - {actor: pc.traveler, command: end_turn, args: {}}
   # The goblin's turn runs here, then the traveler swings again.
-  - {actor: pc.traveler, action: attack, args: {target: npc.goblin}}
+  - {actor: pc.traveler, command: attack, args: {target: npc.goblin}}
 expect:
   defeated: [npc.goblin]
   holds: {pc.traveler: [item.sword]}
@@ -25,4 +30,4 @@ expect:
   coins: {pc.traveler: 0, npc.odo: 10}
   attributes: {feat.gate: {open: true}}
   location: {pc.traveler: loc.cave}
-  combat: null
+  mode: freeform

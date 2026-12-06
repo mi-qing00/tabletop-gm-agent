@@ -1,7 +1,0 @@
-# End your combat turn now (ADR 0024).
-name: end_turn
-description: "finish your turn in the fight"
-cost: free
-ends_turn: true
-params: {actor: character}
-tree: {kind: sequence, steps: []}

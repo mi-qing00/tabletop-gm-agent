@@ -6,10 +6,10 @@ charmed:
   check_modifier: {against_source: favourable}
 enraged:
   description: "furious; attacks the one who angered it on sight"
-  categories: [hostile]
+  categories: [harmful]
 protected:
-  description: "the story needs this character; hostile actions against it are refused"
-  grants_policy: {hostile: forbid}
+  description: "the story needs this character; harmful commands against it are refused"
+  grants_policy: {harmful: forbid}
 defeated:
-  description: "at 0 hp: down, cannot act, and hostile actions against it are refused"
-  grants_policy: {hostile: forbid}
+  description: "at 0 hp: down, cannot act, and harmful commands against it are refused"
+  grants_policy: {harmful: forbid}
