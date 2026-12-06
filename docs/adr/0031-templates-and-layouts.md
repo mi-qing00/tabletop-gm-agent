@@ -29,7 +29,8 @@ either case.
 layout:
   - {template: tpl.wall, at: [40, 0], size: [20, 15]}         # irregular rooms: place walls
   - {template: tpl.table, at: [10, 10], facing: east}          # facing rotates the footprint
-  - {template: tpl.goblin, at: [50, 30], id: npc.goblin_boss, overrides: {hp: 12}}
+  - {template: tpl.goblin, at: [50, 30], id: npc.goblin_boss,
+     overrides: {name: the goblin boss, attributes: {hp: 12}}}
   - {entity: npc.odo, at: [25, 40]}                            # a unique entity from its own file
 ```
 
@@ -37,11 +38,13 @@ layout:
   defined in its own file is placed).
 - `at` is the north-west corner of the placed footprint, after rotation. `facing` is `north`
   (default), `east`, `south` or `west`; east and west swap width and depth.
-- `size` may override a feature template's footprint (walls); `overrides` may set attributes,
-  `name` or `notes`.
+- `size` may override a feature template's footprint (walls). `overrides` has the same shape
+  as an entity file (`name`, `notes`, `attributes`, `tags`, ...); each key given replaces the
+  template's value, and mappings such as `attributes` are merged key by key.
 - Copies get the placement's `id`, or an id minted by the `IdFactory` (ADR 0016) with the
   template's name as the slug (`npc.goblin_1`), in file and layout order, so ids are
-  deterministic.
+  deterministic. A placement `id` that is already taken makes loading fail, naming the
+  location file; lint reports it too.
 - A template's inventory may list templates; each copy gets its own instances of them.
 
 **The layout is the starting setup; the game state holds live positions.** Loading a world

@@ -66,6 +66,9 @@ Second pass (M2.5 T4b), replacing parts of the first:
 | `area`, `terrain`, `position` in entity files | `size` and `layout` on locations (ADR 0031) | placements of reusable templates |
 | "site", "scene", "region" | removed; a location may have a `parent` and may have a `size` | fewer concepts |
 | "context per agent" (M3) | briefing | "context" alone had three meanings |
+| `Event.kind`, `Failed.kind`, formula and requirement discriminators | `type` | the same "what type of object" rule |
+| `Registry.kind` ("effect", "procedure") | `Registry.name` | it is the registry's name, not a type |
+| `Scene` (the computed grid) | `Grid` | done in T4c; "scene" is retired |
 
 ## Consequences
 
