@@ -73,3 +73,14 @@ Until M4, tests drive this loop with a small helper in `pipeline/loop.py`.
 - Moving a GM character from a script to a model is a content change: `controller: gm_agent`.
 - The engine stays testable without any controller.
 - Out of combat, turns are short and few: only the player and triggered characters act.
+
+## Amendment (2026-12-06)
+
+- **A refusal never ends a player's turn.** A refused command spends nothing, so the player may
+  choose again, in freeform and in combat. The player's turn ends when the player controller
+  chooses nothing (in M4: the message is fully handled), when it runs `end_turn`, or when the
+  budget is spent.
+- **A refusal ends a GM character's turn**, and is kept in the results (ADR 0025 amendment). This
+  stops a controller that keeps choosing refused commands from looping.
+- **Modes are checked twice:** `gm-lint` reports unregistered order and budget names to authors,
+  and `Engine` construction fails on them, so a bad mode never reaches play.
