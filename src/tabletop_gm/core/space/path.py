@@ -310,3 +310,65 @@ def exit_square(location: Entity, direction: str) -> Point | None:
     """
     way = location.exits.get(direction)
     return None if way is None else way.at
+
+
+def cut_to_budget(
+    path: Path, budget: int | None, occupied: Collection[Point]
+) -> Path:
+    """Returns the part of a path a mover can walk with the feet it has.
+
+    Args:
+        path: The whole path.
+        budget: The most feet to spend; None for no limit.
+        occupied: Squares the mover may pass but not end on.
+
+    Returns:
+        The longest prefix within the budget that does not end on an
+        occupied square; the whole path if it fits.
+    """
+    if budget is None:
+        return path
+    steps = 0
+    spent = 0
+    for cost in path.costs:
+        if spent + cost > budget:
+            break
+        spent += cost
+        steps += 1
+    # Design: a mover may pass through an ally but not stop on it
+    # (ADR 0029), so a cut path backs up to the last free square.
+    while steps and path.squares[steps - 1] in occupied:
+        steps -= 1
+    return Path(squares=path.squares[:steps], costs=path.costs[:steps])
+
+
+def nearest_free(
+    grid: Grid, square: Point, occupied: Collection[Point]
+) -> Point | None:
+    """Returns the free floor square nearest another, for an arrival.
+
+    Searches outward in neighbour order, so ties go the same way every
+    time.
+
+    Args:
+        grid: The location's grid.
+        square: Where the arrival would like to stand.
+        occupied: Squares another creature stands on.
+
+    Returns:
+        `square` if it is free, else the nearest free square; None if the
+        grid has none.
+    """
+    frontier = [square]
+    seen = {square}
+    while frontier:
+        following: list[Point] = []
+        for here in frontier:
+            if not grid.blocks_movement(here) and here not in occupied:
+                return here
+            for step in neighbours(here):
+                if step not in seen and grid.inside(step):
+                    seen.add(step)
+                    following.append(step)
+        frontier = following
+    return None

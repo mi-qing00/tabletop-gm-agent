@@ -1,0 +1,10 @@
+# Move as far from someone or something here as your movement allows
+# (ADR 0029).
+name: retreat
+description: "move away from someone or something here"
+cost: move
+params: {actor: character, away_from: entity}
+tree:
+  type: effect
+  effect: move
+  params: {mover: {param: actor}, away_from: {param: away_from}}

@@ -1,4 +1,5 @@
-# Close one range band on someone or something here (ADR 0011).
+# Walk up to someone or something here, around anything in the way
+# (ADR 0029).
 name: walk
 description: "move closer to someone or something here"
 cost: move

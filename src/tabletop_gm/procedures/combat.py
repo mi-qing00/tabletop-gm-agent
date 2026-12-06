@@ -6,7 +6,7 @@ command.
 
 from collections.abc import Iterable
 
-from tabletop_gm.core.combat import Combat
+from tabletop_gm.core.combat import Combat, Used
 from tabletop_gm.core.entity import DEFEATED, Controller, Entity, EntityType
 from tabletop_gm.core.events import Event
 from tabletop_gm.core.state import Band, GameState
@@ -16,6 +16,7 @@ from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
 from tabletop_gm.procedures.base import PROCEDURES
 from tabletop_gm.procedures.initiative import roll_initiative
 from tabletop_gm.ruleset.content import ATTITUDE
+from tabletop_gm.ruleset.stats import speed
 
 HOSTILE = "hostile"
 """The attitude of a creature that fights the players (ADR 0012)."""
@@ -234,7 +235,12 @@ def start_combat(ctx: EffectContext, location: str) -> Combat:
         The new combat, first in order to act.
     """
     order = roll_initiative(ctx, participants(ctx.state, location))
-    combat = Combat(order=tuple(order), current=order[0])
+    first = ctx.state.get(order[0])
+    combat = Combat(
+        order=tuple(order),
+        current=first.id,
+        used=Used(feet_allowed=speed(first, ctx.ruleset)),
+    )
     ctx.state.combat = combat
     ctx.record(COMBAT_START, {"location": location, "order": order})
     return combat
@@ -321,7 +327,10 @@ def next_turn(ctx: EffectContext) -> Combat | None:
     combat = ctx.state.combat
     if combat is None:
         return None
-    advanced = combat.advance(lambda e: can_act(ctx.state.get(e)))
+    advanced = combat.advance(
+        lambda e: can_act(ctx.state.get(e)),
+        lambda e: speed(ctx.state.get(e), ctx.ruleset),
+    )
     if advanced.round > combat.round:
         expire_tags(ctx, ended=advanced.round - 1)
     ctx.state.combat = advanced

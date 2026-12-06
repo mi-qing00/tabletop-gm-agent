@@ -43,6 +43,22 @@ def pair_key(first: str, second: str) -> str:
     return _PAIR_SEPARATOR.join(sorted((first, second)))
 
 
+# TODO(qing): M2.5 T7 - remove with the bands. Until attack (T6) and the
+# combat rules (T7) use distance and sight, they read bands; movement no
+# longer sets bands (T5), so a band is read off positions instead. The
+# feet match the basic ruleset's distance labels.
+_ENGAGED_FEET = 5
+_NEAR_FEET = 30
+
+
+def _band_for(feet: int) -> Band:
+    if feet <= _ENGAGED_FEET:
+        return Band.ENGAGED
+    if feet <= _NEAR_FEET:
+        return Band.NEAR
+    return Band.FAR
+
+
 class GameState(BaseModel):
     """Entities by id, range bands, combat, and the id counters.
 
@@ -165,13 +181,20 @@ class GameState(BaseModel):
             second: Id of the other entity.
 
         Returns:
-            The stored band, or `Band.FAR` when none is stored.
+            For two entities with positions, the band their distance falls
+            in; otherwise the stored band, or `Band.FAR` when none is
+            stored.
 
         Raises:
             UnknownEntity: If either id is unknown.
             DifferentLocations: If the entities are not in the same location.
         """
         self._ensure_same_location(first, second)
+        here, there = self.get(first).position, self.get(second).position
+        if here is not None and there is not None:
+            return _band_for(
+                max(abs(here[0] - there[0]), abs(here[1] - there[1]))
+            )
         return self.bands.get(pair_key(first, second), Band.FAR)
 
     def set_band(self, first: str, second: str, band: Band) -> None:

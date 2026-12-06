@@ -5,9 +5,10 @@ from pathlib import Path
 import pytest
 
 from tabletop_gm.behaviours import BEHAVIOURS, Choice
-from tabletop_gm.core.combat import Combat
+from tabletop_gm.core.combat import Combat, Used
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import DEFEATED, LOCATION, WIELDING, Tag
+from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.state import Band
 from tabletop_gm.effects.tree import parse_tree
 from tabletop_gm.engine import DECISION, Engine, harmful_targets
@@ -42,6 +43,18 @@ COMMANDS = {
             },
             "on_success": NOTHING,
             "on_failure": NOTHING,
+        },
+    },
+    "retreat": {
+        "cost": "move",
+        "params": {"actor": "character", "away_from": "entity"},
+        "tree": {
+            "type": "effect",
+            "effect": "move",
+            "params": {
+                "mover": {"param": "actor"},
+                "away_from": {"param": "away_from"},
+            },
         },
     },
     "dash": {
@@ -139,6 +152,36 @@ def start(band: Band | None = None):
     return state
 
 
+SPEED = 30  # the ruleset's default speed
+
+
+def placed(hero_at, goblin_at, size=(120, 40)):
+    """The hero and goblin on a grid in a cave of the given size."""
+    state = initial_state(WORLD)
+    cave = state.get("loc.cave")
+    state.replace(cave.model_copy(update={"size": size}))
+    for entity_id, at in (("pc.hero", hero_at), ("npc.goblin", goblin_at)):
+        entity = state.get(entity_id)
+        state.replace(entity.model_copy(update={"position": at}))
+    return state
+
+
+def hero_turn(state):
+    """Makes it the hero's combat turn, with nothing spent."""
+    state.combat = Combat(
+        order=("pc.hero", "npc.goblin"),
+        current="pc.hero",
+        used=Used(feet_allowed=SPEED),
+    )
+    return state
+
+
+def hero_does(state, command, dice=None, **args):
+    return ENGINE.execute(
+        state, "pc.hero", command, args, dice or Dice(seed=1)
+    )
+
+
 def test_a_refused_command_returns_the_original_state_and_no_events():
     state = start()
 
@@ -169,12 +212,10 @@ def test_refusals_before_anything_runs(command, args, reason):
 
 
 def test_walking_near_a_hostile_creature_starts_combat():
-    result = ENGINE.execute(
-        start(), "pc.hero", "walk", {"toward": "npc.goblin"}, Dice(seed=1)
-    )
+    result = hero_does(placed((0, 0), (60, 0)), "walk", toward="npc.goblin")
 
     assert result.refusal is None
-    assert result.state.band_between("pc.hero", "npc.goblin") == Band.NEAR
+    assert result.state.get("pc.hero").position == (55, 0)
     assert result.state.combat is not None
     assert result.combat.current in ("pc.hero", "npc.goblin")
     assert [e.type for e in result.events][-2:] == [
@@ -184,9 +225,7 @@ def test_walking_near_a_hostile_creature_starts_combat():
 
 
 def test_every_event_of_a_command_carries_its_id_and_actor():
-    first = ENGINE.execute(
-        start(), "pc.hero", "walk", {"toward": "npc.goblin"}, Dice(seed=1)
-    )
+    first = hero_does(placed((0, 0), (60, 0)), "walk", toward="npc.goblin")
 
     assert {(e.command, e.actor) for e in first.events} == {
         ("c1", "pc.hero")
@@ -196,33 +235,55 @@ def test_every_event_of_a_command_carries_its_id_and_actor():
 
 def hero_first(band: Band):
     """A fight in progress where it is the hero's turn."""
-    state = start(band)
-    state.combat = Combat(order=("pc.hero", "npc.goblin"), current="pc.hero")
-    return state
+    return hero_turn(start(band))
 
 
-def test_walking_up_and_attacking_is_one_turn():
-    state = hero_first(Band.NEAR)
-
-    walked = ENGINE.execute(
-        state, "pc.hero", "walk", {"toward": "npc.goblin"}, Dice(seed=1)
-    )
-    assert walked.combat.model_dump() == {
-        "current": "pc.hero",
-        "round": 1,
-        "may_move": False,
-        "may_act": True,
-    }
-    attacked = ENGINE.execute(
-        walked.state,
-        "pc.hero",
-        "attack",
-        {"target": "npc.goblin"},
-        Dice(replay=[2]),
+def test_a_walk_beyond_the_speed_moves_30_ft_and_stops_short():
+    walked = hero_does(
+        hero_turn(placed((0, 0), (50, 0))), "walk", toward="npc.goblin"
     )
 
-    assert attacked.refusal is None
-    assert attacked.combat.current == "npc.goblin"
+    [move] = [e for e in walked.events if e.type == "effect.move"]
+    assert move.data["feet"] == SPEED and move.data["stopped_short"] is True
+    assert walked.state.get("pc.hero").position == (30, 0)
+    assert walked.combat.feet_left == 0 and walked.combat.may_act
+
+
+def test_dash_then_walk_covers_60_ft():
+    dashed = hero_does(hero_turn(placed((0, 0), (100, 0))), "dash")
+    walked = hero_does(dashed.state, "walk", toward="npc.goblin")
+
+    assert walked.refusal is None
+    assert walked.state.get("pc.hero").position == (60, 0)
+
+
+def test_walking_attacking_and_walking_again_is_one_turn():
+    state = hero_turn(placed((0, 0), (15, 0)))
+
+    walked = hero_does(state, "walk", toward="npc.goblin")
+    attacked = hero_does(
+        walked.state, "attack", Dice(replay=[2]), target="npc.goblin"
+    )
+    retreated = hero_does(attacked.state, "retreat", away_from="npc.goblin")
+    again = hero_does(retreated.state, "end_turn")
+
+    assert walked.combat.feet_left == 20
+    assert attacked.refusal is None and attacked.combat.current == "pc.hero"
+    [move] = [e for e in retreated.events if e.type == "effect.move"]
+    assert move.data["feet"] == 20
+    assert retreated.combat.current == "npc.goblin"
+    assert again.refusal.reason == "not_your_turn"
+
+
+def test_walking_again_with_no_feet_left_is_refused():
+    walked = hero_does(
+        hero_turn(placed((0, 0), (100, 0))), "walk", toward="npc.goblin"
+    )
+
+    again = hero_does(walked.state, "walk", toward="npc.goblin")
+
+    assert again.refusal.reason == "no_movement_left"
+    assert again.state is walked.state
 
 
 def test_a_second_attack_in_the_same_turn_is_refused():
@@ -240,21 +301,6 @@ def test_a_second_attack_in_the_same_turn_is_refused():
     )
 
     assert second.refusal.reason == "no_action_left"
-
-
-def test_dashing_from_far_to_engaged_leaves_no_action():
-    state = hero_first(Band.FAR)
-    for command, args in (
-        ("walk", {"toward": "npc.goblin"}),
-        ("dash", {}),
-        ("walk", {"toward": "npc.goblin"}),
-    ):
-        result = ENGINE.execute(state, "pc.hero", command, args, Dice(seed=1))
-        assert result.refusal is None, command
-        state = result.state
-
-    assert state.band_between("pc.hero", "npc.goblin") == Band.ENGAGED
-    assert state.combat.current == "npc.goblin"
 
 
 def test_acting_out_of_turn_is_refused():
@@ -279,14 +325,16 @@ def test_a_defeated_actor_cannot_act():
 
 
 def test_after_the_hero_ends_their_turn_next_turn_runs_the_goblin():
-    state = hero_first(Band.NEAR)
+    state = hero_turn(placed((0, 0), (20, 0)))
     ended = ENGINE.execute(state, "pc.hero", "end_turn", {}, Dice(seed=1))
     assert ended.combat.current == "npc.goblin"
 
-    # Goblin walks to engaged, then attacks: d20 15 hits, 1d4 shows 3.
+    # Goblin walks to engaged, then attacks: d20 15 hits, 1d4 shows 3. It
+    # has movement left but no action, so its turn then ends.
     results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
 
-    walked, attacked = results
+    walked, attacked, turn_ended = results
+    assert [e.type for e in turn_ended.events] == ["turn.end", "combat.turn"]
     assert [e.type for e in walked.events][:2] == [DECISION, "command"]
     assert walked.events[0].data["behaviour"] == "aggressive"
     [resolution] = attacked.resolutions
@@ -301,14 +349,15 @@ def test_after_the_hero_ends_their_turn_next_turn_runs_the_goblin():
 
 
 def test_a_creature_that_cannot_reach_ends_its_turn_quietly():
-    state = hero_first(Band.FAR)
+    state = hero_turn(placed((0, 0), (100, 0)))
     ended = ENGINE.execute(state, "pc.hero", "end_turn", {}, Dice(seed=1))
 
     results = ENGINE.next_turn(ended.state, Dice(seed=1))
 
     assert [r.refusal for r in results] == [None, None]
     assert [e.type for e in results[-1].events] == ["turn.end", "combat.turn"]
-    assert results[-1].state.band_between("pc.hero", "npc.goblin") == Band.NEAR
+    goblin = results[-1].state.get("npc.goblin").position
+    assert feet_between(goblin, (0, 0)) == 100 - SPEED
     assert results[-1].combat.current == "pc.hero"
 
 
@@ -350,12 +399,12 @@ def test_a_refused_creature_command_is_returned_and_the_turn_ends(
 
 
 def test_a_creature_command_records_its_behaviour():
-    state = hero_first(Band.NEAR)
+    state = hero_turn(placed((0, 0), (20, 0)))
     ended = ENGINE.execute(state, "pc.hero", "end_turn", {}, Dice(seed=1))
 
     results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
 
-    assert [r.decided_by for r in results] == ["aggressive", "aggressive"]
+    assert [r.decided_by for r in results] == ["aggressive", "aggressive", None]
 
 
 ODO = fighter(

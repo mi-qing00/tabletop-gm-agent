@@ -57,6 +57,7 @@ RETIRED = {
         r"^\s*area: \[|^\s*terrain:|\bentity\.(area|terrain)\b"
     ),
     "kind_prefix": r"\bkind_prefix\b",
+    "no_move_left": r"\bno_move_left\b|\bNO_MOVE_LEFT\b",
     "kind as a type": (
         r"\b(event|e|failed|settled|expired|old|self|registry)\.kind\b|"
         r"\bkind_of\b|\b_KINDS\b|\"kind\": \"|Event\([^)]*\bkind=|"

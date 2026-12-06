@@ -1,7 +1,8 @@
 """Combat state: initiative order, the round, and what has been used.
 
-Design: in combat each turn is one move and one action; the action may be
-spent on a second move (a dash). Out of combat there are no limits
+Design: in combat each turn is movement up to the actor's speed in feet,
+split as it likes, and one action; the action may be spent on a dash, which
+adds the speed again. Out of combat there are no limits
 (ADR 0024).
 """
 
@@ -11,12 +12,10 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict
 
-NO_MOVE_LEFT = "no_move_left"
-"""Refusal reason: the current actor has no move left this turn."""
+NO_MOVEMENT_LEFT = "no_movement_left"
+"""Refusal reason: the current actor has no feet of movement left."""
 NO_ACTION_LEFT = "no_action_left"
 """Refusal reason: the current actor has used its action this turn."""
-
-_DASH_MOVES = 1
 
 
 class Cost(StrEnum):
@@ -28,38 +27,39 @@ class Cost(StrEnum):
 
 
 class Used(BaseModel):
-    """What the current actor has spent this turn.
+    """What the current actor has spent this turn (ADR 0024).
 
     Attributes:
-        moves: Moves taken.
-        action: Whether the action is spent.
-        dashed: Whether the action was spent on a second move.
+        feet_moved: Feet of movement spent.
+        feet_allowed: Feet it may move: its speed, plus its speed again
+            for each dash.
+        action_used: Whether the action is spent.
     """
 
     model_config = ConfigDict(frozen=True)
 
-    moves: int = 0
-    action: bool = False
-    dashed: bool = False
+    feet_moved: int = 0
+    feet_allowed: int = 0
+    action_used: bool = False
 
     @property
-    def moves_allowed(self) -> int:
-        """One move, plus one more after a dash."""
-        return 1 + (_DASH_MOVES if self.dashed else 0)
+    def feet_left(self) -> int:
+        """Feet of movement still to spend."""
+        return max(0, self.feet_allowed - self.feet_moved)
 
     @property
     def may_move(self) -> bool:
-        """Whether a move is left."""
-        return self.moves < self.moves_allowed
+        """Whether any movement is left."""
+        return self.feet_left > 0
 
     @property
     def may_act(self) -> bool:
         """Whether the action is left."""
-        return not self.action
+        return not self.action_used
 
     @property
     def done(self) -> bool:
-        """Whether both the move(s) and the action are spent."""
+        """Whether both the movement and the action are spent."""
         return not self.may_move and not self.may_act
 
     def refusal(self, cost: Cost) -> str | None:
@@ -69,30 +69,32 @@ class Used(BaseModel):
             cost: The command's declared cost.
 
         Returns:
-            `no_move_left`, `no_action_left`, or None if it can be paid.
+            `no_movement_left`, `no_action_left`, or None if it can be
+            paid.
         """
         if cost == Cost.MOVE and not self.may_move:
-            return NO_MOVE_LEFT
+            return NO_MOVEMENT_LEFT
         if cost == Cost.ACTION and not self.may_act:
             return NO_ACTION_LEFT
         return None
 
-    def spend(self, cost: Cost, *, grants_move: bool = False) -> Self:
+    def spend(self, cost: Cost, *, feet: int = 0, granted: int = 0) -> Self:
         """Returns what is used after paying for a command.
 
         Args:
-            cost: The command's cost.
-            grants_move: Whether the command is a dash: it gives a second
-                move.
+            cost: The command's cost; `action` spends the action.
+            feet: The feet its moves took.
+            granted: Feet it adds to the allowance, e.g. a dash adds the
+                actor's speed.
 
         Returns:
             The new record; this one is unchanged.
         """
         return self.model_copy(
             update={
-                "moves": self.moves + (1 if cost == Cost.MOVE else 0),
-                "action": self.action or cost == Cost.ACTION,
-                "dashed": self.dashed or grants_move,
+                "feet_moved": self.feet_moved + feet,
+                "feet_allowed": self.feet_allowed + granted,
+                "action_used": self.action_used or cost == Cost.ACTION,
             }
         )
 
@@ -114,11 +116,15 @@ class Combat(BaseModel):
     current: str
     used: Used = Used()
 
-    def advance(self, can_act: Callable[[str], bool]) -> Self:
+    def advance(
+        self, can_act: Callable[[str], bool], speed_of: Callable[[str], int]
+    ) -> Self:
         """Returns the combat with the next actor's turn begun.
 
         Args:
             can_act: Whether a combatant can take a turn (not defeated).
+            speed_of: A combatant's speed in feet, its movement for the
+                turn.
 
         Returns:
             The next combatant in order who can act, with nothing used; the
@@ -134,7 +140,7 @@ class Combat(BaseModel):
                         "current": candidate,
                         # Passing the end of the order starts a new round.
                         "round": self.round + position // count,
-                        "used": Used(),
+                        "used": Used(feet_allowed=speed_of(candidate)),
                     }
                 )
         return self

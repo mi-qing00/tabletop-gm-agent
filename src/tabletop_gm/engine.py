@@ -22,6 +22,7 @@ from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET, Refusal
 from tabletop_gm.effects.commands import instantiate
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
+from tabletop_gm.effects.move import spent_by
 from tabletop_gm.effects.tree import (
     BadTree,
     Leaf,
@@ -38,6 +39,7 @@ from tabletop_gm.procedures.combat import (
 )
 from tabletop_gm.ruleset.commands import ACTOR, BindingFailed, CommandFile
 from tabletop_gm.ruleset.content import Ruleset, World
+from tabletop_gm.ruleset.stats import speed
 from tabletop_gm.validate.policies import policy_for
 
 # Importing from effects, procedures and behaviours runs their package
@@ -63,7 +65,7 @@ class CombatView(BaseModel):
     Attributes:
         current: The actor whose turn it is.
         round: The round, from 1.
-        may_move: Whether a move is left.
+        feet_left: Feet of movement left this turn.
         may_act: Whether the action is left.
     """
 
@@ -71,7 +73,7 @@ class CombatView(BaseModel):
 
     current: str
     round: int
-    may_move: bool
+    feet_left: int
     may_act: bool
 
     @classmethod
@@ -89,7 +91,7 @@ class CombatView(BaseModel):
         return cls(
             current=combat.current,
             round=combat.round,
-            may_move=combat.used.may_move,
+            feet_left=combat.used.feet_left,
             may_act=combat.used.may_act,
         )
 
@@ -302,8 +304,17 @@ class Engine:
             )
         combat = ctx.state.combat
         if in_turn and combat is not None:
+            # Design: movement is spent in feet as the moves record them;
+            # a dash adds the actor's speed again (ADR 0024).
+            granted = (
+                speed(ctx.state.get(actor), self.ruleset)
+                if command.grants_move
+                else 0
+            )
             used = combat.used.spend(
-                command.cost, grants_move=command.grants_move
+                command.cost,
+                feet=spent_by(ctx.events, actor),
+                granted=granted,
             )
             ctx.state.combat = combat.model_copy(update={"used": used})
             if used.done or command.ends_turn:
