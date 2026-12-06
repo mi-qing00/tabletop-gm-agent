@@ -224,6 +224,8 @@ class RulesetInfo(BaseModel):
             with no gaps (ADR 0021).
         default_speed: Feet a character moves in a turn unless its `speed`
             attribute says otherwise (ADR 0029).
+        default_reach: How close, in feet, a melee attack must be unless
+            the weapon's `reach` says otherwise; also unarmed (ADR 0029).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -232,6 +234,7 @@ class RulesetInfo(BaseModel):
     version: str
     proficiency: list[ProficiencyBand] = Field(min_length=1)
     default_speed: int = Field(gt=0, multiple_of=5)
+    default_reach: int = Field(gt=0, multiple_of=5)
 
     @model_validator(mode="after")
     def _check_levels_contiguous(self) -> Self:

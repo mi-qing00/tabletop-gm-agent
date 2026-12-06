@@ -55,6 +55,14 @@ RULES = ruleset(
             "value", ("succeeded", 0, None), ("failed", None, -1)
         ),
         "blow": _range_set("percent", ("heavy", 50, None), ("light", None, 49)),
+        "cover": {
+            "type": "category",
+            "labels": {
+                "none": {"description": "n", "modifier": 0},
+                "half": {"description": "h", "modifier": 2},
+                "three_quarters": {"description": "t", "modifier": 5},
+            },
+        },
     },
     difficulty={
         "opposed": [

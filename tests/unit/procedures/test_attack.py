@@ -3,7 +3,6 @@ import pytest
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import DEFEATED, LOCATION, WIELDING, Tag
 from tabletop_gm.core.resolution import Verdict
-from tabletop_gm.core.state import Band
 from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
 from tabletop_gm.effects.tree import parse_tree
 from tabletop_gm.procedures import PROCEDURES
@@ -13,10 +12,13 @@ from tests.unit.procedures.helpers import context, resolve
 HERE = {LOCATION: "loc.room"}
 
 
-def state(band: Band = Band.ENGAGED, weapon: str | None = "item.sword"):
+def state(
+    goblin_at=(5, 0), weapon: str | None = "item.sword", *features
+):
+    """The hero at [0, 0] and the goblin in a 60 by 40 ft room."""
     hero_relations = {**HERE, WIELDING: weapon} if weapon else HERE
     return make_state(
-        entity("loc.room", "location"),
+        entity("loc.room", "location", size=[60, 40]),
         entity(
             "pc.hero",
             attributes={
@@ -26,13 +28,15 @@ def state(band: Band = Band.ENGAGED, weapon: str | None = "item.sword"):
                 "hp": 10,
                 "max_hp": 10,
             },
-            inventory=["item.sword", "item.knife"],
+            inventory=["item.sword", "item.knife", "item.glaive", "item.bow"],
             relations=hero_relations,
+            position=(0, 0),
         ),
         entity(
             "npc.goblin",
             attributes={"hp": 7, "max_hp": 7, "ac": 13, "str": 8, "dex": 14},
             relations=HERE,
+            position=goblin_at,
         ),
         entity(
             "item.sword", "item", attributes={"damage": "1d8", "finesse": False}
@@ -42,12 +46,35 @@ def state(band: Band = Band.ENGAGED, weapon: str | None = "item.sword"):
             "item",
             attributes={"damage": "1d4+1", "finesse": True},
         ),
-        bands={("pc.hero", "npc.goblin"): band},
+        entity(
+            "item.glaive",
+            "item",
+            attributes={"damage": "1d10", "finesse": False, "reach": 10},
+        ),
+        entity(
+            "item.bow",
+            "item",
+            attributes={"damage": "1d6", "finesse": False, "range": 80},
+        ),
+        *features,
     )
 
 
-def attack(dice: Dice, **kwargs):
-    ctx = context(state(**kwargs), dice)
+def wall(cover: str | None = None, blocks_sight: bool = False):
+    """A feature across the room at x = 15, 5 ft thick."""
+    return entity(
+        "feat.wall",
+        "feature",
+        position=(15, 0),
+        size=[5, 40],
+        relations=HERE,
+        **({"cover": cover} if cover else {}),
+        **({"blocks": {"sight": True}} if blocks_sight else {}),
+    )
+
+
+def attack(dice: Dice, *args, **kwargs):
+    ctx = context(state(*args, **kwargs), dice)
     run(
         parse_tree(resolve("attack", actor="pc.hero", target="npc.goblin")), ctx
     )
@@ -131,9 +158,55 @@ def refusal_reason(test_state) -> str:
     return refused.value.refusal.reason
 
 
-@pytest.mark.parametrize("band", [Band.NEAR, Band.FAR])
-def test_attacking_from_near_or_far_is_refused(band):
-    assert refusal_reason(state(band=band)) == "not_engaged"
+def test_a_melee_attack_from_10_ft_is_out_of_reach():
+    assert refusal_reason(state(goblin_at=(10, 0))) == "out_of_reach"
+
+
+def test_a_weapon_with_reach_10_hits_from_10_ft():
+    resolution, _ = attack(
+        Dice(replay=[15, 4]), goblin_at=(10, 0), weapon="item.glaive"
+    )
+
+    assert resolution.verdict == Verdict.SUCCESS
+
+
+def test_a_ranged_weapon_uses_dexterity_within_its_range():
+    resolution, _ = attack(
+        Dice(replay=[10, 1]), goblin_at=(50, 0), weapon="item.bow"
+    )
+
+    assert ("dex mod (actor)", 3) in [
+        (line.term, line.value) for line in resolution.working.roll.working
+    ]
+
+
+def test_a_ranged_attack_beyond_its_range_is_refused():
+    far = state((55, 35), "item.bow")
+    bow = far.get("item.bow")
+    far.replace(bow.with_attributes(range=30))
+
+    assert refusal_reason(far) == "out_of_range"
+
+
+def test_a_ranged_attack_at_a_target_out_of_sight_is_refused():
+    hidden = state((40, 0), "item.bow", wall(blocks_sight=True))
+
+    assert refusal_reason(hidden) == "not_visible"
+
+
+def test_half_cover_turns_a_roll_that_would_hit_ac_13_into_a_miss():
+    # d20 8 + dex 3 + proficiency 2 = 13: exactly the goblin's AC, a hit
+    # in the open; behind half cover its armour is 15.
+    resolution, _ = attack(
+        Dice(replay=[8]), (40, 0), "item.bow", wall(cover="half")
+    )
+    bare, _ = attack(Dice(replay=[8, 1]), (40, 0), "item.bow")
+
+    assert bare.working.roll.value == 13 and bare.verdict == Verdict.SUCCESS
+    assert resolution.cover == "half"
+    assert resolution.working.difficulty.value == 13 + 2
+    assert resolution.verdict == Verdict.FAILURE
+    assert bare.cover == "none"
 
 
 def test_attacking_a_defeated_target_is_refused():
@@ -144,13 +217,13 @@ def test_attacking_a_defeated_target_is_refused():
     assert refusal_reason(test_state) == "target_defeated"
 
 
-def test_attacking_someone_elsewhere_is_not_engaged():
+def test_attacking_someone_elsewhere_is_refused():
     test_state = state()
     test_state.replace(
         test_state.get("npc.goblin").with_relations(location=None)
     )
 
-    assert refusal_reason(test_state) == "not_engaged"
+    assert refusal_reason(test_state) == "different_location"
 
 
 def test_attack_is_harmful():

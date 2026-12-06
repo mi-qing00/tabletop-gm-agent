@@ -20,6 +20,7 @@ def ruleset(**changes: Any) -> Ruleset:
         "id": "basic",
         "version": "0",
         "default_speed": 30,
+        "default_reach": 5,
         "proficiency": [
             {"levels": [1, 4], "bonus": 2},
             {"levels": [5, 20], "bonus": 3},

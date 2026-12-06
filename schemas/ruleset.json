@@ -32,8 +32,14 @@
     }
   },
   "additionalProperties": false,
-  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).\n    default_speed: Feet a character moves in a turn unless its `speed`\n        attribute says otherwise (ADR 0029).",
+  "description": "A ruleset's ruleset.yaml.\n\nAttributes:\n    id: The ruleset's id, named by worlds.\n    version: Stamped on events.\n    proficiency: The proficiency bonus by level, lowest levels first,\n        with no gaps (ADR 0021).\n    default_speed: Feet a character moves in a turn unless its `speed`\n        attribute says otherwise (ADR 0029).\n    default_reach: How close, in feet, a melee attack must be unless\n        the weapon's `reach` says otherwise; also unarmed (ADR 0029).",
   "properties": {
+    "default_reach": {
+      "exclusiveMinimum": 0,
+      "multipleOf": 5,
+      "title": "Default Reach",
+      "type": "integer"
+    },
     "default_speed": {
       "exclusiveMinimum": 0,
       "multipleOf": 5,
@@ -61,7 +67,8 @@
     "id",
     "version",
     "proficiency",
-    "default_speed"
+    "default_speed",
+    "default_reach"
   ],
   "title": "RulesetInfo",
   "type": "object"

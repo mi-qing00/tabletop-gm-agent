@@ -140,6 +140,8 @@ class Resolution(BaseModel):
         working: The totals behind it; None when nothing was rolled.
         margin: The `margin` label of total minus difficulty.
         blow: The `blow` label of the damage, on a hit.
+        cover: For an attack, the `cover` label the target had, e.g.
+            "none" or "half".
         effects: The results of the effects that followed, in order.
         health: For every entity touched with hit points: its `health`
             label before and after.
@@ -156,6 +158,7 @@ class Resolution(BaseModel):
     working: Working | None = None
     margin: str | None = None
     blow: str | None = None
+    cover: str | None = None
     effects: tuple[EffectResult, ...] = ()
     health: dict[str, HealthChange] = Field(
         default_factory=dict[str, HealthChange]

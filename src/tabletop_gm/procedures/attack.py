@@ -1,8 +1,12 @@
-"""`attack`: d20 + ability + proficiency against armour; damage on a hit."""
+"""`attack`: d20 + ability + proficiency against armour; damage on a hit.
+
+The target must be within the weapon's reach, or its range for a ranged
+weapon, and visible; cover adds to its armour (ADR 0029).
+"""
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.core.entity import DEFEATED, WIELDING, Entity
+from tabletop_gm.core.entity import DEFEATED, Entity
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.resolution import (
     Resolution,
@@ -11,7 +15,9 @@ from tabletop_gm.core.resolution import (
     Working,
     WorkingLine,
 )
-from tabletop_gm.core.state import Band, DifferentLocations
+from tabletop_gm.core.space.distance import NoPosition, distance_between
+from tabletop_gm.core.space.sight import sees
+from tabletop_gm.core.state import DifferentLocations
 from tabletop_gm.effects.base import Refusal, lookup
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.damage import HP
@@ -28,8 +34,13 @@ from tabletop_gm.ruleset.formula import (
     ProficiencyBody,
     evaluate,
 )
-from tabletop_gm.ruleset.stats import ability_mod
-from tabletop_gm.ruleset.translate import BLOW, MARGIN
+from tabletop_gm.ruleset.stats import (
+    ability_mod,
+    reach,
+    weapon_range,
+    wielded,
+)
+from tabletop_gm.ruleset.translate import BLOW, COVER, MARGIN
 
 AC = "ac"
 """The attribute an attack roll must meet."""
@@ -51,13 +62,6 @@ class AttackParams(BaseModel):
 
     actor: EntityRef
     target: EntityRef
-
-
-def _weapon(ctx: EffectContext, actor: Entity) -> Entity | None:
-    weapon_id = actor.relations.get(WIELDING)
-    if weapon_id is None or weapon_id not in actor.inventory:
-        return None
-    return ctx.state.get(weapon_id)
 
 
 def _damage(
@@ -96,15 +100,50 @@ def _damage(
 
 
 def _ability(weapon: Entity | None) -> str:
-    # Design: finesse weapons use dexterity, others strength (ADR 0021).
-    if weapon is not None and weapon.attributes.get("finesse") is True:
+    # Design: finesse and ranged weapons use dexterity, others strength
+    # (ADR 0021, ADR 0029).
+    if weapon is None:
+        return STRENGTH
+    if weapon.attributes.get("finesse") is True:
         return DEXTERITY
-    return STRENGTH
+    return DEXTERITY if weapon_range(weapon) is not None else STRENGTH
+
+
+def _too_far(
+    ctx: EffectContext, actor: Entity, target: Entity, weapon: Entity | None
+) -> Refusal | None:
+    """Refuses a target beyond the weapon's reach or range."""
+    shoots = weapon_range(weapon)
+    try:
+        feet = distance_between(ctx.state, actor.id, target.id)
+    except DifferentLocations:
+        return Refusal(
+            reason="different_location", message=f"{target.name} is not here"
+        )
+    except NoPosition:
+        feet = None
+    if shoots is not None:
+        if feet is None or feet > shoots:
+            return Refusal(
+                reason="out_of_range",
+                message=f"{target.name} is beyond the range of "
+                f"{actor.name}'s weapon",
+                details={"range": shoots},
+            )
+        return None
+    reaches = reach(weapon, ctx.ruleset)
+    if feet is None or feet > reaches:
+        return Refusal(
+            reason="out_of_reach",
+            message=f"{target.name} is out of {actor.name}'s reach",
+            details={"reach": reaches},
+        )
+    return None
 
 
 @procedure("attack", categories=frozenset({"harmful"}))
 class Attack(Procedure[AttackParams]):
-    """A weapon or unarmed attack against an engaged target."""
+    """A weapon or unarmed attack against a target in reach and sight."""
 
     Params = AttackParams
 
@@ -119,7 +158,9 @@ class Attack(Procedure[AttackParams]):
 
         Returns:
             The resolution with margin and, on a hit, blow labels; or a
-            refusal: `unknown_target`, `target_defeated` or `not_engaged`.
+            refusal: `unknown_target`, `target_defeated`,
+            `different_location`, `out_of_reach`, `out_of_range` or
+            `not_visible`.
         """
         actor = lookup(ctx, params.actor)
         if isinstance(actor, Refusal):
@@ -132,16 +173,16 @@ class Attack(Procedure[AttackParams]):
                 reason="target_defeated",
                 message=f"{target.name} is already defeated",
             )
-        try:
-            band = ctx.state.band_between(actor.id, target.id)
-        except DifferentLocations:
-            band = None
-        if band != Band.ENGAGED:
+        weapon = wielded(ctx.state, actor)
+        too_far = _too_far(ctx, actor, target, weapon)
+        if too_far is not None:
+            return too_far
+        sight = sees(ctx.state, actor.id, target.id)
+        if not sight.visible:
             return Refusal(
-                reason="not_engaged",
-                message=f"{actor.name} is not close enough to {target.name}",
+                reason="not_visible",
+                message=f"{actor.name} cannot see {target.name}",
             )
-        weapon = _weapon(ctx, actor)
         ability = _ability(weapon)
         bonus = evaluate(
             [
@@ -159,6 +200,13 @@ class Attack(Procedure[AttackParams]):
         armour = Total.of(
             WorkingLine(term=f"{AC} (target)", value=target.number(AC))
         )
+        # Design: cover's number comes from the ruleset's cover set and
+        # adds to the target's armour (ADR 0001, ADR 0029).
+        covered = ctx.translator.modifier(COVER, sight.cover)
+        if covered:
+            armour = armour.plus(
+                WorkingLine(term=f"{sight.cover} cover", value=covered)
+            )
         verdict, critical = d20_verdict(natural, roll.value, armour.value)
         resolution = Resolution(
             procedure=self.name,
@@ -169,6 +217,7 @@ class Attack(Procedure[AttackParams]):
             rolls=(natural,),
             working=Working(roll=roll, difficulty=armour),
             margin=ctx.translator.to_label(MARGIN, roll.value - armour.value),
+            cover=sight.cover,
         )
         if verdict == Verdict.FAILURE:
             return Resolved(resolution=resolution)

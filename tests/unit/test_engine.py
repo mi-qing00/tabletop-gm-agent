@@ -183,13 +183,14 @@ def hero_does(state, command, dice=None, **args):
 
 
 def test_a_refused_command_returns_the_original_state_and_no_events():
-    state = start()
+    state = placed((0, 0), (30, 0))
 
     result = ENGINE.execute(
         state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(seed=1)
     )
 
-    assert result.refusal is not None and result.refusal.reason == "not_engaged"
+    assert result.refusal is not None
+    assert result.refusal.reason == "out_of_reach"
     assert result.state is state
     assert result.events == [] and result.resolutions == []
 
@@ -287,7 +288,7 @@ def test_walking_again_with_no_feet_left_is_refused():
 
 
 def test_a_second_attack_in_the_same_turn_is_refused():
-    state = hero_first(Band.ENGAGED)
+    state = hero_turn(placed((0, 0), (5, 0)))
     first = ENGINE.execute(
         state, "pc.hero", "attack", {"target": "npc.goblin"}, Dice(replay=[2])
     )
@@ -384,12 +385,12 @@ def test_a_refused_creature_command_is_returned_and_the_turn_ends(
         return Choice(command="attack", args={"target": "pc.hero"})
 
     monkeypatch.setitem(BEHAVIOURS._items, "aggressive", reckless)
-    state = hero_first(Band.FAR)
+    state = hero_turn(placed((0, 0), (60, 0)))
     ended = ENGINE.execute(state, "pc.hero", "end_turn", {}, Dice(seed=1))
 
     refused, turn_ended = ENGINE.next_turn(ended.state, Dice(seed=1))
 
-    assert refused.refusal.reason == "not_engaged"
+    assert refused.refusal.reason == "out_of_reach"
     assert refused.decided_by == "aggressive"
     assert refused.state is ended.state
     assert refused.events == []
@@ -497,7 +498,10 @@ def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
     calm = world(*ENTITIES[:2], *ENTITIES[3:], bandit)
     engine = Engine(RULESET, calm)
     state = initial_state(calm)
-    state.set_band("pc.hero", "npc.bandit", Band.ENGAGED)
+    state.replace(state.get("loc.cave").model_copy(update={"size": (20, 20)}))
+    for entity_id, at in (("pc.hero", (0, 0)), ("npc.bandit", (5, 0))):
+        entity = state.get(entity_id)
+        state.replace(entity.model_copy(update={"position": at}))
 
     # d20 15 hits AC 12 and 1d8 shows 1: 2 damage. Initiative, rolled in
     # id order: bandit 5, hero 10, so the hero goes first.

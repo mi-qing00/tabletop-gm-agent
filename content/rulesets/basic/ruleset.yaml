@@ -10,3 +10,6 @@ proficiency:
 # Feet a character moves in a turn unless it has a `speed` attribute
 # (ADR 0029).
 default_speed: 30
+# Feet a melee attack reaches unless the weapon has a `reach` attribute
+# (ADR 0029).
+default_reach: 5

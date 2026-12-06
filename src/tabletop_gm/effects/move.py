@@ -13,7 +13,7 @@ from tabletop_gm.core.entity import LOCATION, Entity, Exit
 from tabletop_gm.core.events import Event
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.requirements import evaluate
-from tabletop_gm.core.space.geometry import SQUARE, Point
+from tabletop_gm.core.space.geometry import Point
 from tabletop_gm.core.space.grid import Grid, squares_of
 from tabletop_gm.core.space.path import (
     Occupancy,
@@ -33,6 +33,7 @@ from tabletop_gm.effects.base import (
     lookup,
 )
 from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.ruleset.stats import reach, wielded
 
 MOVE_EVENT = "effect.move"
 """The type of event a move records."""
@@ -41,9 +42,6 @@ FEET = "feet"
 MOVER = "mover"
 """The event field naming who moved."""
 
-# TODO(qing): M2.5 T6 - use the mover's weapon reach (ADR 0029).
-_REACH = SQUARE
-"""How close `toward` gets: within 5 ft, the default reach."""
 
 
 class MoveParams(BaseModel):
@@ -51,7 +49,7 @@ class MoveParams(BaseModel):
 
     Attributes:
         mover: The character moving.
-        toward: An entity here to get within reach of.
+        toward: An entity here to get within the mover's reach of.
         away_from: An entity here to get as far from as possible.
         through: The direction of an exit to walk to and leave by.
     """
@@ -233,7 +231,9 @@ class Move(Effect[MoveParams]):
         budget: int | None,
     ) -> _Plan | Refusal:
         assert mover.position is not None
-        goals = squares_within(grid, squares_of(target), _REACH)
+        # Design: `toward` stops within the mover's reach (ADR 0029).
+        within = reach(wielded(ctx.state, mover), ctx.ruleset)
+        goals = squares_within(grid, squares_of(target), within)
         if mover.position in goals:
             return Refusal(
                 reason="already_there",
