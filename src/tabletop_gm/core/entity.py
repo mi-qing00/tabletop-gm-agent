@@ -251,8 +251,8 @@ class Entity(BaseModel):
         inventory: Ids of the items a character carries (ADR 0022).
         exits: For locations: ways out, by direction (ADR 0023).
         proficiencies: For characters: skills they are proficient in.
-        menu: For GM characters: the only commands they may use; None
-            for no limit (ADR 0033).
+        menu: For GM characters: the only commands they may use; one
+            without a menu may use none (ADR 0033).
         reacts_to: For GM characters: trigger to response (ADR 0033).
         policies: Per-entity policy overrides.
         provenance: Authored or generated.

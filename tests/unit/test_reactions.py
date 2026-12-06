@@ -5,11 +5,12 @@ from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.sight import sees
 from tabletop_gm.core.state import GameState
-from tabletop_gm.engine import DECISION, NOT_ON_MENU
+from tabletop_gm.engine import DECISION, NOT_ON_MENU, REACTION_REFUSED
 from tabletop_gm.pipeline.controllers import behaviour_controllers
 from tabletop_gm.pipeline.loop import run
 from tabletop_gm.procedures.triggers import REACTION_QUEUED
 from tabletop_gm.procedures.turns import COMBAT_START, TURN_START
+from tests.stub_agent import gm_controllers
 from tests.unit.engine_helpers import (
     HERE,
     RULESET,
@@ -25,12 +26,12 @@ GOBLIN_MENU = ["walk", "attack", "flee", "end_turn"]
 WATCHFUL = {"reacts_to": {"harmful_in_view": "join_combat"}}
 
 
-def odo(response: str = "agent") -> dict:
+def odo(response: str = "agent", menu=("talk", "refuse")) -> dict:
     return fighter(
         "npc.odo",
-        "gm",
+        "gm_agent",
         attributes={"attitude": "friendly"},
-        menu=["talk", "trade", "refuse"],
+        menu=list(menu),
         reacts_to={"addressed": response},
         relations=HERE,
     )
@@ -156,6 +157,41 @@ def test_a_scripted_reaction_runs_its_command_without_a_controller():
     assert ended.turn.actor == "pc.hero" and ended.turn.round == 2
 
 
+def test_a_refused_scripted_reaction_is_kept_with_its_reason():
+    # `refuse` is not on this Odo's menu, so his scripted reaction fails.
+    engine, state = arena(
+        odo("refuse", menu=["talk"]), pc_hero=(0, 5), npc_odo=(10, 5)
+    )
+
+    spoke = hero_does(state, "talk", engine=engine, target="npc.odo")
+    ended = engine.end_turn(spoke.state, Dice(seed=1))
+
+    [reaction] = ended.reactions
+    assert reaction.decided_by == "reacts_to.addressed"
+    assert reaction.refusal.reason == NOT_ON_MENU
+    [logged] = [e for e in ended.events if e.type == REACTION_REFUSED]
+    assert logged.data["actor"] == "npc.odo"
+    assert logged.data["reason"] == NOT_ON_MENU
+    assert ended.turn.actor == "pc.hero" and ended.turn.round == 2
+
+
+def test_the_stub_agent_answers_for_odo_in_the_loop():
+    engine, state = arena(odo(), pc_hero=(0, 5), npc_odo=(10, 5))
+    spoke = hero_does(state, "talk", engine=engine, target="npc.odo")
+    ended = engine.end_turn(spoke.state, Dice(seed=1))
+    assert ended.turn.actor == "npc.odo"
+
+    ran = run(
+        engine,
+        ended.state,
+        gm_controllers(ended.state, RULESET),
+        Dice(seed=1),
+        until=lambda s: s.turn_order.current == "pc.hero",
+    )
+
+    assert ran.state.turn_order.round == 2
+
+
 class Waits:
     """A player who ends every turn without acting."""
 
@@ -204,3 +240,17 @@ def test_aggressive_walks_around_the_pillar_and_attacks_when_adjacent():
         if r.decided_by == "aggressive" and r.resolutions
     ]
     assert attacks == ["attack"]
+
+
+def test_a_gm_character_without_a_menu_may_use_nothing():
+    engine, state = arena(
+        fighter("npc.mute", "gm_agent", relations=HERE),
+        pc_hero=(0, 5),
+        npc_mute=(100, 5),
+    )
+
+    result = engine.execute(
+        state, "npc.mute", "talk", {"target": "pc.hero"}, Dice(seed=1)
+    )
+
+    assert result.refusal.reason == NOT_ON_MENU

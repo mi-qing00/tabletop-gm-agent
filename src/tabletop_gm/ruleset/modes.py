@@ -3,8 +3,8 @@
 Design: a mode is data in modes.yaml that names registered code: an order
 strategy and, for a budget, a movement rule. A new mode is content; a new
 way of ordering turns is one registered function. Strategies that are
-combat rules, such as `initiative`, register from `procedures`, so the
-engine checks order names, not the loader (ADR 0007).
+combat rules, such as `initiative`, register from `procedures`, so
+`gm-lint` checks the names from the top of the package (ADR 0033).
 """
 
 from collections.abc import Callable, Mapping
@@ -101,34 +101,10 @@ MOVEMENT_RULES.add("speed", speed)
 
 
 def mode_problems(modes: Mapping[str, Mode]) -> list[str]:
-    """Checks that the needed modes exist and name registered movement rules.
+    """Checks that the modes the rules need exist.
 
-    Args:
-        modes: The ruleset's modes by name.
-
-    Returns:
-        One message per problem.
-    """
-    found = [
-        f"modes.yaml needs a '{name}' mode"
-        for name in (FREEFORM, COMBAT)
-        if name not in modes
-    ]
-    for name, mode in modes.items():
-        budget = mode.budget
-        if budget != NO_BUDGET and budget.movement not in MOVEMENT_RULES:
-            found.append(
-                f"mode '{name}': movement rule '{budget.movement}' is not "
-                f"registered {MOVEMENT_RULES.names()}"
-            )
-    return found
-
-
-def order_problems(modes: Mapping[str, Mode]) -> list[str]:
-    """Checks that every mode names a registered order strategy.
-
-    Design: run by the engine, once `procedures` has registered its
-    strategies; the loader cannot see them (ADR 0007).
+    The names a mode gives (order, movement rule) are checked by `gm-lint`,
+    where every registry is filled (ADR 0033).
 
     Args:
         modes: The ruleset's modes by name.
@@ -137,8 +113,7 @@ def order_problems(modes: Mapping[str, Mode]) -> list[str]:
         One message per problem.
     """
     return [
-        f"mode '{name}': order '{mode.order}' is not registered "
-        f"{ORDERS.names()}"
-        for name, mode in modes.items()
-        if mode.order not in ORDERS
+        f"modes.yaml needs a '{name}' mode"
+        for name in (FREEFORM, COMBAT)
+        if name not in modes
     ]

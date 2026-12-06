@@ -1,7 +1,0 @@
-# Offer to trade with someone. The engine only records it; the exchange
-# itself is `buy` (ADR 0022), and the one offered to may react (ADR 0033).
-name: trade
-description: "offer someone a trade"
-cost: free
-params: {actor: character, target: character}
-tree: {type: sequence, steps: []}

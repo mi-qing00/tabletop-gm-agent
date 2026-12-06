@@ -46,7 +46,8 @@ def goblin() -> dict:
         "id": "tpl.goblin",
         "type": "character",
         "name": "goblin",
-        "controller": "gm",
+        "controller": "aggressive",
+        "menu": [],
         "attributes": {"str": 8},
     }
 

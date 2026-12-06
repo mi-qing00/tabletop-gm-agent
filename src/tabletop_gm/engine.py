@@ -49,7 +49,6 @@ from tabletop_gm.ruleset.modes import (
     FREEFORM,
     MOVEMENT_RULES,
     NO_BUDGET,
-    order_problems,
 )
 from tabletop_gm.validate.policies import policy_for
 
@@ -67,6 +66,8 @@ NOT_YOUR_TURN = "not_your_turn"
 NOT_ON_MENU = "not_on_menu"
 """The refusal reason when a GM character uses a command not on its menu."""
 FORBID = "forbid"
+REACTION_REFUSED = "reaction.refused"
+"""The type of event recording that a scripted reaction was refused."""
 REACTS_TO = "reacts_to"
 """Recorded as `decided_by` for a scripted reaction, with its trigger."""
 TURN_END = "turn.end"
@@ -126,6 +127,8 @@ class CommandResult(BaseModel):
         refusal: Why nothing happened, if it was refused.
         turn: Whose turn it is now; None if no player can act.
         decided_by: The behaviour that chose the command, if one did.
+        reactions: The scripted reactions played after it, each as its
+            own result, refused ones with their refusal (ADR 0033).
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -136,6 +139,9 @@ class CommandResult(BaseModel):
     refusal: Refusal | None = None
     turn: TurnView | None = None
     decided_by: str | None = None
+    reactions: list["CommandResult"] = Field(
+        default_factory=list["CommandResult"]
+    )
 
 
 class Engine:
@@ -155,8 +161,7 @@ class Engine:
             versions: Stamped on events; taken from the content if None.
 
         Raises:
-            ValueError: If a command's tree is not a valid effect tree, or
-                a mode names an order strategy that is not registered.
+            ValueError: If a command's tree is not a valid effect tree.
         """
         self.ruleset = ruleset
         self.world = world
@@ -164,9 +169,6 @@ class Engine:
             ruleset=ruleset.version, world=world.info.version
         )
         self._procedures = ProcedureTable()
-        problems = order_problems(ruleset.modes)
-        if problems:
-            raise ValueError("; ".join(problems))
         for loaded in ruleset.commands.values():
             try:
                 parse_tree(loaded.command.tree)
@@ -447,21 +449,34 @@ class Engine:
             takes_target = command is not None and (
                 TARGET in command.command.params
             )
+            decided_by = f"{REACTS_TO}.{due.trigger}"
             ran = self._execute(
                 result.state,
                 due.character,
                 due.response,
                 {TARGET: due.source} if takes_target else {},
                 dice,
-                decided_by=f"{REACTS_TO}.{due.trigger}",
-            )
-            result = _merged(result, ran)
+                decided_by=decided_by,
+            ).model_copy(update={"decided_by": decided_by})
+            result = _merged(result, ran, reaction=ran)
             after = result.state.turn_order
             if after is not None and after.reacting == due:
-                result = _merged(result, self._end_turn(result.state, dice))
+                ended = self._end_turn(
+                    result.state, dice, refused=ran.refusal
+                )
+                result = _merged(result, ended)
 
-    def _end_turn(self, state: GameState, dice: Dice) -> CommandResult:
-        """`end_turn` without playing scripted reaction turns after it."""
+    def _end_turn(
+        self, state: GameState, dice: Dice, refused: Refusal | None = None
+    ) -> CommandResult:
+        """`end_turn` without playing scripted reaction turns after it.
+
+        Args:
+            state: The state before.
+            dice: The dice.
+            refused: Why the scripted reaction this turn was for was
+                refused, if it was; recorded before the turn ends.
+        """
         turn = self.whose_turn(state)
         tx = CommandTransaction(
             state,
@@ -472,6 +487,17 @@ class Engine:
         )
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         if ensure_turns(ctx) is not None and turn is not None:
+            if refused is not None:
+                # Design: a refused scripted reaction is logged, like a
+                # refused behaviour choice (ADR 0025, ADR 0033).
+                ctx.record(
+                    REACTION_REFUSED,
+                    {
+                        "actor": turn.actor,
+                        "reason": refused.reason,
+                        "message": refused.message,
+                    },
+                )
             ctx.record(TURN_END, {"actor": turn.actor})
             end_turn(ctx)
             apply_mode_rules(ctx, turn.actor, [])
@@ -483,9 +509,24 @@ class Engine:
         )
 
 
-def _merged(first: CommandResult, then: CommandResult) -> CommandResult:
-    """Joins two engine calls made one after the other into one result."""
+def _merged(
+    first: CommandResult,
+    then: CommandResult,
+    reaction: CommandResult | None = None,
+) -> CommandResult:
+    """Joins two engine calls made one after the other into one result.
+
+    Args:
+        first: The earlier call's result.
+        then: The later call's result.
+        reaction: A scripted reaction's own result, kept as it is.
+
+    Returns:
+        One result: the later state and turn, both calls' events.
+    """
+    kept = [*first.reactions, *([reaction] if reaction else [])]
     return CommandResult(
+        reactions=kept,
         state=then.state,
         events=[*first.events, *then.events],
         resolutions=[*first.resolutions, *then.resolutions],
@@ -503,12 +544,13 @@ def on_menu(actor: Entity, command: str) -> bool:
         command: The command's name.
 
     Returns:
-        True for a player character, a GM character with no menu, or a
-        command on its menu.
+        True for a player character, or a command on a GM character's
+        menu. A GM character without a menu may use nothing: an unlimited
+        GM character is never the default.
     """
-    if actor.controller == Controller.PLAYER or actor.menu is None:
+    if actor.controller == Controller.PLAYER:
         return True
-    return command in actor.menu
+    return actor.menu is not None and command in actor.menu
 
 
 def harmful_targets(tree: Node) -> list[str]:

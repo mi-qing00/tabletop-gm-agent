@@ -132,8 +132,8 @@ def joining(
     """Returns the hostile characters that qualify, given who has joined.
 
     Design: joining anchors on player characters taking part, so a goblin
-    that sees only an attacked rat stays out (ADR 0024). Newcomers are
-    never players, so one pass finds everyone the repeated rule would.
+    that sees only an attacked rat stays out; groups join through the
+    `harmful_in_view` trigger instead (ADR 0024, ADR 0033).
 
     Args:
         state: The state.

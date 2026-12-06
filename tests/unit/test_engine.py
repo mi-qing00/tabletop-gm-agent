@@ -7,7 +7,6 @@ from tabletop_gm.core.entity import DEFEATED, Tag
 from tabletop_gm.effects.tree import parse_tree
 from tabletop_gm.engine import NOT_YOUR_TURN, Engine, harmful_targets
 from tabletop_gm.ruleset.content import initial_state
-from tabletop_gm.ruleset.modes import Mode
 from tests.unit.engine_helpers import (
     ENGINE,
     ENTITIES,
@@ -268,14 +267,3 @@ def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
     assert second.state.get("npc.bandit").has_tag(DEFEATED)
     assert second.state.turn_order.mode == "freeform"
 
-
-def test_a_mode_naming_an_unregistered_order_stops_the_engine():
-    # Design: order strategies register from procedures, so the engine,
-    # not the loader, checks the names (ADR 0007).
-    flappy = Mode(order="flappy", budget="none")
-    ruleset = RULESET.model_copy(
-        update={"modes": {**RULESET.modes, "freeform": flappy}}
-    )
-
-    with pytest.raises(ValueError, match="order 'flappy' is not registered"):
-        Engine(ruleset, ENGINE.world)

@@ -145,6 +145,22 @@ def check_controller_type(ruleset: Ruleset, world: World) -> list[str]:
     ]
 
 
+@lint_rule("gm_character_needs_menu")
+def check_menus_given(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a GM character without a menu.
+
+    Design: an unlimited GM character is never the default (ADR 0033).
+    """
+    return [
+        f"{loaded.path}: '{loaded.entity.id}' is not player-controlled, so "
+        "it needs a `menu`"
+        for loaded in [*world.entities, *world.templates.values()]
+        if loaded.entity.type == EntityType.CHARACTER
+        and loaded.entity.controller not in (None, Controller.PLAYER)
+        and loaded.entity.menu is None
+    ]
+
+
 @lint_rule("unknown_menu_commands")
 def check_menu_commands(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a menu entry or scripted reaction naming no command.

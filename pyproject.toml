@@ -20,7 +20,7 @@ dev = [
 ]
 
 [project.scripts]
-gm-lint = "tabletop_gm.ruleset.lint:main"
+gm-lint = "tabletop_gm.registry_lint:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -85,5 +85,6 @@ source_modules = [
     "tabletop_gm.validate",
     "tabletop_gm.behaviours",
     "tabletop_gm.engine",
+    "tabletop_gm.registry_lint",
 ]
 forbidden_modules = ["tabletop_gm.agents"]

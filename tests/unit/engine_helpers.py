@@ -102,6 +102,8 @@ RULESET = RULES.model_copy(
     }
 )
 HERE = {LOCATION: "loc.cave"}
+GOBLIN_MENU = ["walk", "attack", "retreat", "dash", "end_turn"]
+"""What the test goblins may do; every GM character needs a menu."""
 
 
 def fighter(entity_id: str, controller: str, **fields) -> dict:
@@ -134,6 +136,7 @@ ENTITIES = (
     fighter(
         "npc.goblin",
         "aggressive",
+        menu=GOBLIN_MENU,
         attributes={"attitude": "hostile", "hp": 7, "max_hp": 7, "ac": 13},
         inventory=["item.knife"],
         relations={**HERE, WIELDING: "item.knife"},
@@ -168,6 +171,7 @@ def goblin(entity_id: str = "npc.goblin", **fields: Any) -> dict:
     return fighter(
         entity_id,
         "aggressive",
+        menu=fields.pop("menu", GOBLIN_MENU),
         attributes={"attitude": "hostile", "hp": 7, "max_hp": 7, "ac": 13},
         relations=HERE,
         **fields,

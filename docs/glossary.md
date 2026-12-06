@@ -53,7 +53,7 @@ accepted ADRs written earlier still use them.
 | **narrative command** | A command that changes nothing and records what a character did, for the narrator: `talk`, `refuse` | | |
 | **action** | The 5e per-turn action in combat; what `cost: action` spends | `cost: action` | command |
 | **cost** | What a command spends in a turn: `action` or `free`. Movement is spent in feet | `cost` | |
-| **menu** | The commands a GM character may use; anything else is refused with `not_on_menu`. No menu, no limit (ADR 0033) | `menu:`, `Entity.menu` | |
+| **menu** | The commands a GM character may use; anything else is refused with `not_on_menu`. Every GM character needs one (lint, ADR 0033) | `menu:`, `Entity.menu` | |
 | **binding** | How a command's tree reads its arguments: `{param: item, attribute: price}` | binding terms | |
 | **effect** | One primitive state change: `damage`, `move`, `pay`, `transfer` | `@effect`, `effects/` | consequence |
 | **effect tree** | The nodes a command runs: `effect` leaves, `sequence`, `resolve` | `Leaf`, `Sequence`, `Resolve` | |

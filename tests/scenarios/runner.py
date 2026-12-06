@@ -10,11 +10,11 @@ from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Controller
 from tabletop_gm.core.state import GameState
 from tabletop_gm.engine import CommandResult, Engine
-from tabletop_gm.pipeline.controllers import behaviour_controllers
 from tabletop_gm.pipeline.loop import run
 from tabletop_gm.ruleset.content import initial_state, load_ruleset, load_world
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 from tests.conftest import ROOT
+from tests.stub_agent import gm_controllers
 
 
 class Step(BaseModel):
@@ -78,7 +78,7 @@ def _creature_turns(engine: Engine, played: Played, dice: Dice) -> None:
             and state.get(turn.actor).controller == Controller.PLAYER
         )
 
-    controllers = behaviour_controllers(played.state, engine.ruleset)
+    controllers = gm_controllers(played.state, engine.ruleset)
     ran = run(engine, played.state, controllers, dice, players_turn)
     played.results += ran.results
     played.state = ran.state

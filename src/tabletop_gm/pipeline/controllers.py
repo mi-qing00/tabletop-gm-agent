@@ -12,6 +12,11 @@ from tabletop_gm.behaviours import BEHAVIOURS, CommandChoice
 from tabletop_gm.core.state import GameState
 from tabletop_gm.ruleset.content import Ruleset
 
+GM_AGENT = "gm_agent"
+"""The reserved controller name of a model-driven GM character (M3)."""
+AGENT_NAMES = frozenset({GM_AGENT})
+"""Controller names that are agents, not behaviours (ADR 0033)."""
+
 
 class Controller(Protocol):
     """Chooses a character's next command."""

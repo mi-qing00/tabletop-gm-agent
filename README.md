@@ -57,6 +57,7 @@ src/tabletop_gm/
                   initiative, who takes part in a fight, triggers and reactions
   behaviours/     scripted choices for GM characters (aggressive)
   engine.py       whose_turn, execute and end_turn: the one way a command runs
+  registry_lint.py  gm-lint's checks of names against the filled registries
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
