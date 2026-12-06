@@ -1,8 +1,11 @@
 """Templates copied by layouts (ADR 0031)."""
 
+import pytest
+from pydantic import ValidationError
+
 from tabletop_gm.core.entity import LOCATION, Entity
 from tabletop_gm.core.space.geometry import footprint
-from tabletop_gm.ruleset.layouts import Placed, place_layouts
+from tabletop_gm.ruleset.layouts import LayoutError, Placed, place_layouts
 
 KNIFE = Entity.model_validate(
     {"id": "tpl.knife", "type": "item", "name": "knife"}
@@ -111,21 +114,44 @@ def test_a_placement_size_resizes_a_feature():
     assert table.entity.footprint == (0, 0, 20, 5)
 
 
-def test_overrides_set_name_notes_and_attributes():
+def test_overrides_replace_fields_and_merge_attributes():
+    goblin_with_hp = GOBLIN.with_attributes(hp=7, str=8)
     room = hall(
         {
             "template": "tpl.goblin",
             "at": [5, 5],
-            "overrides": {"name": "Snik", "notes": ["limps"], "hp": 3},
+            "overrides": {
+                "name": "the goblin boss",
+                "notes": ["limps"],
+                "attributes": {"hp": 12},
+            },
         }
     )
 
-    goblin = by_id(place_layouts([room], TEMPLATES))["npc.goblin_1"].entity
+    goblin = by_id(
+        place_layouts([room], {**TEMPLATES, "tpl.goblin": goblin_with_hp})
+    )["npc.goblin_1"].entity
 
-    assert goblin.name == "Snik"
+    assert goblin.name == "the goblin boss"
     assert goblin.notes == ("limps",)
-    assert goblin.attributes["hp"] == 3
+    assert dict(goblin.attributes) == {"hp": 12, "str": 8}
+    assert goblin.relations["wielding"] == "item.knife_1"
     assert GOBLIN.name == "goblin"  # the template is unchanged
+
+
+def test_a_flat_override_fails_validation():
+    with pytest.raises(ValidationError, match=r"overrides\.hp"):
+        hall({"template": "tpl.goblin", "at": [5, 5], "overrides": {"hp": 12}})
+
+
+def test_an_override_that_makes_an_invalid_entity_raises():
+    room = hall(
+        {"template": "tpl.goblin", "at": [5, 5], "overrides": {"cover": "half"}}
+    )
+
+    with pytest.raises(LayoutError, match="only features have `cover`") as info:
+        place_layouts([room], TEMPLATES)
+    assert (info.value.location, info.value.index) == ("loc.hall", 0)
 
 
 def test_a_unique_entity_is_placed_where_the_layout_says():

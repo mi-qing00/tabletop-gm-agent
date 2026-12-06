@@ -9,7 +9,7 @@ accepted ADRs written earlier still use them.
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
 | **entity** | Anything in the game state with an id | `Entity` | template |
-| **type** | What an entity (or a tree node, or a label set) is. Entity types: `character`, `item`, `feature`, `location`. Formerly `kind` | `type` | |
+| **type** | What an entity (or a tree node, a label set, an event, a requirement part or a formula term) is. Entity types: `character`, `item`, `feature`, `location`. Formerly `kind` | `type` | |
 | **character** | An entity that can take turns: the player character or a GM character | `type: character` | |
 | **player character** | The character the player controls | `controller: player` | |
 | **GM character** | A character run by the GM side: a behaviour now, an agent later. Older ADRs say "creature" or "NPC" | `controller: <behaviour or agent>` | |
@@ -75,7 +75,7 @@ accepted ADRs written earlier still use them.
 | **command result** | What `execute` returns: state, events, resolutions, refusal. Formerly *TurnOutcome*, *ActionResult* | `CommandResult` | resolution |
 | **command transaction** | Runs one command all or nothing | `CommandTransaction` | |
 | **command context** | What effects receive while a command runs: state, dice, events, ruleset | `CommandContext`, `EffectContext` | briefing |
-| **event** | One immutable log entry, id `e<n>`, with `command`, `round`, `turn_of`, `actor` | `Event` | |
+| **event** | One immutable log entry, id `e<n>`, with its `type`, `command`, `round`, `turn_of`, `actor` | `Event` | |
 | **event log** | All events, append-only | | |
 | **message** | What the player typed; one or more commands (M4) | | command |
 | **round** | Everyone in the turn order goes once. Durations count rounds | `round`, `until_round` | turn |

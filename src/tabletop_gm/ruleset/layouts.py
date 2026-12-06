@@ -4,7 +4,8 @@ Design: a template is copied once per placement, and its copies get ids
 from the `IdFactory` with the template's name as the slug (ADR 0016), in
 file order and then layout order, so the same content always gives the
 same ids. A placement that names something missing, or places a unique
-entity twice, is skipped here and reported by the layout lint rules.
+entity twice, is skipped here and reported by the layout lint rules; one
+that can't be made at all, such as a copy whose `id` is taken, raises.
 """
 
 from collections.abc import Mapping, Sequence
@@ -12,7 +13,6 @@ from dataclasses import dataclass
 
 from tabletop_gm.core.entity import (
     LOCATION,
-    Attribute,
     Entity,
     EntityType,
     freeze,
@@ -32,10 +32,27 @@ TYPE_PREFIXES: Mapping[EntityType, str] = {
 }
 """The id prefix a template's copies get, by the template's type."""
 
-NAME = "name"
-"""The override that sets a copy's name."""
-NOTES = "notes"
-"""The override that sets a copy's notes; others set attributes."""
+
+
+class LayoutError(ValueError):
+    """A placement that can't be made (ADR 0031).
+
+    Attributes:
+        location: The id of the location whose layout has it.
+        index: Its position in the layout.
+    """
+
+    def __init__(self, location: str, index: int, message: str) -> None:
+        """Creates the error.
+
+        Args:
+            location: The location's id.
+            index: The placement's position in the layout.
+            message: What is wrong.
+        """
+        super().__init__(f"layout[{index}] {message}")
+        self.location = location
+        self.index = index
 
 
 @dataclass(frozen=True)
@@ -92,6 +109,10 @@ def place_layouts(
         One entry per given entity, in the same order, placed if a layout
         placed it; then every template copy in the order it was made. A
         repeated id is returned unchanged for the lint rules to report.
+
+    Raises:
+        LayoutError: If a copy's `id` is already taken, or its overrides
+            don't make a valid entity.
     """
     state = GameState()
     placed: dict[str, Placed] = {}
@@ -101,11 +122,15 @@ def place_layouts(
             state.add(entity)
     unique = set(placed)
     for location in entities:
-        for placement in location.layout:
+        for index, placement in enumerate(location.layout):
             if placement.entity is not None:
                 _place_entity(placement, location.id, placed, state)
-            else:
+                continue
+            try:
                 _place_copy(placement, location.id, placed, state, templates)
+            # A pydantic ValidationError is a ValueError too.
+            except ValueError as error:
+                raise LayoutError(location.id, index, str(error)) from None
     given: list[Placed] = []
     seen: set[str] = set()
     for entity in entities:
@@ -144,10 +169,14 @@ def _place_copy(
     if template is None:
         return  # reported by the lint rules
     if placement.id is not None and placement.id in state.entities:
-        return  # reported by the lint rules
+        # Design: a taken id fails loading; skipping the copy would leave
+        # the author's named entity silently missing (ADR 0031).
+        raise ValueError(f"id '{placement.id}' is already taken")
     copy_id = placement.id or _mint(template, state)
-    copy, items = _copy(template, copy_id, state, templates)
-    copy = _overridden(_at(copy, placement, location), placement)
+    copy = _at(template, placement, location)
+    if placement.overrides is not None:
+        copy = copy.overridden(placement.overrides)
+    copy, items = _copy(copy, copy_id, state, templates)
     state.add(copy)
     placed[copy.id] = Placed(copy, location, template.id)
     for item, held in items:
@@ -212,18 +241,3 @@ def _at(entity: Entity, placement: Placement, location: str) -> Entity:
     if placement.size is not None and entity.type == EntityType.FEATURE:
         update["size"] = placement.size
     return entity.model_copy(update=update)
-
-
-def _overridden(entity: Entity, placement: Placement) -> Entity:
-    update: dict[str, object] = {}
-    attributes: dict[str, Attribute] = {}
-    for key, value in placement.overrides.items():
-        if key == NAME and isinstance(value, str):
-            update["name"] = value
-        elif key == NOTES and isinstance(value, list):
-            update["notes"] = tuple(value)
-        elif not isinstance(value, list):
-            attributes[key] = value
-    if attributes:
-        update["attributes"] = freeze({**entity.attributes, **attributes})
-    return entity.model_copy(update=update) if update else entity

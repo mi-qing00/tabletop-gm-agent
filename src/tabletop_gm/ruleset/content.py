@@ -22,7 +22,11 @@ from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.state import Band, GameState
 from tabletop_gm.ruleset.commands import CommandFile
 from tabletop_gm.ruleset.formula import Difficulty
-from tabletop_gm.ruleset.layouts import is_template_id, place_layouts
+from tabletop_gm.ruleset.layouts import (
+    LayoutError,
+    is_template_id,
+    place_layouts,
+)
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CIRCUMSTANCE = "circumstance"
@@ -578,12 +582,20 @@ def apply_layouts(
     Returns:
         The unique entities, placed where a layout puts them, then the
         template copies; each copy's path is its location's file.
+
+    Raises:
+        ContentError: If a placement can't be made, such as a copy whose
+            `id` is taken; names the location file.
     """
-    placed = place_layouts(
-        [entity for entity, _ in files],
-        {tid: loaded.entity for tid, loaded in templates.items()},
-    )
     location_files = {entity.id: path for entity, path in reversed(files)}
+    try:
+        placed = place_layouts(
+            [entity for entity, _ in files],
+            {tid: loaded.entity for tid, loaded in templates.items()},
+        )
+    except LayoutError as error:
+        path = location_files[error.location]
+        raise ContentError(f"{path}: {error}") from None
     paths = [path for _, path in files] + [
         location_files[p.placed_by]
         for p in placed[len(files) :]

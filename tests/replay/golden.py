@@ -78,7 +78,7 @@ def first_difference(path: Path) -> str | None:
     for index, (old, new) in enumerate(zip(recorded, replayed, strict=False)):
         if old != new:
             return (
-                f"{path.name}: event {index} ({old['id']} {old['kind']}) "
+                f"{path.name}: event {index} ({old['id']} {old['type']}) "
                 f"differs:\n  recorded {old}\n  replayed {new}"
             )
     if len(recorded) != len(replayed):

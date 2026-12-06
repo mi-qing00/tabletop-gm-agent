@@ -160,6 +160,50 @@ class Tag(BaseModel):
     until_round: int | None = None
 
 
+class Overrides(BaseModel):
+    """What a placement changes in its template's copy (ADR 0031).
+
+    Design: the same shape as an entity file, so an author writes an
+    override as they would the field itself. Each field given replaces the
+    template's; the mappings in `MERGED_OVERRIDES` merge key by key.
+
+    Attributes:
+        name: The copy's name.
+        controller: Who controls it.
+        attributes: Attributes to set; the others are kept.
+        tags: Its tags.
+        notes: Its notes.
+        relations: Relations to set; the others are kept.
+        proficiencies: Its proficiencies.
+        behaviour: Its behaviour.
+        policies: Policies to set; the others are kept.
+        blocks: What it blocks, for features.
+        cover: The cover it gives, for features.
+        blocks_while: When it blocks, for features.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str | None = None
+    controller: Controller | None = None
+    attributes: Attributes | None = None
+    tags: tuple[Tag, ...] | None = None
+    notes: tuple[str, ...] | None = None
+    relations: Relations | None = None
+    proficiencies: tuple[str, ...] | None = None
+    behaviour: str | None = None
+    policies: Policies | None = None
+    blocks: Blocks | None = None
+    cover: Cover | None = None
+    blocks_while: Requirement | None = None
+
+
+MERGED_OVERRIDES = frozenset({"attributes", "relations", "policies"})
+"""Overrides merged into the template's mapping instead of replacing it."""
+
+Placement.model_rebuild(_types_namespace={"Overrides": Overrides})
+
+
 class Entity(BaseModel):
     """A character, item, location or feature.
 
@@ -264,6 +308,26 @@ class Entity(BaseModel):
             This entity.
         """
         return self
+
+    def overridden(self, overrides: Overrides) -> "Entity":
+        """Returns a copy with a placement's overrides applied (ADR 0031).
+
+        Args:
+            overrides: The fields to replace or, for mappings, merge.
+
+        Returns:
+            The validated copy.
+
+        Raises:
+            pydantic.ValidationError: If the result is not a valid entity,
+                e.g. `cover` given to a character.
+        """
+        fields = self.model_dump()
+        for key, value in overrides.model_dump(exclude_unset=True).items():
+            fields[key] = (
+                {**fields[key], **value} if key in MERGED_OVERRIDES else value
+            )
+        return Entity.model_validate(fields)
 
     def with_attributes(self, **changes: Attribute) -> Self:
         """Returns a copy with some attributes set.

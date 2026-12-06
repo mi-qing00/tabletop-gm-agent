@@ -63,12 +63,12 @@ def test_combat_starts_when_the_goblin_is_near_the_player():
     assert combat is not None
     assert set(combat.order) == {"pc.hero", "npc.goblin"}
     assert combat.current == combat.order[0] and combat.round == 1
-    assert [e.kind for e in ctx.events] == ["initiative", COMBAT_START]
+    assert [e.type for e in ctx.events] == ["initiative", COMBAT_START]
 
 
 def test_a_harmful_command_starts_combat_where_the_actor_is():
     attack = Event(
-        id="e1", kind="resolution", data={"procedure": "attack"}
+        id="e1", type="resolution", data={"procedure": "attack"}
     )
 
     assert was_harmful([attack])
@@ -76,8 +76,8 @@ def test_a_harmful_command_starts_combat_where_the_actor_is():
 
 
 def test_damage_is_a_harmful_command_but_moving_is_not():
-    damage = Event(id="e1", kind="effect.damage")
-    move = Event(id="e2", kind="effect.move")
+    damage = Event(id="e1", type="effect.damage")
+    move = Event(id="e2", type="effect.move")
 
     assert was_harmful([damage]) and not was_harmful([move])
 
@@ -92,7 +92,7 @@ def test_combat_ends_when_the_goblin_is_defeated():
     apply_combat_rules(ctx, "pc.hero", [])
 
     assert ctx.state.combat is None
-    assert ctx.events[-1].kind == COMBAT_END
+    assert ctx.events[-1].type == COMBAT_END
 
 
 def test_combat_goes_on_while_the_goblin_can_fight():
@@ -138,7 +138,7 @@ def test_a_tag_lasts_until_the_end_of_its_round():
     next_turn(ctx)  # round 2 ends
 
     assert ctx.state.combat.round == 3 and not charmed()
-    [expired] = [e for e in ctx.events if e.kind == TAG_EXPIRED]
+    [expired] = [e for e in ctx.events if e.type == TAG_EXPIRED]
     assert expired.data == {"entity": "pc.hero", "tag": "charmed", "round": 2}
 
 
@@ -171,7 +171,7 @@ def test_a_hostile_creature_near_a_participant_joins_with_it():
 def resolution(target: str) -> Event:
     return Event(
         id="e1",
-        kind="resolution",
+        type="resolution",
         data={"procedure": "attack", "target": target},
     )
 
@@ -200,7 +200,7 @@ def test_a_target_already_hostile_or_a_player_is_not_turned():
 
 def test_only_harmful_events_have_harmful_targets():
     move = Event(
-        id="e2", kind="effect.move", data={"target": "npc.rat"}
+        id="e2", type="effect.move", data={"target": "npc.rat"}
     )
 
     assert harmful_targets_in([resolution("npc.rat"), move]) == ["npc.rat"]

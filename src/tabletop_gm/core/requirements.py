@@ -132,20 +132,20 @@ class NotRequirement(_Spec):
     inner: "Requirement" = Field(alias="not")
 
 
-_KINDS = ("attribute", "actor_has", "has_tag", "actor_is", "all", "any")
+_TYPES = ("attribute", "actor_has", "has_tag", "actor_is", "all", "any")
 _NOT = "not"
 
 
-def _kind_of(data: object) -> str | None:
+def _type_of(data: object) -> str | None:
     """Returns which requirement a value is: its one key, or its model's."""
     if isinstance(data, dict):
         keys = [str(key) for key in cast(dict[object, object], data)]
         return keys[0] if len(keys) == 1 else None
     if isinstance(data, NotRequirement):
         return _NOT
-    for kind in _KINDS:
-        if hasattr(data, kind):
-            return kind
+    for part in _TYPES:
+        if hasattr(data, part):
+            return part
     return None
 
 
@@ -157,16 +157,16 @@ Requirement = Annotated[
     | Annotated[AllOf, Tag("all")]
     | Annotated[AnyOf, Tag("any")]
     | Annotated[NotRequirement, Tag(_NOT)],
-    Discriminator(_kind_of),
+    Discriminator(_type_of),
 ]
-"""Any requirement. In YAML, a mapping with exactly one key naming its kind."""
+"""Any requirement. In YAML, a mapping with exactly one key naming its type."""
 
 for _model in (AllOf, AnyOf, NotRequirement):
     _model.model_rebuild()
 
 
-def kind_of(requirement: Requirement) -> str:
-    """Returns a requirement's kind, as written in YAML.
+def type_of(requirement: Requirement) -> str:
+    """Returns a requirement's type, as written in YAML.
 
     Args:
         requirement: Any requirement.
@@ -174,23 +174,24 @@ def kind_of(requirement: Requirement) -> str:
     Returns:
         For example "attribute" or "not".
     """
-    kind = _kind_of(requirement)
-    assert kind is not None  # every model has a kind
-    return kind
+    part = _type_of(requirement)
+    assert part is not None  # every model has a type
+    return part
 
 
 class Failed(BaseModel):
     """The innermost part of a requirement that did not hold.
 
     Attributes:
-        kind: The part's kind, e.g. "attribute".
+        type: The part's type, e.g. "attribute".
         requirement: The part itself.
         message: A short sentence for logs and the narrator.
     """
 
     model_config = ConfigDict(frozen=True)
 
-    kind: str
+    # Design: `type`, as for entities (ADR 0030).
+    type: str
     requirement: Requirement
     message: str
 
@@ -216,7 +217,7 @@ def _fail(requirement: Requirement, message: str) -> RequirementResult:
     return RequirementResult(
         holds=False,
         failed=Failed(
-            kind=kind_of(requirement), requirement=requirement, message=message
+            type=type_of(requirement), requirement=requirement, message=message
         ),
     )
 
@@ -281,7 +282,7 @@ def evaluate(
         case NotRequirement(inner=inner):
             if not evaluate(inner, state, actor).holds:
                 return _HOLDS
-            return _fail(inner, f"{kind_of(inner)} holds, but must not")
+            return _fail(inner, f"{type_of(inner)} holds, but must not")
 
 
 @dataclass

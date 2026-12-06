@@ -22,9 +22,9 @@ HOSTILE = "hostile"
 COMBAT_START = "combat.start"
 COMBAT_END = "combat.end"
 TAG_EXPIRED = "combat.tag_expired"
-"""The kind of event recording that a timed tag ran out at a round's end."""
+"""The type of event recording that a timed tag ran out at a round's end."""
 TURNED_HOSTILE = "combat.turned_hostile"
-"""The kind of event recording that a harmful command turned its target."""
+"""The type of event recording that a harmful command turned its target."""
 # A hostile creature this close to a participant takes part in a fight.
 # TODO(qing): M2.5 - replace with 30 ft and sight (ADR 0024, ADR 0029).
 _CLOSE = (Band.NEAR, Band.ENGAGED)
@@ -76,10 +76,10 @@ def _in(state: GameState, location: str | None) -> list[Entity]:
 
 
 def _is_harmful_event(event: Event) -> bool:
-    if event.kind.startswith(EFFECT_PREFIX):
-        name = event.kind.removeprefix(EFFECT_PREFIX)
+    if event.type.startswith(EFFECT_PREFIX):
+        name = event.type.removeprefix(EFFECT_PREFIX)
         return name in EFFECTS and HARMFUL in EFFECTS.get(name).categories
-    if event.kind == RESOLUTION:
+    if event.type == RESOLUTION:
         name = str(event.data.get("procedure", ""))
         return name in PROCEDURES and HARMFUL in PROCEDURES.get(name).categories
     return False

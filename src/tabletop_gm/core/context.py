@@ -42,7 +42,7 @@ class CommandContext:
 
     def record(
         self,
-        kind: str,
+        type: str,
         data: dict[str, object],
         caused_by: str | None = None,
         rolls: Sequence[int] = (),
@@ -53,7 +53,7 @@ class CommandContext:
         recorded and never changes afterwards (ADR 0005, ADR 0026).
 
         Args:
-            kind: The event kind, for example "effect.damage".
+            type: The event type, for example "effect.damage".
             data: The event's structured payload.
             caused_by: Id of the event this one follows from, if any.
             rolls: Dice rolled for this event.
@@ -67,7 +67,7 @@ class CommandContext:
             id=self.next_event_id,
             command=self.command,
             actor=self.actor,
-            kind=kind,
+            type=type,
             data=data,
             caused_by=caused_by,
             rolls=list(rolls),

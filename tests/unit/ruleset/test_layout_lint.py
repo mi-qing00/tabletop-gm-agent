@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from tabletop_gm.core.entity import Entity
+from tabletop_gm.ruleset.content import ContentError
 from tabletop_gm.ruleset.lint import LINT_RULES, problems_in
 from tabletop_gm.ruleset.stats import speed
 from tests.unit.ruleset.helpers import character, ruleset, world
@@ -127,16 +128,28 @@ def test_a_location_over_300_ft_is_reported():
             {"template": "tpl.goblin", "at": [0, 0], "size": [10, 10]},
             "only features take a `size`",
         ),
-        (
-            {"template": "tpl.goblin", "at": [0, 0], "id": "pc.hero"},
-            "loc.hall.yaml: layout[1] id 'pc.hero' is already used",
-        ),
     ],
 )
 def test_a_placement_naming_nothing_placeable_is_reported(placement, message):
     problems = lint(village(), hall(HERO, placement), character())
 
     assert any(message in problem for problem in problems), problems
+
+
+def test_a_copy_id_already_taken_fails_naming_the_location_file():
+    taken = {"template": "tpl.goblin", "at": [0, 0], "id": "pc.hero"}
+
+    with pytest.raises(ContentError, match=r"loc\.hall\.yaml: layout\[1\] id"):
+        lint(village(), hall(HERO, taken), character())
+
+
+def test_two_placements_sharing_an_id_fail():
+    boss = {"template": "tpl.goblin", "at": [0, 0], "id": "npc.boss"}
+
+    twice = hall(HERO, boss, {**boss, "at": [10, 0]})
+
+    with pytest.raises(ContentError, match=r"'npc\.boss' is already taken"):
+        lint(village(), twice, character())
 
 
 def test_a_template_inventory_naming_an_unknown_template_is_reported():

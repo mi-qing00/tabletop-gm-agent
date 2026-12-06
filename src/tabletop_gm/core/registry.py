@@ -12,16 +12,16 @@ class Registry[T]:
     """Named items, registered once each.
 
     Attributes:
-        kind: What the registry holds, e.g. "effect"; used in error messages.
+        name: What the registry holds, e.g. "effect"; used in error messages.
     """
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, name: str) -> None:
         """Creates an empty registry.
 
         Args:
-            kind: What the registry holds, e.g. "effect".
+            name: What the registry holds, e.g. "effect".
         """
-        self.kind = kind
+        self.name = name
         self._items: dict[str, T] = {}
 
     def register(self, name: str) -> Callable[[T], T]:
@@ -51,7 +51,7 @@ class Registry[T]:
             ValueError: If the name is already registered.
         """
         if name in self._items:
-            raise ValueError(f"{self.kind} {name!r} is registered twice")
+            raise ValueError(f"{self.name} {name!r} is registered twice")
         self._items[name] = item
 
     def get(self, name: str) -> T:
@@ -71,7 +71,7 @@ class Registry[T]:
             return self._items[name]
         except KeyError:
             raise KeyError(
-                f"no {self.kind} named {name!r} (registry {self.kind!r} has "
+                f"no {self.name} named {name!r} (registry {self.name!r} has "
                 f"{self.names()})"
             ) from None
 

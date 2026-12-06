@@ -44,14 +44,14 @@ from tabletop_gm.validate.policies import policy_for
 # __init__, which registers every built-in.
 
 COMMAND = "command"
-"""The kind of event recording which command ran, by whom, with what."""
+"""The type of event recording which command ran, by whom, with what."""
 DECISION = "decision"
-"""The kind of event recording which behaviour chose a creature's command."""
+"""The type of event recording which behaviour chose a creature's command."""
 NOT_ALLOWED = "not_allowed"
 """The refusal reason when a policy forbids a command."""
 FORBID = "forbid"
 TURN_END = "turn.end"
-"""The kind of event recording that a creature's combat turn ended."""
+"""The type of event recording that a creature's combat turn ended."""
 # A safety stop for `next_turn`: no fight needs this many creature steps
 # before a player is up again.
 _MAX_STEPS = 100

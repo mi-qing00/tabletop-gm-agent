@@ -36,7 +36,7 @@ class Event(BaseModel):
             mode (ADR 0032).
         turn_of: Whose turn it was; None until turns exist in every mode.
         actor: Who was acting, if anyone.
-        kind: For example "effect.damage", "ruling", "narration".
+        type: For example "effect.damage", "ruling", "narration".
         data: The structured payload.
         caused_by: Id of the event this one follows from.
         rolls: Dice rolled for this event.
@@ -50,8 +50,9 @@ class Event(BaseModel):
     round: int | None = None
     turn_of: str | None = None
     actor: str | None = None
-    kind: str
-    # Any: payloads differ by event kind and are only ever serialised.
+    # Design: `type`, as for entities (ADR 0030).
+    type: str
+    # Any: payloads differ by event type and are only ever serialised.
     data: dict[str, Any] = Field(default_factory=dict[str, Any])
     caused_by: str | None = None
     rolls: list[int] = Field(default_factory=list[int])

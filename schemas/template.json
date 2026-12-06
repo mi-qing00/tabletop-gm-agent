@@ -397,9 +397,218 @@
       "title": "NotRequirement",
       "type": "object"
     },
+    "Overrides": {
+      "additionalProperties": false,
+      "description": "What a placement changes in its template's copy (ADR 0031).\n\nDesign: the same shape as an entity file, so an author writes an\noverride as they would the field itself. Each field given replaces the\ntemplate's; the mappings in `MERGED_OVERRIDES` merge key by key.\n\nAttributes:\n    name: The copy's name.\n    controller: Who controls it.\n    attributes: Attributes to set; the others are kept.\n    tags: Its tags.\n    notes: Its notes.\n    relations: Relations to set; the others are kept.\n    proficiencies: Its proficiencies.\n    behaviour: Its behaviour.\n    policies: Policies to set; the others are kept.\n    blocks: What it blocks, for features.\n    cover: The cover it gives, for features.\n    blocks_while: When it blocks, for features.",
+      "properties": {
+        "attributes": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attributes"
+        },
+        "behaviour": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Behaviour"
+        },
+        "blocks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Blocks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "blocks_while": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/AttributeIs"
+                },
+                {
+                  "$ref": "#/$defs/ActorHas"
+                },
+                {
+                  "$ref": "#/$defs/HasTag"
+                },
+                {
+                  "$ref": "#/$defs/ActorIs"
+                },
+                {
+                  "$ref": "#/$defs/AllOf"
+                },
+                {
+                  "$ref": "#/$defs/AnyOf"
+                },
+                {
+                  "$ref": "#/$defs/NotRequirement"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocks While"
+        },
+        "controller": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Controller"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "enum": [
+                "half",
+                "three_quarters"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cover"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "policies": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "enum": [
+                  "forbid",
+                  "allow",
+                  "allow_with_consequences"
+                ],
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Policies"
+        },
+        "proficiencies": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proficiencies"
+        },
+        "relations": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relations"
+        },
+        "tags": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Tag"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tags"
+        }
+      },
+      "title": "Overrides",
+      "type": "object"
+    },
     "Placement": {
       "additionalProperties": false,
-      "description": "One entry of a location's layout.\n\nAttributes:\n    template: A template to copy, e.g. \"tpl.goblin\".\n    entity: A unique entity, defined in its own file, to place.\n    at: The north-west corner of the placed footprint, after rotation.\n    facing: Which way it faces; east and west swap width and depth.\n    size: For features: the footprint when facing north, replacing the\n        template's (walls).\n    id: The copy's id; minted from the template's name if None.\n    overrides: For copies: `name`, `notes`, or attributes to set.",
+      "description": "One entry of a location's layout.\n\nAttributes:\n    template: A template to copy, e.g. \"tpl.goblin\".\n    entity: A unique entity, defined in its own file, to place.\n    at: The north-west corner of the placed footprint, after rotation.\n    facing: Which way it faces; east and west swap width and depth.\n    size: For features: the footprint when facing north, replacing the\n        template's (walls).\n    id: The copy's id; minted from the template's name if None.\n    overrides: For copies: entity fields replacing the template's,\n        with mappings such as `attributes` merged key by key.",
       "properties": {
         "at": {
           "maxItems": 2,
@@ -451,28 +660,15 @@
           "title": "Id"
         },
         "overrides": {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "boolean"
-              },
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            ]
-          },
-          "default": {},
-          "title": "Overrides",
-          "type": "object"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overrides"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "size": {
           "anyOf": [

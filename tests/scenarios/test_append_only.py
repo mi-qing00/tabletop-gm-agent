@@ -39,7 +39,7 @@ def test_no_event_changes_after_it_is_appended(monkeypatch):
 
 
 def test_an_event_cannot_be_reassigned():
-    event = Event(id="e1", kind="resolution")
+    event = Event(id="e1", type="resolution")
 
     with pytest.raises(pydantic.ValidationError):
         event.data = {"resolution": "success"}
@@ -49,8 +49,8 @@ def test_each_resolution_is_settled_by_a_later_event():
     played = play(load_scenario(V5))
     events = [e for r in played.results for e in r.events]
 
-    resolutions = [e for e in events if e.kind == RESOLUTION]
-    settled = [e for e in events if e.kind == RESOLUTION_SETTLED]
+    resolutions = [e for e in events if e.type == RESOLUTION]
+    settled = [e for e in events if e.type == RESOLUTION_SETTLED]
     assert resolutions
     assert [s.data["resolution_id"] for s in settled] == [
         r.id for r in resolutions

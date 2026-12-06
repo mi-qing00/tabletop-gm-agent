@@ -133,7 +133,7 @@ TARGET = "target"
 
 
 def check_harmful_params(
-    kind: str,
+    registry: str,
     name: str,
     categories: frozenset[str],
     params: type[BaseModel],
@@ -145,7 +145,7 @@ def check_harmful_params(
     (ADR 0024, ADR 0026).
 
     Args:
-        kind: "effect" or "procedure", for the message.
+        registry: "effect" or "procedure", for the message.
         name: Its registered name.
         categories: Its categories.
         params: Its parameter model.
@@ -155,7 +155,7 @@ def check_harmful_params(
     """
     if HARMFUL in categories and TARGET not in params.model_fields:
         raise ValueError(
-            f"{kind} {name!r} is {HARMFUL}, so its params "
+            f"{registry} {name!r} is {HARMFUL}, so its params "
             f"{params.__name__} need a {TARGET!r} field"
         )
 

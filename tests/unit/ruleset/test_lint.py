@@ -50,3 +50,15 @@ def test_a_duplicate_key_in_content_is_reported(tmp_path):
     [problem] = lint(content)
 
     assert "odo.yaml" in problem and "'name' appears twice" in problem
+
+
+def test_a_taken_copy_id_in_content_is_reported_naming_the_file(tmp_path):
+    content = copy_content(tmp_path)
+    cave = content / "worlds/thornfield/entities/cave.yaml"
+    cave.write_text(
+        cave.read_text().replace("id: npc.goblin", "id: npc.odo")
+    )
+
+    [problem] = lint(content)
+
+    assert "cave.yaml: layout[1] id 'npc.odo' is already taken" in problem

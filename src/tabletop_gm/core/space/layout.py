@@ -6,15 +6,17 @@ Loading a world turns them into entities with positions; the game state
 then holds the live positions and nothing writes back to the layout.
 """
 
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from tabletop_gm.core.ids import EntityRef
 from tabletop_gm.core.space.geometry import NORTH, Facing, Point, Size
 
-Override = int | str | bool | list[str]
-"""A value a placement may override: an attribute, `name` or `notes`."""
+if TYPE_CHECKING:
+    # Design: `Overrides` has an entity's field types, so it lives in
+    # core/entity.py, which rebuilds `Placement` once it exists.
+    from tabletop_gm.core.entity import Overrides
 
 
 class Placement(BaseModel):
@@ -28,7 +30,8 @@ class Placement(BaseModel):
         size: For features: the footprint when facing north, replacing the
             template's (walls).
         id: The copy's id; minted from the template's name if None.
-        overrides: For copies: `name`, `notes`, or attributes to set.
+        overrides: For copies: entity fields replacing the template's,
+            with mappings such as `attributes` merged key by key.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -39,13 +42,15 @@ class Placement(BaseModel):
     facing: Facing = NORTH
     size: Size | None = None
     id: EntityRef | None = None
-    overrides: dict[str, Override] = {}
+    overrides: "Overrides | None" = None
 
     @model_validator(mode="after")
     def _template_or_entity(self) -> Self:
         if (self.template is None) == (self.entity is None):
             raise ValueError("a placement names a `template` or an `entity`")
-        if self.entity is not None and (self.id or self.overrides):
+        if self.entity is not None and (
+            self.id is not None or self.overrides is not None
+        ):
             raise ValueError(
                 "`id` and `overrides` are for template copies; edit the "
                 "entity's own file instead"

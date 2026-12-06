@@ -16,10 +16,10 @@ from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.tree import Leaf, Node, Resolve, Sequence
 
 RESOLUTION = "resolution"
-"""The kind of event recorded for each `Resolve` node before its branch
+"""The type of event recorded for each `Resolve` node before its branch
 runs: procedure, rolls, verdict, critical, margin and working."""
 RESOLUTION_SETTLED = "resolution_settled"
-"""The kind of event recorded after a `Resolve` node's branch ran: the blow
+"""The type of event recorded after a `Resolve` node's branch ran: the blow
 label, health labels and the ids of the effect events."""
 RESOLUTION_ID = "resolution_id"
 """The key both resolution events share: the `resolution` event's id."""
@@ -115,11 +115,11 @@ def resolutions_from(events: list[Event]) -> list[Resolution]:
     settled = {
         str(event.data[RESOLUTION_ID]): event
         for event in events
-        if event.kind == RESOLUTION_SETTLED
+        if event.type == RESOLUTION_SETTLED
     }
     resolutions: list[Resolution] = []
     for event in events:
-        if event.kind != RESOLUTION:
+        if event.type != RESOLUTION:
             continue
         # Any: event payloads are plain JSON data.
         data: dict[str, Any] = {
@@ -139,7 +139,7 @@ def resolutions_from(events: list[Event]) -> list[Resolution]:
 
 def _effect_result(event: Event) -> EffectResult:
     return EffectResult(
-        effect=event.kind.removeprefix(EFFECT_PREFIX), data=event.data
+        effect=event.type.removeprefix(EFFECT_PREFIX), data=event.data
     )
 
 

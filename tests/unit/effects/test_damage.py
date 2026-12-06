@@ -33,7 +33,7 @@ def test_damage_lowers_hp_and_reports_it(state):
         "hp_after": 2,
         "defeated": False,
     }
-    assert tx.context.events[0].kind == "effect.damage"
+    assert tx.context.events[0].type == "effect.damage"
 
 
 @pytest.mark.parametrize("amount", [0, 1, 7, 8, 100])

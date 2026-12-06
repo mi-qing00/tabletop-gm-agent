@@ -111,7 +111,7 @@ def test_an_opposed_check_reads_the_target():
 def test_the_resolution_event_working_matches_its_total():
     _, ctx = check(Dice(replay=[11]), skill="athletics")
 
-    [event] = [e for e in ctx.events if e.kind == RESOLUTION]
+    [event] = [e for e in ctx.events if e.type == RESOLUTION]
     roll = event.data["working"]["roll"]
     assert sum(line["value"] for line in roll["working"]) == roll["value"] == 13
     assert event.rolls == [11]
@@ -156,7 +156,7 @@ def test_branch_effects_join_the_resolution_with_health_labels():
     }
     resolution, damage, settled = ctx.events
     assert damage.caused_by == resolution.id
-    assert settled.kind == RESOLUTION_SETTLED
+    assert settled.type == RESOLUTION_SETTLED
     assert settled.data["resolution_id"] == resolution.id
     assert settled.data["effect_events"] == [damage.id]
 

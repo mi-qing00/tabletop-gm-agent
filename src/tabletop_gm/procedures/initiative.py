@@ -7,7 +7,7 @@ from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.ruleset.stats import ability_mod
 
 INITIATIVE = "initiative"
-"""The kind of event that records the initiative rolls."""
+"""The type of event that records the initiative rolls."""
 DEXTERITY = "dex"
 _AVERAGE_SCORE = 10
 

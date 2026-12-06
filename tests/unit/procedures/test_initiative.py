@@ -40,5 +40,5 @@ def test_initiative_is_recorded_with_its_rolls():
     roll_initiative(ctx, COMBATANTS)
 
     [event] = ctx.events
-    assert event.kind == INITIATIVE
+    assert event.type == INITIATIVE
     assert sorted(event.rolls) == [10, 10, 10, 13]

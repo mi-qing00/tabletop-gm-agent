@@ -12,7 +12,7 @@ def test_commit_returns_the_new_state_and_leaves_the_old_untouched(state):
     done = tx.commit()
     assert done.state.get("npc.goblin").attributes["hp"] == 3
     assert state.get("npc.goblin").attributes["hp"] == 7
-    assert [e.kind for e in done.events] == ["effect.damage"]
+    assert [e.type for e in done.events] == ["effect.damage"]
 
 
 def test_rollback_discards_everything(state):

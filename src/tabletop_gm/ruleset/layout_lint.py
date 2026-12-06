@@ -180,8 +180,8 @@ def _placement_names(world: World, loaded: LoadedEntity) -> list[str]:
 def check_layout_names(ruleset: Ruleset, world: World) -> list[str]:
     """Reports placements and template inventories naming nothing.
 
-    Also a `size` on a placement that is not a feature, and a template
-    copy whose `id` is already taken.
+    Also a `size` on a placement that is not a feature. A copy whose `id`
+    is taken fails loading instead (ADR 0031).
     """
     found: list[str] = []
     for loaded in _locations(world).values():
@@ -192,30 +192,6 @@ def check_layout_names(ruleset: Ruleset, world: World) -> list[str]:
             for held in template.entity.inventory
             if held not in world.templates
         ]
-    return found + _taken_copy_ids(world)
-
-
-def _taken_copy_ids(world: World) -> list[str]:
-    """Reports a copy `id` that a file or an earlier placement already has.
-
-    `place_layouts` skips such a placement, so only this rule sees it.
-    """
-    taken = {
-        loaded.entity.id
-        for loaded in world.entities
-        if loaded.copy_of is None
-    }
-    found: list[str] = []
-    for loaded in _locations(world).values():
-        for index, placement in enumerate(loaded.entity.layout):
-            if placement.id is None:
-                continue
-            if placement.id in taken:
-                found.append(
-                    f"{loaded.path}: layout[{index}] id '{placement.id}' is "
-                    "already used"
-                )
-            taken.add(placement.id)
     return found
 
 

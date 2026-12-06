@@ -83,7 +83,7 @@ def test_a_failed_attribute_names_the_value(state):
     failed = evaluate(parse(GATE_OPEN), state, "pc.hero").failed
 
     assert failed is not None
-    assert failed.kind == "attribute"
+    assert failed.type == "attribute"
     assert "feat.gate.open is False, not True" in failed.message
 
 
@@ -101,7 +101,7 @@ def test_all_reports_its_first_failing_part(state):
     failed = evaluate(requirement, state, "npc.odo").failed
 
     assert failed is not None
-    assert failed.kind == "actor_has"
+    assert failed.type == "actor_has"
     assert failed.requirement == parse(HAS_KEY)
 
 
@@ -119,7 +119,7 @@ def test_any_reports_that_none_held(state):
     failed = evaluate(requirement, state, "npc.odo").failed
 
     assert failed is not None
-    assert failed.kind == "any" and failed.requirement == requirement
+    assert failed.type == "any" and failed.requirement == requirement
     assert "none of 2" in failed.message
 
 
@@ -127,7 +127,7 @@ def test_not_reports_its_inner_part(state):
     failed = evaluate(parse({"not": GATE_SHUT}), state, "pc.hero").failed
 
     assert failed is not None
-    assert failed.kind == "attribute" and failed.requirement == parse(GATE_SHUT)
+    assert failed.type == "attribute" and failed.requirement == parse(GATE_SHUT)
 
 
 def test_an_unknown_entity_raises(state):

@@ -177,7 +177,7 @@ def test_walking_near_a_hostile_creature_starts_combat():
     assert result.state.band_between("pc.hero", "npc.goblin") == Band.NEAR
     assert result.state.combat is not None
     assert result.combat.current in ("pc.hero", "npc.goblin")
-    assert [e.kind for e in result.events][-2:] == [
+    assert [e.type for e in result.events][-2:] == [
         "initiative",
         "combat.start",
     ]
@@ -287,7 +287,7 @@ def test_after_the_hero_ends_their_turn_next_turn_runs_the_goblin():
     results = ENGINE.next_turn(ended.state, Dice(replay=[15, 3]))
 
     walked, attacked = results
-    assert [e.kind for e in walked.events][:2] == [DECISION, "command"]
+    assert [e.type for e in walked.events][:2] == [DECISION, "command"]
     assert walked.events[0].data["behaviour"] == "aggressive"
     [resolution] = attacked.resolutions
     assert (resolution.procedure, resolution.actor, resolution.verdict) == (
@@ -307,7 +307,7 @@ def test_a_creature_that_cannot_reach_ends_its_turn_quietly():
     results = ENGINE.next_turn(ended.state, Dice(seed=1))
 
     assert [r.refusal for r in results] == [None, None]
-    assert [e.kind for e in results[-1].events] == ["turn.end", "combat.turn"]
+    assert [e.type for e in results[-1].events] == ["turn.end", "combat.turn"]
     assert results[-1].state.band_between("pc.hero", "npc.goblin") == Band.NEAR
     assert results[-1].combat.current == "pc.hero"
 
@@ -345,7 +345,7 @@ def test_a_refused_creature_command_is_returned_and_the_turn_ends(
     assert refused.state is ended.state
     assert refused.events == []
     assert turn_ended.refusal is None
-    assert [e.kind for e in turn_ended.events] == ["turn.end", "combat.turn"]
+    assert [e.type for e in turn_ended.events] == ["turn.end", "combat.turn"]
     assert turn_ended.combat.current == "pc.hero"
 
 
@@ -463,7 +463,7 @@ def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
     assert first.refusal is None
     assert first.state.get("npc.bandit").attributes["attitude"] == "hostile"
     assert first.state.combat.order == ("pc.hero", "npc.bandit")
-    assert "combat.turned_hostile" in [e.kind for e in first.events]
+    assert "combat.turned_hostile" in [e.type for e in first.events]
 
     # 1d8 shows 8: the bandit is defeated and the fight is over.
     second = engine.execute(
