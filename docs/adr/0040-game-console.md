@@ -107,28 +107,70 @@ still cannot reach a clock.
 
 ### The observer and its hooks
 
-The observer (ADR 0039) has two methods: `run(run_type, name, ids)`, a context manager that opens
-a LangSmith run and writes `run_started` on entry and `run` on exit (so the live timeline shows
-work in progress), and `emit(frame)` for every other frame. Each output (LangSmith, trace file,
-live stream) implements both; the default observer does nothing. Frame models live in
-`observe/protocol.py`, which the pipeline, agents and server import. `perception` frames feed
-the inspector only, never the story column or an agent.
+**The observer** (ADR 0039) has two methods:
 
-| Hook, in the pipeline or agents | Emits |
-| --- | --- |
-| session starts | `hello` (the trace file's header) |
-| the scene changes | `location` |
-| a message arrives | `message_started`; a `chain` run named `message` |
-| route and steps chosen | a `chain` run named `workflow`, with the route and steps |
-| each agent call | an `llm` run: role, prompt version, model, tokens, latency, attempts, call id |
-| each `execute`, `end_turn` and `begin` | a `tool` run; `command_result` with snapshot, resolutions and reactions |
-| the narrator speaks | `narration` or `gm_aside` |
-| `AgentFailed` or a crash | `error` |
-| the message is fully handled | `message_done` |
+```python
+class Observer(Protocol):
+    def run(
+        self, run_type: RunType, name: str, key: str, data: Mapping[str, Any] | None = None
+    ) -> AbstractContextManager[OpenRun]: ...
+    def emit(self, frame: Frame) -> int: ...   # returns the frame's seq
+```
 
-**M3 builds** the frame models, the observer, `clock.py`, the LangSmith and trace-file outputs and
-every hook above. **M4 builds** the live output, the server and the console. Before M3's agents,
-`player_command` input passes through the same hooks with no `llm` runs.
+- `run` writes `run_started` on entry and `run` on exit, so the live timeline shows work in
+  progress. On an exception it closes the run with `status: "error"` and re-raises.
+  `OpenRun.set(data=..., inputs=..., outputs=...)` adds to the run while it is open: `data` goes
+  into the closing `run` frame; `inputs` and `outputs` (an agent call's messages and parsed
+  reply) go to LangSmith only, never into a frame.
+- **One real observer, `Fanout`**, in `observe/observer.py`, beside `NullObserver` (the
+  default). It is the only place frames are numbered, so the trace file and the live stream
+  always agree. For each frame it:
+  - wraps it in the envelope, numbering `seq` and filling `message_id` from the last
+    `message_started` it emitted until that message's `message_done`;
+  - for runs, computes the run id (`uuid5(session id, key)`), takes the parent from its stack of
+    open runs, and takes times from `clock.now()`;
+  - hands the envelope to each output in turn.
+- **Outputs** implement `write(envelope)`, `run_opened(envelope, inputs)` and
+  `run_closed(envelope, outputs)`. The trace file (`observe/trace_file.py`) and the live stream
+  (`server/live.py`, M4) write envelopes and ignore inputs and outputs. LangSmith
+  (`observe/langsmith.py`) creates and closes runs and ignores every other frame.
+- **Telemetry never breaks play:** an output that raises is logged and switched off for the rest
+  of the session.
+- Frame models live in `observe/protocol.py`, which the pipeline, agents and server import.
+  `perception` frames feed the inspector only, never the story column or an agent.
+
+**The session.** `pipeline/session.py` holds what lives for a whole session: the session id, the
+state, the dice, the observer, the message counter and the last grid sent. The terminal player
+and the console's server both start play through it.
+
+**The hooks.** Every frame from a game session comes from one of these call sites. `m` is the
+message id; `n` counts engine calls within the message from 1.
+
+| # | Call site (task) | When | Calls |
+| --- | --- | --- | --- |
+| 1 | `pipeline/session.start_session(world, style, observer)` (M3) | a session starts: load the world, run `Engine.begin` | `emit(hello)`, `emit(location)`, `emit(command_result)` with `call: begin`; no run |
+| 2 | `pipeline/message.handle_message(session, text)` (M3 T8) and `handle_command(session, command, args)` (M4) | a player message or developer command arrives; the session assigns `m<n>` | `emit(message_started)`; `run(chain, "message", m)` around all of the below; in `finally`, after the run closes, `emit(message_done)` with the turn, `player_turn` and `stopped` |
+| 3 | the route's workflow (M3 T8) | the interpreter or the fast path has chosen a route | `run(chain, "workflow", f"{m}/workflow", {route, steps})` around the steps, reactions and narrator |
+| 4 | `agents/call.call_role(...)`: the one function that calls `reply_form` and writes the call log (M3 T5) | every agent call: interpreter, roleplay, narrator | `run(llm, role, call_id)`; `set(data=…, inputs=messages, outputs=form)`; retries stay inside the one run and count as `attempts` |
+| 5 | `pipeline/loop.run(..., observer)` (exists; gains the argument, default `NullObserver`) | around every `execute` and `end_turn` | `run(tool, command or "end_turn", f"{m}/call{n}")`; inside it `seq = emit(command_result)`, then `set(data={command_result_seq: seq, refusal_reason})`; after it, `emit(location)` when the player's location or its grid differs from the last sent |
+| 6 | the narrator (M3 T10) | narration written | `emit(narration)` with text and style |
+| 7 | the interpreter's `clarify` reply (M3 T8); the narrator in aside mode (M3 T10) | the GM speaks outside the fiction | `emit(gm_aside)` with `reason`: `clarify`, `question`, `meta` or `unreadable` |
+| 8 | `handle_message`, around everything | `AgentFailed` | `emit(error)` with `agent_failed`; the narrator's in-fiction fallback follows as `narration` |
+| 9 | `handle_message`, around everything | any other exception | `emit(error)` with `crash`; open runs close with `status: "error"`; `message_done` still follows; the exception goes to the caller |
+
+**Also required of M3**, so the console can join everything up:
+
+- Message ids are `m1`, `m2`, ... per session, in the call log and on the commands a message runs.
+- A session's files share one folder, `sessions/<session id>/`: event log, call log and
+  `trace.jsonl`. The session id comes from `clock.new_session_uuid()`.
+- The determinism test allows `observe/clock.py` beside `core/dice.py` (ADR 0006 amendment).
+- The secrets test covers the trace file as well as the call log.
+- A test runs a scripted session through `Fanout` with the trace-file output and checks the
+  frame order rules of the protocol spec.
+
+**M3 builds** the frame models, `clock.py`, the observer, the trace-file and LangSmith outputs,
+the session and hooks 1 to 9. **M4 builds** `handle_command`, the live output, the server and
+the console.
 
 ### The front end
 

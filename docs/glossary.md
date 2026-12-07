@@ -198,6 +198,7 @@ accepted ADRs written earlier still use them.
 | **run** | One node in a trace: `chain` (message, workflow), `llm` (agent call), `tool` (engine command) | | command |
 | **observer** | The interface the pipeline and agents report to; outputs to LangSmith, trace files and a live stream | `observe/` | |
 | **console** | The React app: game client plus inspector panels, live over a WebSocket (M4; ADR 0040) | | LangSmith |
+| **session** | One game from `start_session` on: a random UUID id, its own `sessions/<session id>/` folder of logs | `pipeline/session.py` | save |
 | **inspector** | The console's drawer beside the story column: "see as", numbers, state | `console/` | story column |
 | **see as** | The world from one character's perspective: what `perceive`, `known_facts` and `self_knowledge` return for it | `see_as` frame | sight |
 | **frame** | One JSON object between the console's server and browser, in the envelope `{type, seq, message_id?, payload}` | `observe/protocol.py` | message, event |
