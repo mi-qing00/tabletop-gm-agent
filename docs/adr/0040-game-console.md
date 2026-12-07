@@ -62,13 +62,15 @@ A **frame** is one JSON object on the WebSocket, in the envelope `{type, seq, me
 payload}`; `seq` orders frames within a session. The full list, fields and ordering rules are in
 [`docs/console/protocol.md`](../console/protocol.md). The choices that matter:
 
-- From the browser: `player_command` (a command and its arguments; the input before M3, and
-  slash input after), `player_message` (text for the interpreter, M3), `see_as` (a character and
-  a command id).
-- From the server: `hello`, `location`, `message_started`, `command_result`, `narration`,
-  `gm_aside`, `run`, `message_done`, `perception`, `error`.
-- **Every `command_result` carries a full state snapshot.** The browser computes diffs. The grid is
-  static per location, so it travels only in `location`, when the scene changes.
+- From the browser: `player_command` (a command and its arguments as author ids: a developer
+  input, and the only input before M3), `player_message` (text for the interpreter or the fast
+  path, M3), `see_as` (a character and the `seq` of a command result).
+- From the server: `connected` (first on every connection, never recorded), `hello`,
+  `location`, `message_started`, `command_result`, `narration`, `gm_aside`, `run`,
+  `message_done`, `perception`, `error`.
+- **Every `command_result` carries a full state snapshot.** The browser computes diffs. The grid
+  travels only in `location`: when the player enters a location, or when its grid changes (a
+  door opening).
 - **Narration is not streamed** in this version: replies are forms (ADR 0035), and partial
   structured arguments stream badly. A `narration_chunk` frame can be added later without
   changing the others.
