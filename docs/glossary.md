@@ -130,10 +130,54 @@ accepted ADRs written earlier still use them.
 | **agent reaction** | A trigger answered by a model choosing from a pre-checked menu, in its own call (M3) | `reacts_to: {addressed: agent}` | |
 | **routine** | A standing order the engine carries out with no decision: `follow`, `stay`, `guard` (after M3) | `follows` relation | behaviour |
 
+## Agent workflow (ADR 0034 to 0036)
+
+| Term | Meaning | In code | Not to be confused with |
+| --- | --- | --- | --- |
+| **role** | One agent job with its own prompt: interpreter, adjudicator, director, roleplay, narrator | `content/agents/roles.yaml` | |
+| **interpreter** | The mechanical role that reads the player's message, chooses a route and steps, or asks a question back. Also called the router | `agents/interpreter.py` | adjudicator |
+| **route** | Which workflow handles a message: `action`, `question`, `meta`, `clarify` | `pipeline/routes.py` | path, route (travel) |
+| **workflow** | The code a route runs | | |
+| **step** | One command (or unmatched intent) from a message, run in order | `Step` | turn |
+| **unmatched step** | Something the player wants that no command covers; refused in M3, adjudicated from M3b | `Step.unmatched` | |
+| **fast path** | A deterministic parser that matches obvious commands and skips the interpreter | `pipeline/fast_path.py` | |
+| **adjudicator** | The mechanical role that rules whether an unmatched step can be tried and how (M3b) | | interpreter |
+| **director** | The creative role that chooses stakes on success and failure from the consequence menu, before the roll (M3b) | | narrator |
+| **roleplay** | The creative role run once per triggered GM character, choosing from its pre-checked menu and speaking a line | `agents/roleplay.py`, controller `gm_agent` | behaviour |
+| **narrator** | The creative role that portrays what happened, in a narration style; the in-fiction voice | `agents/narrator.py` | director |
+| **GM aside** | The out-of-fiction voice: the interpreter's question or note about the player's input, shown as is | `clarify` route | narrator |
+| **interruption** | Why a message's steps stopped early: refused, stopped short, mode changed, unmatched | `MessageResult` | refusal |
+| **narration style** | A preset of instruction blocks and a length budget: `simple`, `immersive` | `content/agents/styles.yaml` | |
+| **instruction block** | A versioned, static part of a role's system message | `content/agents/prompts/<role>/<version>/` | briefing block |
+| **briefing block** | A part of the user message rendered from the state for one call, with a token budget | `briefing/` | instruction block |
+| **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | | menu |
+| **form** | A role's structured reply, a Pydantic model sent as a function-calling schema | `Interpretation`, ... | |
+| **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |
+| **knows** | What a GM character knows, for its roleplay briefing | `knows` | |
+| **story outline** | A world's secret objective, threats, arc stages and NPC motivations; read in parts by roles | | task plan |
+| **call log** | One JSON line per model call, separate from the event log | `agents/call_log.py` | event log |
+| **recorded model** | A client that replays a call log instead of calling a provider | `RecordedModel` | `FakeModel` |
+
 ## Agents (M3)
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
-| **agent** | A model role with its own prompt: interpreter, adjudicator, narrator, GM character | `agents/` | behaviour |
+| **agent** | A role run by a model (see Agent workflow) | `agents/` | behaviour |
 | **intent** | What the interpreter reads the player as wanting | | move |
-| **briefing** | What an agent is told about the state for one call. Formerly "context per agent" | | command context |
+| **briefing** | The briefing blocks of one call: what the agent is told about the state. Formerly "context per agent" | `briefing/` | command context |
+
+## Knowledge and modules (ADR 0037, 0038)
+
+| Term | Meaning | In code | Not to be confused with |
+| --- | --- | --- | --- |
+| **fact** | A descriptive truth with an id, text and a reveal rule; on an entity or standalone (a clue) | `facts:`, `content/worlds/<w>/facts/` | attribute |
+| **reveal rule** | How a fact becomes known: `sight`, `told`, `inspect`, `read`, `never` | `reveal:` | |
+| **disclosed attribute** | Engine data that can become known, such as a price | `disclose:` | fact |
+| **known by** | The characters who know a fact or disclosed attribute | `known_by:` | |
+| **reveal** | The effect that makes a character know something | effect `reveal`, event `knowledge.revealed` | |
+| **noun** | What an entity is called before its name is known: trader, goblin, sword | `noun:` | name |
+| **handle** | How one character refers to another entity in briefings, assigned at first perception and never changed: `trader`, `goblin_2` | `resolve_handle` | id |
+| **perceive** | What a character knows is in its location, with live state while visible | `perceive(state, actor)` | sight |
+| **knowledge requirement** | A command requirement that the actor knows something | `knows:` | |
+| **module** | One gameplay feature in one folder: its effects, commands, lint and tests | `src/tabletop_gm/modules/`, `content/modules/` | layer |
+| **kernel** | The shared, feature-free machinery modules build on | | |

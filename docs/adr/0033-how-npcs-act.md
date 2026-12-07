@@ -74,7 +74,8 @@ take over. A player command (`order`) can change a party member's routine.
 
 - With the turn loop (M2.5): menus and `not_on_menu`; triggers `addressed` and
   `harmful_in_view`; scripted reactions; behaviours as controllers.
-- M3: agent reactions (their own call, pre-checked menu), the `named` trigger, briefings.
+- M3: agent reactions (their own call, menu as a catalogue: ADR 0035 amendment), the `named`
+  trigger, briefings.
 - After M3: routines (`follow`, `stay`, `guard`), party orders, `item_taken`.
 
 ## Consequences
