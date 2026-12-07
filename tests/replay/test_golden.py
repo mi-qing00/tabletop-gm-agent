@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from tabletop_gm import engine
 from tabletop_gm.core.space import path
 from tabletop_gm.effects.base import Applied
 from tabletop_gm.effects.damage import Damage
@@ -82,3 +83,26 @@ def test_changing_the_path_rules_fails_naming_the_first_differing_event(
     assert difference is not None
     first_line = difference.splitlines()[0]
     assert "effect.move) differs" in first_line
+
+
+def test_removing_the_price_requirement_fails_at_the_first_differing_event(
+    monkeypatch,
+):
+    original = engine.unmet_requirement
+
+    def without_price(command, args, state):
+        kept = tuple(
+            r for r in command.requires if r.refused_as != "price_unknown"
+        )
+        trimmed = command.model_copy(update={"requires": kept})
+        return original(trimmed, args, state)
+
+    monkeypatch.setattr(engine, "unmet_requirement", without_price)
+
+    difference = first_difference(GOLDEN / "v5_adventure.jsonl")
+
+    # The refused buy queued Odo's reaction; now the buy runs at once.
+    assert difference is not None
+    first_line = difference.splitlines()[0]
+    assert re.search(r"\(e\d+ reaction\.queued\) differs", first_line)
+    assert "'command': 'buy'" in difference
