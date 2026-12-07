@@ -174,6 +174,7 @@ accepted ADRs written earlier still use them.
 | **reveal rule** | How a fact becomes known: `sight`, `told`, `inspect`, `read`, `never` | `reveal:` | |
 | **disclosed attribute** | Engine data that can become known, such as a price | `disclose:` | fact |
 | **known by** | The characters who know a fact or disclosed attribute | `known_by:` | |
+| **fact ref** | How a fact or disclosed attribute is named everywhere: `<entity id>.<fact id>` (`npc.odo.look`, `item.sword.price`); a standalone fact's ref is its id | `fact_ref`, `facts_by_ref` | id |
 | **reveal** | The effect that makes a character know something | effect `reveal`, event `knowledge.revealed` | |
 | **noun** | What an entity is called before its name is known: trader, goblin, sword | `noun:` | name |
 | **handle** | How one character refers to another entity in briefings, assigned at first perception and never changed: `trader`, `goblin_2` | `resolve_handle` | id |

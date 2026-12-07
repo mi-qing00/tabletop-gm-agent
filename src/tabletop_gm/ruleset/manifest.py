@@ -9,6 +9,7 @@ ruleset gives.
 import importlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from types import ModuleType
 
 from pydantic import BaseModel
@@ -41,6 +42,9 @@ class Module:
             entity and template files (ADR 0038 amendment).
         state: The state it keeps in the game state, as a frozen model
             whose fields all have defaults.
+        load_state: Reads its starting state from a world folder, such as
+            the world's standalone facts; None if it starts empty. Raises
+            ContentError naming the file on a bad file.
     """
 
     name: str
@@ -48,6 +52,7 @@ class Module:
     register: Callable[[], None] = lambda: None
     entity_fields: type[BaseModel] | None = None
     state: type[BaseModel] | None = None
+    load_state: Callable[[Path], BaseModel] | None = None
 
 
 _registered: set[str] = set()

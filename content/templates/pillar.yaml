@@ -1,6 +1,7 @@
 id: tpl.pillar
 type: feature
 name: a rock pillar
+noun: pillar
 notes: ["A thick column of wet stone."]
 size: [10, 10]
 blocks: {movement: true, sight: true}

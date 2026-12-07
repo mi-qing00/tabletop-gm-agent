@@ -1,0 +1,43 @@
+"""Knowledge: facts, reveal rules and who knows what (ADR 0037).
+
+The module owns its data (ADR 0038 amendment): `facts` and `disclose` on
+entities, and the world's standalone facts in the game state.
+"""
+
+from tabletop_gm.modules.knowledge.lint import (
+    check_disclosed_attributes,
+    check_fact_ids,
+    check_inspect_rules,
+    check_known_by,
+)
+from tabletop_gm.modules.knowledge.load import load_state
+from tabletop_gm.modules.knowledge.model import (
+    NAME,
+    KnowledgeFields,
+    KnowledgeState,
+)
+from tabletop_gm.ruleset.lint_registry import LINT_RULES, module_rule
+from tabletop_gm.ruleset.manifest import Module
+
+LINT = {
+    "knowledge_fact_ids": check_fact_ids,
+    "knowledge_known_by": check_known_by,
+    "knowledge_disclosed_attributes": check_disclosed_attributes,
+    "knowledge_inspect_rules": check_inspect_rules,
+}
+"""Knowledge's lint rules, by registered name."""
+
+
+def register() -> None:
+    """Adds knowledge's lint rules to the lint registry."""
+    for name, rule in LINT.items():
+        LINT_RULES.add(name, module_rule(NAME, rule))
+
+
+MODULE = Module(
+    name=NAME,
+    register=register,
+    entity_fields=KnowledgeFields,
+    state=KnowledgeState,
+    load_state=load_state,
+)

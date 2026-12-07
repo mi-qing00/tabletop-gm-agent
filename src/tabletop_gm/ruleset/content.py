@@ -18,7 +18,7 @@ from pydantic import (
 )
 
 from tabletop_gm.core.entity import Entity, PolicyValue
-from tabletop_gm.core.state import GameState
+from tabletop_gm.core.state import GameState, StateModuleData
 from tabletop_gm.ruleset.commands import CommandFile
 from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.layouts import (
@@ -26,7 +26,7 @@ from tabletop_gm.ruleset.layouts import (
     is_template_id,
     place_layouts,
 )
-from tabletop_gm.ruleset.manifest import declared_keys, load_modules
+from tabletop_gm.ruleset.manifest import Module, declared_keys, load_modules
 from tabletop_gm.ruleset.modes import Mode, mode_problems
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
@@ -421,6 +421,8 @@ class World(BaseModel):
             the unique entities, then the template copies.
         templates: The templates it may place, by id.
         policies: World default policies from the optional policies.yaml.
+        module_state: Each listed module's starting state, by module name,
+            as its `load_state` read it (ADR 0038 amendment).
     """
 
     info: WorldInfo
@@ -431,6 +433,7 @@ class World(BaseModel):
     policies: dict[str, PolicyValue] = Field(
         default_factory=dict[str, PolicyValue]
     )
+    module_state: StateModuleData = Field(default_factory=dict[str, BaseModel])
 
 
 # Design: each content file is validated by one model, and that model is the
@@ -559,7 +562,8 @@ def load_world(folder: Path) -> World:
         ModuleError: If a module its ruleset lists cannot be loaded.
     """
     info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
-    keys = _module_keys(folder.parent.parent / "rulesets" / info.ruleset)
+    modules = _modules(folder.parent.parent / "rulesets" / info.ruleset)
+    keys = declared_keys(modules)
     files = [
         (_validated(ENTITY_FILE, path, keys), path)
         for path in sorted((folder / "entities").glob("*.yaml"))
@@ -574,6 +578,11 @@ def load_world(folder: Path) -> World:
             "entities": apply_layouts(files, templates),
             "templates": templates,
             "policies": _load_optional(folder / "policies.yaml", {}),
+            "module_state": {
+                module.name: module.load_state(folder)
+                for module in modules
+                if module.load_state is not None
+            },
         }
     )
     return world
@@ -583,10 +592,10 @@ ENTITY_FILE: TypeAdapter[EntityFile] = TypeAdapter(EntityFile)
 TEMPLATE_FILE: TypeAdapter[TemplateFile] = TypeAdapter(TemplateFile)
 
 
-def _module_keys(ruleset: Path) -> dict[str, str]:
-    """Loads a world's ruleset's modules; returns who declared each field."""
+def _modules(ruleset: Path) -> list[Module]:
+    """Loads the modules a world's ruleset lists."""
     info = validate_file(RULESET_FILES["ruleset"], ruleset / "ruleset.yaml")
-    return declared_keys(load_modules(info.modules))
+    return load_modules(info.modules)
 
 
 def _validated(
@@ -708,10 +717,10 @@ def initial_state(world: World) -> GameState:
         world: The loaded world.
 
     Returns:
-        Every entity, before any command; the first command starts
-        freeform play (ADR 0032).
+        Every entity and the modules' starting state, before any command;
+        the first command starts freeform play (ADR 0032).
     """
-    state = GameState()
+    state = GameState(module_data=dict(world.module_state))
     for loaded in world.entities:
         state.add(loaded.entity)
     return state

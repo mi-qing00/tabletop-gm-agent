@@ -64,6 +64,7 @@ def test_controller_only_on_characters():
         "id": "feat.rock",
         "type": "feature",
         "name": "r",
+        "noun": "rock",
         "controller": "gm",
     }
 

@@ -18,4 +18,4 @@ default_reach: 5
 join_distance: 30
 # The feature modules this ruleset uses (ADR 0038); each one's content is
 # in content/modules/<name>/.
-modules: [trade]
+modules: [trade, knowledge]

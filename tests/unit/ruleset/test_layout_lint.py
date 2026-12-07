@@ -35,6 +35,7 @@ def pillar(**fields: object) -> dict:
         "id": "tpl.pillar",
         "type": "feature",
         "name": "pillar",
+        "noun": "pillar",
         "size": [10, 10],
         "blocks": {"movement": True, "sight": True},
         **fields,
@@ -46,6 +47,7 @@ def goblin() -> dict:
         "id": "tpl.goblin",
         "type": "character",
         "name": "goblin",
+        "noun": "goblin",
         "controller": "aggressive",
         "menu": [],
         "attributes": {"str": 8},
@@ -275,6 +277,7 @@ WALL = {
     "id": "tpl.wall",
     "type": "feature",
     "name": "wall",
+    "noun": "wall",
     "size": [5, 5],
     "blocks": {"movement": True, "sight": True},
 }

@@ -16,15 +16,15 @@ def basic(tmp_path: Path, modules: str) -> Path:
     folder = tmp_path / "content" / "rulesets" / "basic"
     ruleset_file = folder / "ruleset.yaml"
     text = ruleset_file.read_text()
-    assert "modules: [trade]" in text
-    ruleset_file.write_text(text.replace("[trade]", modules))
+    assert "modules: [trade, knowledge]" in text
+    ruleset_file.write_text(text.replace("[trade, knowledge]", modules))
     return folder
 
 
 def test_the_basic_ruleset_loads_buy_from_the_trade_module():
     rules = load_ruleset(ROOT / "content" / "rulesets" / "basic")
 
-    assert rules.modules == ["trade"]
+    assert "trade" in rules.modules
     path = rules.commands["buy"].path
     assert path == ROOT / "content/modules/trade/commands/buy.yaml"
 

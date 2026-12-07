@@ -141,3 +141,18 @@ visibility:
       description: "in plain view"
     out_of_sight:
       description: "hidden behind a wall or obstacle"
+difficulty:  # modifier: the check's whole difficulty, its DC (ADR 0037)
+  type: choice
+  labels:
+    easy:
+      description: "plain to anyone who looks"
+      modifier: 10
+    moderate:
+      description: "takes some care or know-how"
+      modifier: 15
+    hard:
+      description: "takes skill and close attention"
+      modifier: 20
+    very_hard:
+      description: "only an expert has much chance"
+      modifier: 25

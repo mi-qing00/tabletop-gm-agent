@@ -1,6 +1,7 @@
 id: npc.odo
 type: character
 name: Odo
+noun: trader
 controller: gm_agent
 menu: [talk, refuse]
 reacts_to: {addressed: agent}
@@ -9,3 +10,10 @@ tags: [{name: protected}]
 notes:
   - "A wiry trader in a patched green coat. Sells what he has; never gives it away."
 inventory: [item.sword]
+# What can be learned about Odo, and how (ADR 0037). He knows it all.
+facts:
+  - {id: look, text: "a wiry trader in a patched green coat", reveal: sight, known_by: [npc.odo]}
+  - {id: stall, text: "a sword lies across his stall", reveal: sight, known_by: [npc.odo]}
+  - {id: name, text: "his name is Odo", reveal: told, known_by: [npc.odo]}
+  - {id: raids, text: "he sold the goblins a map of the village", reveal: never, known_by: [npc.odo]}
+  - {id: lair, text: "the goblins nest in the cave east of the gate", reveal: told, known_by: [npc.odo]}

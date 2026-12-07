@@ -117,6 +117,31 @@ def check_characters_controlled(ruleset: Ruleset, world: World) -> list[str]:
     ]
 
 
+NAMED_BY_NOUN = frozenset(
+    {EntityType.CHARACTER, EntityType.ITEM, EntityType.FEATURE}
+)
+"""The entity types that need a noun (ADR 0037)."""
+
+
+@lint_rule("entity_needs_noun")
+def check_nouns(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a character, item or feature without a noun.
+
+    Design: a core rule, whatever modules the ruleset lists; every such
+    entity needs a name before its real one is known (ADR 0038
+    amendment). Templates are checked once, not in each copy.
+    """
+    authored = [
+        loaded for loaded in world.entities if loaded.copy_of is None
+    ] + list(world.templates.values())
+    return [
+        f"{loaded.path}: {loaded.entity.type} '{loaded.entity.id}' needs a "
+        "`noun`, such as trader, goblin or sword"
+        for loaded in authored
+        if loaded.entity.type in NAMED_BY_NOUN and loaded.entity.noun is None
+    ]
+
+
 @lint_rule("character_needs_abilities")
 def check_character_abilities(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a character missing any of the ruleset's abilities."""

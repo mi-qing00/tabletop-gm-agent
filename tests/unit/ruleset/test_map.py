@@ -83,6 +83,7 @@ def gate(**attributes: object) -> dict:
     return {
         "id": "feat.gate",
         "type": "feature",
+        "noun": "gate",
         "name": "gate",
         "attributes": attributes,
     }

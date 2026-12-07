@@ -74,7 +74,7 @@ def test_a_ruleset_loads_only_the_commands_of_the_modules_it_lists(
 
     without = load_ruleset(folder)
     ruleset_file = folder / "ruleset.yaml"
-    text = ruleset_file.read_text().replace("[trade]", "[trade, greet]")
+    text = ruleset_file.read_text().replace("[trade,", "[trade, greet,")
     ruleset_file.write_text(text)
     with_greet = load_ruleset(folder)
 

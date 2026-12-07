@@ -41,7 +41,9 @@ def content(tmp_path: Path) -> Path:
 def list_modules(content: Path, modules: str) -> None:
     ruleset = content / "rulesets/basic/ruleset.yaml"
     ruleset.write_text(
-        ruleset.read_text().replace("modules: [trade]", f"modules: {modules}")
+        ruleset.read_text().replace(
+            "modules: [trade, knowledge]", f"modules: {modules}"
+        )
     )
 
 
@@ -53,7 +55,7 @@ def odo(content: Path) -> Entity:
 
 def test_a_declared_field_loads_into_its_modules_slot(content, fake_modules):
     fake_modules.add("moods", entity_fields=Mood)
-    list_modules(content, "[trade, moods]")
+    list_modules(content, "[trade, knowledge, moods]")
 
     assert odo(content).data_of("moods", Mood) == Mood(mood="angry")
 
@@ -69,7 +71,7 @@ def test_a_field_no_listed_module_declares_fails_naming_the_file(
 
 def test_a_file_cannot_write_the_slot_itself(content, fake_modules):
     fake_modules.add("moods", entity_fields=Mood)
-    list_modules(content, "[trade, moods]")
+    list_modules(content, "[trade, knowledge, moods]")
     path = content / "worlds/thornfield/entities/odo.yaml"
     path.write_text(
         path.read_text().replace("mood: angry", "module_data: {}")

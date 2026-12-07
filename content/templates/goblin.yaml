@@ -3,6 +3,7 @@
 id: tpl.goblin
 type: character
 name: the goblin
+noun: goblin
 controller: aggressive
 menu: [walk, attack, flee, end_turn]
 reacts_to: {harmful_in_view: join_combat}
