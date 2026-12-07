@@ -26,7 +26,7 @@ from tabletop_gm.ruleset.layouts import (
     is_template_id,
     place_layouts,
 )
-from tabletop_gm.ruleset.manifest import load_modules
+from tabletop_gm.ruleset.manifest import declared_keys, load_modules
 from tabletop_gm.ruleset.modes import Mode, mode_problems
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
@@ -362,11 +362,19 @@ def _has_key(data: object, key: str) -> bool:
     return isinstance(data, dict) and key in cast(dict[str, Any], data)
 
 
+MODULE_DATA = "module_data"
+"""The entity field the loader routes module fields into (ADR 0038)."""
+
+
 def _without_position(schema: dict[str, Any]) -> None:
-    """Leaves `position` out of the file schema shown to editors."""
+    """Leaves `position` and the module-data slot out of the file schema.
+
+    Authors write module fields flat, so the slot itself is never written.
+    """
     properties = schema.get("properties")
     if isinstance(properties, dict):
-        cast(dict[str, Any], properties).pop("position", None)
+        for name in ("position", MODULE_DATA):
+            cast(dict[str, Any], properties).pop(name, None)
 
 
 class EntityFile(Entity):
@@ -519,8 +527,13 @@ def validate_file[T](model: TypeAdapter[T], path: Path) -> T:
     Raises:
         ContentError: If it does not match; the message names the file.
     """
+    return _validate(model, load_yaml(path), path)
+
+
+def _validate[T](model: TypeAdapter[T], data: Any, path: Path) -> T:
+    # Any: raw YAML, checked by the model.
     try:
-        return model.validate_python(load_yaml(path))
+        return model.validate_python(data)
     except ValidationError as error:
         raise ContentError(f"{path}: {error}") from None
 
@@ -529,7 +542,9 @@ def load_world(folder: Path) -> World:
     """Loads a world folder, placing its locations' layouts.
 
     Templates come from content/templates/ (two levels above the world
-    folder) and from the world's own templates/ folder.
+    folder) and from the world's own templates/ folder. The modules its
+    ruleset lists are loaded first, and the fields they declare are routed
+    from each entity and template file into its module data (ADR 0038).
 
     Args:
         folder: For example content/worlds/thornfield.
@@ -538,16 +553,20 @@ def load_world(folder: Path) -> World:
         The validated world.
 
     Raises:
-        ContentError: If a file does not match its model, or two templates
-            share an id; names the file.
+        ContentError: If a file does not match its model, has a field no
+            listed module declares, or two templates share an id; names the
+            file.
+        ModuleError: If a module its ruleset lists cannot be loaded.
     """
     info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
+    keys = _module_keys(folder.parent.parent / "rulesets" / info.ruleset)
     files = [
-        (_validated(ENTITY_FILE, path), path)
+        (_validated(ENTITY_FILE, path, keys), path)
         for path in sorted((folder / "entities").glob("*.yaml"))
     ]
     templates = _load_templates(
-        [folder.parent.parent / TEMPLATES_FOLDER, folder / TEMPLATES_FOLDER]
+        [folder.parent.parent / TEMPLATES_FOLDER, folder / TEMPLATES_FOLDER],
+        keys,
     )
     world = World.model_validate(
         {
@@ -564,17 +583,68 @@ ENTITY_FILE: TypeAdapter[EntityFile] = TypeAdapter(EntityFile)
 TEMPLATE_FILE: TypeAdapter[TemplateFile] = TypeAdapter(TemplateFile)
 
 
-def _validated(model: TypeAdapter[Any], path: Path) -> Entity:
+def _module_keys(ruleset: Path) -> dict[str, str]:
+    """Loads a world's ruleset's modules; returns who declared each field."""
+    info = validate_file(RULESET_FILES["ruleset"], ruleset / "ruleset.yaml")
+    return declared_keys(load_modules(info.modules))
+
+
+def _validated(
+    model: TypeAdapter[Any], path: Path, keys: Mapping[str, str]
+) -> Entity:
     """Checks a file against its file model, then loads it as an Entity."""
-    validate_file(model, path)
-    return Entity.model_validate(load_yaml(path))
+    data = route_module_fields(load_yaml(path), keys, path)
+    _validate(model, data, path)
+    return Entity.model_validate(data)
 
 
-def _load_templates(folders: list[Path]) -> dict[str, LoadedEntity]:
+def route_module_fields(
+    data: Any, keys: Mapping[str, str], path: Path
+) -> Any:
+    """Moves the flat fields modules declare into the module-data slot.
+
+    Design: the YAML stays flat; each top-level key a listed module declared
+    goes to that module's data, and any other unknown key is left for the
+    file model to refuse (ADR 0038 amendment).
+
+    Args:
+        data: An entity or template file's raw YAML.
+        keys: Field name to the listed module that declared it.
+        path: The file, for errors.
+
+    Returns:
+        The data with those fields under `module_data`, by module.
+
+    Raises:
+        ContentError: If the file writes `module_data` itself.
+    """
+    # Any: raw YAML, checked by the file model after routing.
+    if not isinstance(data, dict):
+        return data
+    fields = cast(dict[str, Any], data)
+    if MODULE_DATA in fields:
+        raise ContentError(
+            f"{path}: write module fields flat, not under `{MODULE_DATA}`"
+        )
+    routed: dict[str, Any] = {}
+    modules: dict[str, dict[str, Any]] = {}
+    for key, value in fields.items():
+        if key in keys:
+            modules.setdefault(keys[key], {})[key] = value
+        else:
+            routed[key] = value
+    if modules:
+        routed[MODULE_DATA] = modules
+    return routed
+
+
+def _load_templates(
+    folders: list[Path], keys: Mapping[str, str]
+) -> dict[str, LoadedEntity]:
     templates: dict[str, LoadedEntity] = {}
     for folder in folders:
         for path in sorted(folder.glob("*.yaml")):
-            template = _validated(TEMPLATE_FILE, path)
+            template = _validated(TEMPLATE_FILE, path, keys)
             if template.id in templates:
                 raise ContentError(
                     f"{path}: template '{template.id}' is already defined "

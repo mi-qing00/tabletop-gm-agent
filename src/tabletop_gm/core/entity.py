@@ -5,14 +5,17 @@ data only. All behaviour lives in effects, so each rule exists in one place
 (ADR 0009).
 """
 
+import builtins
 from collections.abc import Mapping
 from enum import StrEnum
+from functools import partial
 from types import MappingProxyType
 from typing import Annotated, Any, Literal, Never, Self
 
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     PlainSerializer,
@@ -20,6 +23,14 @@ from pydantic import (
 )
 
 from tabletop_gm.core.ids import EntityRef
+from tabletop_gm.core.module_data import (
+    ENTITY_FIELDS,
+    ModuleValues,
+    data_of,
+    dump_module_data,
+    frozen_module_data,
+    parse_module_data,
+)
 from tabletop_gm.core.requirements import Requirement
 from tabletop_gm.core.space.geometry import (
     NORTH,
@@ -86,6 +97,20 @@ Policies = Annotated[
     AfterValidator(freeze),
     PlainSerializer(dict, return_type=dict[str, PolicyValue]),
 ]
+
+
+# Design: one read-only slot of module data, keyed by module name; core
+# never knows what is inside (ADR 0038 amendment).
+EntityModuleData = Annotated[
+    ModuleValues,
+    BeforeValidator(partial(parse_module_data, ENTITY_FIELDS)),
+    AfterValidator(frozen_module_data),
+    PlainSerializer(dump_module_data, return_type=dict[str, Any]),
+]
+
+
+def _no_module_data() -> ModuleValues:
+    return frozen_module_data({})
 
 
 class Trigger(StrEnum):
@@ -198,6 +223,7 @@ class Overrides(BaseModel):
 
     Attributes:
         name: The copy's name.
+        noun: What it is called before its name is known.
         controller: What answers for it.
         attributes: Attributes to set; the others are kept.
         tags: Its tags.
@@ -215,6 +241,7 @@ class Overrides(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str | None = None
+    noun: str | None = None
     controller: str | None = None
     attributes: Attributes | None = None
     tags: tuple[Tag, ...] | None = None
@@ -242,6 +269,9 @@ class Entity(BaseModel):
         id: Unique id such as "npc.odo".
         type: What sort of thing it is.
         name: The name shown to players.
+        noun: What it is called before its name is known, such as
+            "trader"; a core field, since every entity needs one whatever
+            modules a ruleset lists (ADR 0037, ADR 0038 amendment).
         controller: What answers for it, characters only: `player`, or a
             behaviour or agent the pipeline knows by name (ADR 0032).
         attributes: Numbers and labels such as hp, str and attitude.
@@ -268,6 +298,10 @@ class Entity(BaseModel):
         cover: For features: the cover they give to someone behind them.
         blocks_while: For features: they block only while this holds,
             e.g. a door while it is closed.
+        module_data: The fields modules declare, by module name; written
+            flat in YAML and routed here by the loader (ADR 0038
+            amendment). Read and changed through `data_of` and
+            `with_module_data`.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -277,6 +311,7 @@ class Entity(BaseModel):
     # for what an object is (ADR 0030).
     type: EntityType
     name: str
+    noun: str | None = None
     controller: str | None = None
     attributes: Attributes = Field(default_factory=_no_entries)
     tags: tuple[Tag, ...] = ()
@@ -296,6 +331,7 @@ class Entity(BaseModel):
     blocks: Blocks | None = None
     cover: Cover | None = None
     blocks_while: Requirement | None = None
+    module_data: EntityModuleData = Field(default_factory=_no_module_data)
 
     @model_validator(mode="after")
     def _geometry_fits_type(self) -> Self:
@@ -409,6 +445,37 @@ class Entity(BaseModel):
             The changed copy; this entity is unchanged.
         """
         return self.model_copy(update={"tags": tuple(tags)})
+
+    # builtins.type: the `type` field shadows the builtin in this class.
+    def data_of[M: BaseModel](
+        self, module: str, model: builtins.type[M]
+    ) -> M:
+        """Returns one module's fields on this entity.
+
+        Args:
+            module: The module's name.
+            model: The module's entity-fields model.
+
+        Returns:
+            The stored fields, or the model's defaults if none are stored.
+
+        Raises:
+            TypeError: If the stored fields are not of `model`.
+        """
+        return data_of(self.module_data, module, model)
+
+    def with_module_data(self, module: str, value: BaseModel) -> Self:
+        """Returns a copy with one module's fields replaced.
+
+        Args:
+            module: The module's name.
+            value: Its new fields, an instance of its entity-fields model.
+
+        Returns:
+            The changed copy; this entity is unchanged.
+        """
+        merged = frozen_module_data({**self.module_data, module: value})
+        return self.model_copy(update={"module_data": merged})
 
     def number(self, attribute: str, default: int = 0) -> int:
         """Returns an integer attribute such as hp, str or ac.

@@ -402,7 +402,7 @@
     },
     "Overrides": {
       "additionalProperties": false,
-      "description": "What a placement changes in its template's copy (ADR 0031).\n\nDesign: the same shape as an entity file, so an author writes an\noverride as they would the field itself. Each field given replaces the\ntemplate's; the mappings in `MERGED_OVERRIDES` merge key by key.\n\nAttributes:\n    name: The copy's name.\n    controller: What answers for it.\n    attributes: Attributes to set; the others are kept.\n    tags: Its tags.\n    notes: Its notes.\n    relations: Relations to set; the others are kept.\n    proficiencies: Its proficiencies.\n    menu: The commands it may use.\n    reacts_to: Its reactions.\n    policies: Policies to set; the others are kept.\n    blocks: What it blocks, for features.\n    cover: The cover it gives, for features.\n    blocks_while: When it blocks, for features.",
+      "description": "What a placement changes in its template's copy (ADR 0031).\n\nDesign: the same shape as an entity file, so an author writes an\noverride as they would the field itself. Each field given replaces the\ntemplate's; the mappings in `MERGED_OVERRIDES` merge key by key.\n\nAttributes:\n    name: The copy's name.\n    noun: What it is called before its name is known.\n    controller: What answers for it.\n    attributes: Attributes to set; the others are kept.\n    tags: Its tags.\n    notes: Its notes.\n    relations: Relations to set; the others are kept.\n    proficiencies: Its proficiencies.\n    menu: The commands it may use.\n    reacts_to: Its reactions.\n    policies: Policies to set; the others are kept.\n    blocks: What it blocks, for features.\n    cover: The cover it gives, for features.\n    blocks_while: When it blocks, for features.",
       "properties": {
         "attributes": {
           "anyOf": [
@@ -546,6 +546,18 @@
           ],
           "default": null,
           "title": "Notes"
+        },
+        "noun": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Noun"
         },
         "policies": {
           "anyOf": [
@@ -963,6 +975,18 @@
       },
       "title": "Notes",
       "type": "array"
+    },
+    "noun": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Noun"
     },
     "policies": {
       "additionalProperties": {
