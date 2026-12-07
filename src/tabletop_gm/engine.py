@@ -20,6 +20,7 @@ from tabletop_gm.core.turns import Used
 from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET, Refusal
 from tabletop_gm.effects.commands import instantiate
 from tabletop_gm.effects.context import EffectContext
+from tabletop_gm.effects.hooks import run_after_command
 from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
 from tabletop_gm.effects.move import spent_by
 from tabletop_gm.effects.tree import (
@@ -44,6 +45,7 @@ from tabletop_gm.procedures.turns import (
 )
 from tabletop_gm.ruleset.commands import ACTOR, BindingFailed, CommandFile
 from tabletop_gm.ruleset.content import Ruleset, World
+from tabletop_gm.ruleset.manifest import load_modules
 from tabletop_gm.ruleset.modes import (
     COMBAT,
     FREEFORM,
@@ -162,9 +164,9 @@ class Engine:
             versions: Stamped on events; taken from the content if None.
 
         Raises:
-            ValueError: If a command's tree is not a valid effect tree, or a
+            ValueError: If a command's tree is not a valid effect tree, a
                 mode names an order or movement rule that is not
-                registered.
+                registered, or a listed module cannot be loaded.
         """
         self.ruleset = ruleset
         self.world = world
@@ -172,6 +174,9 @@ class Engine:
             ruleset=ruleset.version, world=world.info.version
         )
         self._procedures = ProcedureTable()
+        # A ruleset built in code skipped `load_ruleset`; loading is
+        # idempotent, so its modules are registered either way (ADR 0038).
+        load_modules(ruleset.modules)
         # Design: gm-lint reports these to authors; the engine refuses
         # them too, so a bad mode never reaches play (ADR 0032).
         problems = registry_problems(ruleset.modes)
@@ -376,6 +381,10 @@ class Engine:
         )
         try:
             run(tree, ctx)
+            # Design: modules react to what the command changed, in its
+            # transaction, so their changes commit or roll back with it
+            # (ADR 0005, ADR 0038).
+            run_after_command(ctx)
         except TreeRefused as refused:
             original = tx.rollback()
             return CommandResult(

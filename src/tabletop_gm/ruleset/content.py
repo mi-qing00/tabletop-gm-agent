@@ -26,6 +26,7 @@ from tabletop_gm.ruleset.layouts import (
     is_template_id,
     place_layouts,
 )
+from tabletop_gm.ruleset.manifest import load_modules
 from tabletop_gm.ruleset.modes import Mode, mode_problems
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
@@ -228,6 +229,8 @@ class RulesetInfo(BaseModel):
             the weapon's `reach` says otherwise; also unarmed (ADR 0029).
         join_distance: How close, in feet, a hostile character that can see
             a participant must be to take part in a fight (ADR 0024).
+        modules: The feature modules it uses; only these are imported, and
+            their content loaded (ADR 0038).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -238,6 +241,7 @@ class RulesetInfo(BaseModel):
     default_speed: int = Field(gt=0, multiple_of=5)
     default_reach: int = Field(gt=0, multiple_of=5)
     join_distance: int = Field(gt=0, multiple_of=5)
+    modules: list[str] = Field(default_factory=list[str])
 
     @model_validator(mode="after")
     def _check_levels_contiguous(self) -> Self:
@@ -437,6 +441,8 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
 COMMAND_FILE: TypeAdapter[CommandFile] = TypeAdapter(CommandFile)
 """The model of each file in a ruleset's commands/ folder."""
 COMMANDS_FOLDER = "commands"
+MODULES_FOLDER = "modules"
+"""Where modules keep their content: content/modules/<name>/ (ADR 0038)."""
 
 WORLD_FILES: dict[str, TypeAdapter[Any]] = {
     "world": TypeAdapter(WorldInfo),
@@ -454,6 +460,10 @@ TEMPLATES_FOLDER = "templates"
 def load_ruleset(folder: Path) -> Ruleset:
     """Loads a ruleset folder, validating each file against its model.
 
+    The modules it lists are imported and registered first, so their
+    requirement types parse, and each module's commands are loaded from
+    content/modules/<name>/ (two levels above the ruleset folder).
+
     Args:
         folder: For example content/rulesets/basic.
 
@@ -461,8 +471,12 @@ def load_ruleset(folder: Path) -> Ruleset:
         The validated ruleset.
 
     Raises:
-        ContentError: If a file does not match its model; names the file.
+        ContentError: If a file does not match its model, or two commands
+            share a name; names the file.
+        ModuleError: If a listed module is missing or lacks a dependency.
     """
+    info = validate_file(RULESET_FILES["ruleset"], folder / "ruleset.yaml")
+    load_modules(info.modules)
     data: dict[str, Any] = {}
     for name, model in RULESET_FILES.items():
         loaded = validate_file(model, folder / f"{name}.yaml")
@@ -470,13 +484,18 @@ def load_ruleset(folder: Path) -> Ruleset:
             data.update(loaded.model_dump())
         else:
             data[name] = loaded
-    data["commands"] = _load_commands(folder / COMMANDS_FOLDER)
+    modules = folder.parent.parent / MODULES_FOLDER
+    data["commands"] = _load_commands(
+        [folder / COMMANDS_FOLDER]
+        + [modules / name / COMMANDS_FOLDER for name in info.modules]
+    )
     return Ruleset.model_validate(data)
 
 
-def _load_commands(folder: Path) -> dict[str, LoadedCommand]:
+def _load_commands(folders: list[Path]) -> dict[str, LoadedCommand]:
     commands: dict[str, LoadedCommand] = {}
-    for path in sorted(folder.glob("*.yaml")):
+    paths = [path for f in folders for path in sorted(f.glob("*.yaml"))]
+    for path in paths:
         command = validate_file(COMMAND_FILE, path)
         if command.name in commands:
             raise ContentError(

@@ -85,6 +85,9 @@
               },
               {
                 "$ref": "#/$defs/NotRequirement"
+              },
+              {
+                "$ref": "#/$defs/Registered"
               }
             ]
           },
@@ -126,6 +129,9 @@
               },
               {
                 "$ref": "#/$defs/NotRequirement"
+              },
+              {
+                "$ref": "#/$defs/Registered"
               }
             ]
           },
@@ -288,6 +294,9 @@
                 },
                 {
                   "$ref": "#/$defs/NotRequirement"
+                },
+                {
+                  "$ref": "#/$defs/Registered"
                 }
               ]
             },
@@ -377,6 +386,9 @@
             },
             {
               "$ref": "#/$defs/NotRequirement"
+            },
+            {
+              "$ref": "#/$defs/Registered"
             }
           ],
           "title": "Not"
@@ -452,6 +464,9 @@
                 },
                 {
                   "$ref": "#/$defs/NotRequirement"
+                },
+                {
+                  "$ref": "#/$defs/Registered"
                 }
               ]
             },
@@ -733,6 +748,12 @@
       "title": "Provenance",
       "type": "string"
     },
+    "Registered": {
+      "description": "A requirement type added by a module.",
+      "maxProperties": 1,
+      "minProperties": 1,
+      "type": "object"
+    },
     "Tag": {
       "additionalProperties": false,
       "description": "A named effect on an entity, e.g. charmed by the player until round 3.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_round: The last round of the current combat it lasts, if\n        limited; it ends when that round or the combat ends (ADR 0024).",
@@ -837,6 +858,9 @@
             },
             {
               "$ref": "#/$defs/NotRequirement"
+            },
+            {
+              "$ref": "#/$defs/Registered"
             }
           ]
         },
