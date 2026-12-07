@@ -179,7 +179,8 @@ accepted ADRs written earlier still use them.
 | **reveal** | The effect that makes a character know something | effect `reveal`, event `knowledge.revealed` | |
 | **noun** | What an entity is called before its name is known: trader, goblin, sword | `noun:` | name |
 | **handle** | How one character refers to another entity in briefings, assigned at first perception and never changed: `trader`, `goblin_2` | `resolve_handle` | id |
-| **perceive** | What a character knows is in its location, with live state while visible | `perceive(state, actor)` | sight |
+| **perceive** | What a character knows is in its location, with live state while visible | `perceive(state, actor, translator)` | sight |
+| **known facts** | What a character has learned about things not in its location, and standalone facts | `known_facts(state, actor)` | perceive |
 | **knowledge requirement** | A command requirement that the actor knows something | `knows:` | |
 | **module** | One gameplay feature in one folder: its effects, commands, lint and tests | `src/tabletop_gm/modules/`, `content/modules/` | layer |
 | **kernel** | The shared, feature-free machinery modules build on | | |

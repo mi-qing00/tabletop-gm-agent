@@ -23,6 +23,40 @@ ModuleValues = Mapping[str, BaseModel]
 """Module name to that module's data."""
 
 
+class SharedModuleData(dict[str, BaseModel]):
+    """The state's module-data slot: copying it shares the frozen values.
+
+    Design: a module's data is frozen, so a deep copy of the state, as a
+    transaction makes, may share it, as it shares frozen entities
+    (ADR 0014). Read-only mappings inside it could not be deep-copied.
+    """
+
+    def __deepcopy__(
+        self, memo: dict[int, Any] | None = None
+    ) -> "SharedModuleData":
+        """Returns a new slot holding the same frozen values.
+
+        Args:
+            memo: Unused; part of the deepcopy protocol.
+
+        Returns:
+            The copy.
+        """
+        return SharedModuleData(self)
+
+
+def shared_module_data(values: Mapping[str, BaseModel]) -> SharedModuleData:
+    """Wraps the state's module data so copies share its values.
+
+    Args:
+        values: Module name to the module's model.
+
+    Returns:
+        The slot.
+    """
+    return SharedModuleData(values)
+
+
 def parse_module_data(
     models: Registry[type[BaseModel]], data: object
 ) -> dict[str, BaseModel]:

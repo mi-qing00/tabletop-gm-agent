@@ -17,12 +17,16 @@ from tabletop_gm.modules.knowledge.model import (
     KnowledgeState,
     StandaloneFact,
     knowledge_of,
+    knowledge_state,
     knows_rule,
+    next_handle,
     rules_by_ref,
 )
 
 REVEALED = "knowledge.revealed"
 """The type of event a reveal records: `ref` and who learned it, `to`."""
+HANDLE_ASSIGNED = "knowledge.handle_assigned"
+"""The type of event recording a new handle: `to`, `entity`, `handle`."""
 
 
 class RevealParams(BaseModel):
@@ -124,4 +128,88 @@ class Reveal(Effect[RevealParams]):
             changed = fields.model_copy(update={"disclose": disclose})
         return Applied(
             changed=(entity.with_module_data(NAME, changed),), result=result
+        )
+
+
+class AssignHandleParams(BaseModel):
+    """Parameters of `assign_handle`.
+
+    Attributes:
+        to: The character who perceives.
+        entity: What it perceives for the first time.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    to: EntityRef
+    entity: EntityRef
+
+
+class AssignHandle(Effect[AssignHandleParams]):
+    """Gives a character its handle for an entity it first perceives.
+
+    Design: agents never see author ids; each character refers to others
+    by a handle that never changes (ADR 0037).
+    """
+
+    Params = AssignHandleParams
+    event = HANDLE_ASSIGNED
+
+    def validate(
+        self, ctx: EffectContext, params: AssignHandleParams
+    ) -> Refusal | None:
+        """Refuses unknown entities, nounless ones and second handles.
+
+        Args:
+            ctx: The command context.
+            params: Validated parameters.
+
+        Returns:
+            `no_noun`, `already_handled`, a lookup refusal, or None.
+        """
+        viewer = lookup(ctx, params.to)
+        if isinstance(viewer, Refusal):
+            return viewer
+        seen = lookup(ctx, params.entity)
+        if isinstance(seen, Refusal):
+            return seen
+        if seen.noun is None:
+            return Refusal(
+                reason="no_noun", message=f"{seen.name} has no noun"
+            )
+        held = knowledge_state(ctx.state).handles_of(params.to)
+        if params.entity in held:
+            return Refusal(
+                reason="already_handled",
+                message=f"{viewer.name} already calls it "
+                f"'{held[params.entity]}'",
+            )
+        return None
+
+    def apply(self, ctx: EffectContext, params: AssignHandleParams) -> Applied:
+        """Adds the handle to knowledge's state.
+
+        Args:
+            ctx: The command context.
+            params: Validated parameters.
+
+        Returns:
+            Knowledge's changed state.
+        """
+        handle = next_handle(
+            ctx.state, params.to, ctx.state.get(params.entity)
+        )
+        state = knowledge_state(ctx.state)
+        return Applied(
+            module_data={
+                NAME: state.with_handle(params.to, params.entity, handle)
+            },
+            result=EffectResult(
+                effect=self.name,
+                data={
+                    "to": params.to,
+                    "entity": params.entity,
+                    "handle": handle,
+                },
+            ),
         )

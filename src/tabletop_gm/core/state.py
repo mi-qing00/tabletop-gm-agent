@@ -4,6 +4,7 @@ from functools import partial
 from typing import Annotated, Any
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -14,9 +15,11 @@ from pydantic import (
 from tabletop_gm.core.entity import LOCATION, Entity
 from tabletop_gm.core.module_data import (
     STATE_FIELDS,
+    SharedModuleData,
     data_of,
     dump_module_data,
     parse_module_data,
+    shared_module_data,
 )
 from tabletop_gm.core.turns import TurnOrder
 
@@ -30,11 +33,12 @@ class DifferentLocations(ValueError):
 
 
 # Design: the state's slot of module data, keyed by module name (ADR 0038
-# amendment). A plain dict, as `entities` is: the state is a working copy
-# that the transaction deep-copies, and each module's model is frozen.
+# amendment). Mutable, as `entities` is: the state is a working copy that
+# the transaction deep-copies, sharing each module's frozen model.
 StateModuleData = Annotated[
     dict[str, BaseModel],
     BeforeValidator(partial(parse_module_data, STATE_FIELDS)),
+    AfterValidator(shared_module_data),
     PlainSerializer(dump_module_data, return_type=dict[str, Any]),
 ]
 
@@ -60,7 +64,7 @@ class GameState(BaseModel):
     commands_executed: int = 0
     entities: dict[str, Entity] = Field(default_factory=dict[str, Entity])
     turn_order: TurnOrder | None = None
-    module_data: StateModuleData = Field(default_factory=dict[str, BaseModel])
+    module_data: StateModuleData = Field(default_factory=SharedModuleData)
 
     def data_of[M: BaseModel](self, module: str, model: type[M]) -> M:
         """Returns one module's state.

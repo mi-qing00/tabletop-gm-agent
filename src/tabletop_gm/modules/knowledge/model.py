@@ -174,16 +174,69 @@ class KnowledgeFields(BaseModel):
         return self
 
 
+def _freeze_handles(
+    handles: Mapping[str, Mapping[str, str]],
+) -> Mapping[str, Mapping[str, str]]:
+    return freeze({viewer: freeze(own) for viewer, own in handles.items()})
+
+
+def _dump_handles(
+    handles: Mapping[str, Mapping[str, str]],
+) -> dict[str, dict[str, str]]:
+    return {viewer: dict(own) for viewer, own in handles.items()}
+
+
+Handles = Annotated[
+    Mapping[str, Mapping[str, str]],
+    AfterValidator(_freeze_handles),
+    PlainSerializer(_dump_handles, return_type=dict[str, dict[str, str]]),
+]
+"""Character to (entity to handle), each in order of first perception."""
+
+
+def _no_handles() -> Mapping[str, Mapping[str, str]]:
+    return freeze({})
+
+
 class KnowledgeState(BaseModel):
     """Knowledge's part of the game state.
 
     Attributes:
         facts: The world's standalone facts.
+        handles: How each character refers to what it has perceived;
+            assigned once and never changed (ADR 0037).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     facts: tuple[StandaloneFact, ...] = ()
+    handles: Handles = Field(default_factory=_no_handles)
+
+    def handles_of(self, viewer: str) -> Mapping[str, str]:
+        """Returns one character's handles.
+
+        Args:
+            viewer: The character.
+
+        Returns:
+            Entity id to handle, in order of first perception.
+        """
+        return self.handles.get(viewer, freeze({}))
+
+    def with_handle(self, viewer: str, entity: str, handle: str) -> Self:
+        """Returns a copy where a character has one more handle.
+
+        Args:
+            viewer: The character.
+            entity: What it perceived.
+            handle: What it calls it.
+
+        Returns:
+            The changed copy; this state is unchanged.
+        """
+        own = {**self.handles_of(viewer), entity: handle}
+        handles = _freeze_handles({**self.handles, viewer: own})
+        return self.model_copy(update={"handles": handles})
 
 
 def knowledge_of(entity: Entity) -> KnowledgeFields:
@@ -284,3 +337,45 @@ def knows_rule(actor: str, owner: str | None, rule: KnowledgeRule) -> bool:
         True if the actor is the entity it is on, or is in `known_by`.
     """
     return actor == owner or actor in rule.known_by
+
+
+def knowledge_state(state: GameState) -> KnowledgeState:
+    """Returns knowledge's part of the game state.
+
+    Args:
+        state: The game state.
+
+    Returns:
+        Its standalone facts and handles.
+    """
+    return state.data_of(NAME, KnowledgeState)
+
+
+def next_handle(state: GameState, viewer: str, entity: Entity) -> str:
+    """Returns the handle a character gives an entity it first perceives.
+
+    The noun, numbered when repeated: numbered from 1 when the state holds
+    another entity with the same noun, so two goblins are `goblin_1` and
+    `goblin_2` in order of first perception, and a lone trader is
+    `trader` (ADR 0037). A later arrival with a noun already used
+    continues the numbering.
+
+    Args:
+        state: The game state.
+        viewer: The character.
+        entity: What it perceives; it has a noun.
+
+    Returns:
+        The handle.
+    """
+    noun = entity.noun or entity.type.value
+    held = knowledge_state(state).handles_of(viewer)
+    same = [e for e in held if state.get(e).noun == noun]
+    others = [
+        e
+        for e in state.entities.values()
+        if e.noun == noun and e.id not in (entity.id, viewer)
+    ]
+    if not same and not others:
+        return noun
+    return f"{noun}_{len(same) + 1}"
