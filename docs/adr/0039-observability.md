@@ -64,7 +64,8 @@ live stream and the React console.
 ## Amendment (2026-12-07): trace files hold the console's frames (ADR 0040)
 
 - A **trace file is the stream of frames** the live console receives, one per line, in
-  `saves/<session>/trace.jsonl`; its first line is the `hello` frame, with the protocol version.
+  `sessions/<session id>/trace.jsonl`; its first line is the `hello` frame, with the protocol
+  version.
   Runs keep their OpenTelemetry shape inside `run` frames. One writer, one file.
 - The observer has two methods, `run` and `emit`; its frame models live in `observe/protocol.py`.
 - LangSmith run ids are `uuid5(session UUID, our id)`, so every run's URL is known without a

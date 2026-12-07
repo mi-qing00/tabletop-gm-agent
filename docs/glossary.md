@@ -202,6 +202,6 @@ accepted ADRs written earlier still use them.
 | **see as** | The world from one character's perspective: what `perceive`, `known_facts` and `self_knowledge` return for it | `see_as` frame | sight |
 | **frame** | One JSON object between the console's server and browser, in the envelope `{type, seq, message_id?, payload}` | `observe/protocol.py` | message, event |
 | **snapshot** | The full game state carried by one `command_result` frame | | save |
-| **trace file** | A session's frames, one per line, opened by the console as a recording | `saves/<session>/trace.jsonl` | event log, call log |
+| **trace file** | A session's frames, one per line, opened by the console as a recording | `sessions/<session id>/trace.jsonl` | event log, call log |
 | **recording** | A trace file opened in the console, read-only; shows what happened, not a re-run | | replay |
 | **scrub** | Moving the console's cursor through a session's frames | | replay |

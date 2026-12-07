@@ -3,6 +3,7 @@
 - Status: proposed
 - Date: 2026-12-07
 - Amends: ADR 0006 (a second sanctioned file for the clock), ADR 0039 (what a trace file holds)
+- Relies on: ADR 0032 amendment (when a player's turn ends)
 
 ## Context
 
@@ -41,12 +42,16 @@ numbers in an accent colour.
 - **FastAPI and uvicorn** in `src/tabletop_gm/server/`, a top layer beside `pipeline`; import-linter
   checks that nothing imports it. It serves the built console and one WebSocket.
 - It binds to `127.0.0.1` only and runs **one session per process**: either a live game, or a
-  recording opened read-only (`--open saves/<session>/trace.jsonl`).
+  recording opened read-only (`--open sessions/<session id>/trace.jsonl`).
 - A live session starts with `Engine.begin(state)` on the freshly loaded world (ADR 0037), whose
   result is sent like any other command result.
 - **The loop runs once per message.** A player message calls one pipeline function, which runs the
-  turn loop with a player controller that returns that input once and then `None`. The loop
-  therefore stops when the player must act again. The server runs it with `asyncio.to_thread`,
+  turn loop with a player controller that answers with that input's commands and then has
+  nothing more. What that means is the mode's `player_turn` (ADR 0032 amendment): with
+  `per_message` (freeform) the player's turn ends and triggered characters react; with
+  `until_spent` (combat) the controller answers **waiting** and the turn stays open. Either way
+  the loop **returns when the player must act again**, because the turn ended and came back
+  round, or because the controller is waiting. The server runs it with `asyncio.to_thread`,
   because model calls take seconds; frames reach the socket as they happen.
 - The server keeps the session's frames in memory and **re-sends them all on connect**, so a
   browser refresh loses nothing.
@@ -73,10 +78,10 @@ payload}`; `seq` orders frames within a session. The full list, fields and order
 
 ### Recordings
 
-**A trace file is the stream of frames**, one per line, in `saves/<session>/trace.jsonl`, beside
-the event log and the call log. Its first line is the `hello` frame, which records the protocol
-version, the session id, the content and prompt versions and the git commit. Runs keep their
-OpenTelemetry shape inside `run` frames.
+**A trace file is the stream of frames**, one per line, in `sessions/<session id>/trace.jsonl`,
+beside the event log and the call log. Its first line is the `hello` frame, which records the
+protocol version, the session id, the content and prompt versions and the git commit. Runs keep
+their OpenTelemetry shape inside `run` frames.
 
 Opening a recording sends its frames exactly as a live session would. A recording shows **what
 happened**, even after the code has changed. Re-running a session from its inputs (ADR 0036)
@@ -85,7 +90,7 @@ stays a regression-test tool, not a console feature.
 ### Session ids and LangSmith links
 
 - Each session gets a **random UUID at start**. It is the session id everywhere: the envelope,
-  the `saves/` folder name and the `hello` frame.
+  the `sessions/` folder name and the `hello` frame.
 - **We choose LangSmith run ids:** `uuid5(session UUID, our id)` for every run the observer opens
   (a message, a workflow, an agent call, a command). At session start the server asks the SDK once
   for the project's URL prefix; each `run` frame then carries `langsmith_url` = prefix + run id.
