@@ -233,10 +233,13 @@ class Registered(_Spec):
         cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
         """Describes the YAML form, which only the registered type knows."""
+        # Design: its key is never a built-in one, so a built-in
+        # requirement matches exactly one member of the union's `oneOf`.
         return {
             "type": "object",
             "minProperties": 1,
             "maxProperties": 1,
+            "propertyNames": {"not": {"enum": sorted((*_TYPES, _NOT))}},
             "description": "A requirement type added by a module.",
         }
 

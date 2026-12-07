@@ -158,10 +158,15 @@ class Difficulty(_Body):
     Attributes:
         opposed: When the check is made against a target.
         unopposed: When it is made against the situation.
+        inspect: When content names the difficulty as a `difficulty`
+            label, as an inspect rule does; the label is the input
+            `difficulty` (ADR 0037 amendment). None if the ruleset has
+            no such checks.
     """
 
     opposed: Formula
     unopposed: Formula
+    inspect: Formula | None = None
 
 
 @dataclass(frozen=True)

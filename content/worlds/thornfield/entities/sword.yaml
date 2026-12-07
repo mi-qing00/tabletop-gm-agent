@@ -3,7 +3,9 @@ type: item
 name: a plain sword
 noun: sword
 attributes: {price: 10, damage: "1d8", finesse: false}
-notes: ["Old but sharp; Odo wants ten coins for it."]
-# Its price becomes known when someone who knows it tells it (ADR 0037).
+# What can be learned about the sword (ADR 0037). Odo knows its price and
+# tells it when asked.
+facts:
+  - {id: look, text: "an old but sharp sword", reveal: sight}
 disclose:
   price: {reveal: told, known_by: [npc.odo]}

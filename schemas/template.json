@@ -764,6 +764,19 @@
       "description": "A requirement type added by a module.",
       "maxProperties": 1,
       "minProperties": 1,
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "actor_has",
+            "actor_is",
+            "all",
+            "any",
+            "attribute",
+            "has_tag",
+            "not"
+          ]
+        }
+      },
       "type": "object"
     },
     "Tag": {

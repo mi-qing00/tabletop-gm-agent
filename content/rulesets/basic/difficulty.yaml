@@ -15,3 +15,9 @@ opposed:
 unopposed:
   - const: 15
   - table: {set: circumstance, key: {input: circumstance}}
+
+# Against a difficulty label content gives, such as an inspect rule's:
+# 10 + the label's modifier (easy 10, moderate 15, hard 20, very hard 25).
+inspect:
+  - const: 10
+  - table: {set: difficulty, key: {input: difficulty}}

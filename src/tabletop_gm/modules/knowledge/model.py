@@ -6,11 +6,13 @@ its manifest and written flat in entity files (ADR 0038 amendment).
 """
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Annotated, Any, Literal, Self, cast
 
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     PlainSerializer,
@@ -74,7 +76,8 @@ class Fact(BaseModel):
             their own references with nothing rewritten.
         text: The truth itself, as narration may use it.
         reveal: How it becomes known.
-        known_by: The characters who know it; authors may seed it.
+        known_by: Other characters who know it; authors may seed it. The
+            entity it is on always knows it (ADR 0037 amendment).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -90,13 +93,21 @@ class StandaloneFact(Fact):
 
     Attributes:
         id: Its reference, which no entity or other fact may have.
+        source: The file it was loaded from, for lint messages; never
+            serialised, so a snapshot does not carry it.
     """
 
     id: str = Field(pattern=_STANDALONE_ID)
+    source: Path | None = Field(default=None, exclude=True)
+
+
+NAME_FIELD = "name"
+"""The one entity field that may be disclosed besides its attributes: until
+it is known, an entity is referred to by its noun (ADR 0037 amendment)."""
 
 
 class Disclosure(BaseModel):
-    """An attribute that can become known, such as a price.
+    """An attribute that can become known, such as a price, or the name.
 
     Knowing it means knowing its current value. Written as the bare rule
     (`price: told`) or in full (`price: {reveal: told, known_by: [...]}`).
@@ -111,20 +122,25 @@ class Disclosure(BaseModel):
     reveal: Reveal
     known_by: KnownBy = ()
 
-    @model_validator(mode="before")
-    @classmethod
-    def _bare_rule(cls, data: Any) -> Any:
-        # Any: raw YAML. A word or an `inspect` mapping is the rule alone.
-        if isinstance(data, str):
-            return {"reveal": data}
-        if isinstance(data, dict):
-            fields = cast(dict[str, Any], data)
-            return {"reveal": fields} if "inspect" in fields else fields
-        return data
 
+def _bare_rule(data: Any) -> Any:
+    # Any: raw YAML. A word or an `inspect` mapping is the rule alone.
+    if isinstance(data, str):
+        return {"reveal": data}
+    if isinstance(data, dict):
+        fields = cast(dict[str, Any], data)
+        return {"reveal": fields} if "inspect" in fields else fields
+    return data
+
+
+# Design: the schema shows both spellings, so editors accept `price: told`.
+DisclosureEntry = Annotated[
+    Disclosure,
+    BeforeValidator(_bare_rule, json_schema_input_type=Reveal | Disclosure),
+]
 
 Disclosures = Annotated[
-    Mapping[str, Disclosure],
+    Mapping[str, DisclosureEntry],
     AfterValidator(freeze),
     PlainSerializer(dict, return_type=dict[str, Disclosure]),
 ]
@@ -226,3 +242,45 @@ def facts_by_ref(state: GameState) -> dict[str, Fact]:
     for fact in state.data_of(NAME, KnowledgeState).facts:
         found[fact.id] = fact
     return found
+
+
+KnowledgeRule = Fact | Disclosure
+"""A fact or a disclosed attribute: what a reference names."""
+
+
+def rules_by_ref(
+    state: GameState,
+) -> dict[str, tuple[str | None, KnowledgeRule]]:
+    """Returns every fact and disclosed attribute, with the entity it is on.
+
+    Args:
+        state: The game state.
+
+    Returns:
+        Reference to (the entity's id, or None if standalone; the fact or
+        disclosure).
+    """
+    found: dict[str, tuple[str | None, KnowledgeRule]] = {}
+    for entity in state.entities.values():
+        fields = knowledge_of(entity)
+        for fact in fields.facts:
+            found[fact_ref(entity.id, fact.id)] = (entity.id, fact)
+        for attribute, disclosure in fields.disclose.items():
+            found[fact_ref(entity.id, attribute)] = (entity.id, disclosure)
+    for fact in state.data_of(NAME, KnowledgeState).facts:
+        found[fact.id] = (None, fact)
+    return found
+
+
+def knows_rule(actor: str, owner: str | None, rule: KnowledgeRule) -> bool:
+    """Returns whether a character knows one fact or disclosed attribute.
+
+    Args:
+        actor: The character.
+        owner: The entity the rule is on; None for a standalone fact.
+        rule: The fact or disclosure.
+
+    Returns:
+        True if the actor is the entity it is on, or is in `known_by`.
+    """
+    return actor == owner or actor in rule.known_by

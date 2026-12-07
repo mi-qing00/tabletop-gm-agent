@@ -7,13 +7,14 @@ menu: [talk, refuse]
 reacts_to: {addressed: agent}
 attributes: {hp: 8, max_hp: 8, ac: 10, str: 9, dex: 11, con: 10, int: 12, wis: 13, cha: 14, level: 1, coins: 0, attitude: friendly}
 tags: [{name: protected}]
-notes:
-  - "A wiry trader in a patched green coat. Sells what he has; never gives it away."
 inventory: [item.sword]
-# What can be learned about Odo, and how (ADR 0037). He knows it all.
+# What can be learned about Odo, and how (ADR 0037). He knows all of it,
+# as every entity knows its own facts; his name is known once he tells it.
+disclose:
+  name: told
 facts:
-  - {id: look, text: "a wiry trader in a patched green coat", reveal: sight, known_by: [npc.odo]}
-  - {id: stall, text: "a sword lies across his stall", reveal: sight, known_by: [npc.odo]}
-  - {id: name, text: "his name is Odo", reveal: told, known_by: [npc.odo]}
-  - {id: raids, text: "he sold the goblins a map of the village", reveal: never, known_by: [npc.odo]}
-  - {id: lair, text: "the goblins nest in the cave east of the gate", reveal: told, known_by: [npc.odo]}
+  - {id: look, text: "a wiry trader in a patched green coat", reveal: sight}
+  - {id: stall, text: "a sword lies across his stall", reveal: sight}
+  - {id: manner, text: "he sells what he has and never gives it away", reveal: told}
+  - {id: raids, text: "he sold the goblins a map of the village", reveal: never}
+  - {id: lair, text: "the goblins nest in the cave east of the gate", reveal: told}

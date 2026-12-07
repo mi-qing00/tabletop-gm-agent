@@ -220,8 +220,40 @@
     }
   },
   "additionalProperties": false,
-  "description": "difficulty.yaml: the difficulty formulas of a check.\n\nAttributes:\n    opposed: When the check is made against a target.\n    unopposed: When it is made against the situation.",
+  "description": "difficulty.yaml: the difficulty formulas of a check.\n\nAttributes:\n    opposed: When the check is made against a target.\n    unopposed: When it is made against the situation.\n    inspect: When content names the difficulty as a `difficulty`\n        label, as an inspect rule does; the label is the input\n        `difficulty` (ADR 0037 amendment). None if the ruleset has\n        no such checks.",
   "properties": {
+    "inspect": {
+      "anyOf": [
+        {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Const"
+              },
+              {
+                "$ref": "#/$defs/AbilityMod"
+              },
+              {
+                "$ref": "#/$defs/SkillBonus"
+              },
+              {
+                "$ref": "#/$defs/Proficiency"
+              },
+              {
+                "$ref": "#/$defs/Table"
+              }
+            ]
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Inspect"
+    },
     "opposed": {
       "items": {
         "oneOf": [

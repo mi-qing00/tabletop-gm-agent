@@ -2,6 +2,8 @@ id: tpl.pillar
 type: feature
 name: a rock pillar
 noun: pillar
-notes: ["A thick column of wet stone."]
 size: [10, 10]
 blocks: {movement: true, sight: true}
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "a thick column of wet stone", reveal: sight}

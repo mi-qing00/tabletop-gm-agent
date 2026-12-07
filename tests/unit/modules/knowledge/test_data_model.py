@@ -14,6 +14,8 @@ from tabletop_gm.modules.knowledge.model import (
     KnowledgeFields,
     facts_by_ref,
     knowledge_of,
+    knows_rule,
+    rules_by_ref,
 )
 from tabletop_gm.ruleset.content import (
     ContentError,
@@ -22,8 +24,10 @@ from tabletop_gm.ruleset.content import (
     load_world,
     route_module_fields,
 )
+from tabletop_gm.ruleset.formula import Bindings, evaluate
 from tabletop_gm.ruleset.lint import problems_in
 from tabletop_gm.ruleset.manifest import declared_keys
+from tabletop_gm.ruleset.translate import Translator
 from tests.conftest import ROOT
 from tests.unit.ruleset.helpers import character, ruleset, world
 
@@ -254,38 +258,75 @@ def test_a_standalone_fact_with_an_entitys_ref_fails_lint(thornfield):
     problems = problems_in(basic, loaded)
 
     assert problems == [
-        f"{thornfield}/entities/odo.yaml: standalone fact 'npc.odo.look' "
-        "has a reference this file already uses"
+        f"{thornfield}/facts/clues.yaml: standalone fact 'npc.odo.look' has "
+        f"the reference of something in {thornfield}/entities/odo.yaml"
     ]
 
 
 def test_the_shipped_world_has_odos_facts_and_the_swords_price():
     state = initial_state(load_world(THORNFIELD))
-    odo_facts = knowledge_of(state.get("npc.odo")).facts
+    odo = knowledge_of(state.get("npc.odo"))
     sword = knowledge_of(state.get("item.sword"))
 
     assert state.get("npc.odo").noun == "trader"
-    assert [f.id for f in odo_facts] == [
+    assert [f.id for f in odo.facts] == [
         "look",
         "stall",
-        "name",
+        "manner",
         "raids",
         "lair",
     ]
-    assert all(f.known_by == ("npc.odo",) for f in odo_facts)
+    assert odo.disclose["name"] == Disclosure(reveal="told")
     assert sword.disclose["price"] == Disclosure(
         reveal="told", known_by=("npc.odo",)
     )
 
 
-def test_the_difficulty_labels_give_dc_10_to_25():
-    basic = load_ruleset(ROOT / "content/rulesets/basic")
-
-    labels = basic.labels["difficulty"].labels
-
-    assert {n: d.modifier for n, d in labels.items()} == {
-        "easy": 10,
-        "moderate": 15,
-        "hard": 20,
-        "very_hard": 25,
+def test_odo_knows_his_own_facts_and_the_traveler_none_of_them():
+    state = initial_state(load_world(THORNFIELD))
+    odos = {
+        ref: rule
+        for ref, (owner, rule) in rules_by_ref(state).items()
+        if owner == "npc.odo"
     }
+
+    assert all(not rule.known_by for rule in odos.values())
+    assert all(knows_rule("npc.odo", "npc.odo", r) for r in odos.values())
+    assert not any(
+        knows_rule("pc.traveler", "npc.odo", r) for r in odos.values()
+    )
+
+
+def test_the_sword_and_odo_keep_nothing_learnable_in_notes():
+    state = initial_state(load_world(THORNFIELD))
+
+    assert state.get("npc.odo").notes == ()
+    assert state.get("item.sword").notes == ()
+
+
+def test_listing_the_entity_itself_in_known_by_fails_lint():
+    [problem] = lint(odo(facts=[{**LOOK, "known_by": ["npc.odo"]}]))
+
+    assert problem == (
+        "npc.odo.yaml: 'npc.odo.look' lists 'npc.odo' in known_by; an "
+        "entity knows its own facts already"
+    )
+
+
+def test_a_disclosed_name_is_not_a_missing_attribute():
+    assert lint(odo(disclose={"name": "told"})) == []
+
+
+def test_an_inspect_dc_for_hard_is_20():
+    basic = load_ruleset(ROOT / "content/rulesets/basic")
+    assert basic.difficulty is not None and basic.difficulty.inspect
+    actor = initial_state(load_world(THORNFIELD)).get("pc.traveler")
+
+    total = evaluate(
+        basic.difficulty.inspect,
+        Bindings(actor=actor, inputs={"difficulty": "hard"}),
+        basic,
+        Translator(basic),
+    )
+
+    assert total.value == 20

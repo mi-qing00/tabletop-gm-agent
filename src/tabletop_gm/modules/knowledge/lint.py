@@ -10,6 +10,7 @@ from pathlib import Path
 from tabletop_gm.core.entity import Entity, EntityType
 from tabletop_gm.modules.knowledge.model import (
     NAME,
+    NAME_FIELD,
     Disclosure,
     Fact,
     InspectRule,
@@ -71,8 +72,8 @@ def check_fact_ids(ruleset: Ruleset, world: World) -> list[str]:
     state = world.module_state.get(NAME)
     standalone = state.facts if isinstance(state, KnowledgeState) else ()
     found += [
-        f"{taken[fact.id]}: standalone fact '{fact.id}' has a reference "
-        "this file already uses"
+        f"{fact.source or 'facts/'}: standalone fact '{fact.id}' has the "
+        f"reference of something in {taken[fact.id]}"
         for fact in standalone
         if fact.id in taken
     ]
@@ -80,31 +81,43 @@ def check_fact_ids(ruleset: Ruleset, world: World) -> list[str]:
 
 
 def check_known_by(ruleset: Ruleset, world: World) -> list[str]:
-    """`known_by` names characters of the world.
+    """`known_by` names other characters of the world.
+
+    The entity a fact is on knows it already, so `known_by` never lists
+    it (ADR 0037 amendment).
 
     Args:
         ruleset: Unused.
         world: The world.
 
     Returns:
-        One line per name that is no character, naming the file.
+        One line per name that is no character or is the entity itself,
+        naming the file.
     """
     characters = {
         e.entity.id
         for e in world.entities
         if e.entity.type == EntityType.CHARACTER
     }
-    return [
-        f"{path}: '{ref}' is known by '{who}', which is no character"
-        for entity, path in _authored(world)
-        for ref, rule in _rules(entity)
-        for who in rule.known_by
-        if who not in characters
-    ]
+    found: list[str] = []
+    for entity, path in _authored(world):
+        for ref, rule in _rules(entity):
+            for who in rule.known_by:
+                if who == entity.id:
+                    found.append(
+                        f"{path}: '{ref}' lists '{who}' in known_by; an "
+                        "entity knows its own facts already"
+                    )
+                elif who not in characters:
+                    found.append(
+                        f"{path}: '{ref}' is known by '{who}', which is no "
+                        "character"
+                    )
+    return found
 
 
 def check_disclosed_attributes(ruleset: Ruleset, world: World) -> list[str]:
-    """`disclose` names attributes the entity has.
+    """`disclose` names attributes the entity has, or its name.
 
     Args:
         ruleset: Unused.
@@ -117,7 +130,7 @@ def check_disclosed_attributes(ruleset: Ruleset, world: World) -> list[str]:
         f"{path}: discloses '{attribute}', which '{entity.id}' does not have"
         for entity, path in _authored(world)
         for attribute in knowledge_of(entity).disclose
-        if attribute not in entity.attributes
+        if attribute not in entity.attributes and attribute != NAME_FIELD
     ]
 
 

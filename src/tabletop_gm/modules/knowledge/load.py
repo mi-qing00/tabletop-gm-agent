@@ -38,5 +38,5 @@ def load_state(world: Path) -> KnowledgeState:
                     f"{seen[fact.id]}"
                 )
             seen[fact.id] = path
-            facts.append(fact)
+            facts.append(fact.model_copy(update={"source": path}))
     return KnowledgeState(facts=tuple(facts))
