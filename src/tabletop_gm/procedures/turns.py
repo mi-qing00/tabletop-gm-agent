@@ -11,7 +11,7 @@ from tabletop_gm.core.events import Event
 from tabletop_gm.core.turns import Reaction, TurnOrder, Used
 from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET
 from tabletop_gm.effects.context import EffectContext
-from tabletop_gm.effects.interpreter import EFFECT_PREFIX, RESOLUTION
+from tabletop_gm.effects.interpreter import RESOLUTION, effect_named_by
 from tabletop_gm.procedures.base import PROCEDURES
 from tabletop_gm.procedures.initiative import roll_initiative
 from tabletop_gm.procedures.participation import (
@@ -45,9 +45,9 @@ TURNED_HOSTILE = "combat.turned_hostile"
 
 
 def _is_harmful_event(event: Event) -> bool:
-    if event.type.startswith(EFFECT_PREFIX):
-        name = event.type.removeprefix(EFFECT_PREFIX)
-        return name in EFFECTS and HARMFUL in EFFECTS.get(name).categories
+    name = effect_named_by(event.type)
+    if name is not None:
+        return HARMFUL in EFFECTS.get(name).categories
     if event.type == RESOLUTION:
         name = str(event.data.get("procedure", ""))
         return name in PROCEDURES and HARMFUL in PROCEDURES.get(name).categories

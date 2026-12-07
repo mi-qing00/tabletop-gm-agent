@@ -4,6 +4,9 @@ The module owns its data (ADR 0038 amendment): `facts` and `disclose` on
 entities, and the world's standalone facts in the game state.
 """
 
+from tabletop_gm.effects.base import effect
+from tabletop_gm.effects.hooks import AFTER_COMMAND, Hook
+from tabletop_gm.modules.knowledge.effects import Reveal
 from tabletop_gm.modules.knowledge.lint import (
     check_disclosed_attributes,
     check_fact_ids,
@@ -16,6 +19,7 @@ from tabletop_gm.modules.knowledge.model import (
     KnowledgeFields,
     KnowledgeState,
 )
+from tabletop_gm.modules.knowledge.sight import REVEAL, reveal_sight
 from tabletop_gm.ruleset.lint_registry import LINT_RULES, module_rule
 from tabletop_gm.ruleset.manifest import Module
 
@@ -28,8 +32,14 @@ LINT = {
 """Knowledge's lint rules, by registered name."""
 
 
+SIGHT_HOOK = "knowledge.sight"
+"""The after_command hook that reveals what characters see."""
+
+
 def register() -> None:
-    """Adds knowledge's lint rules to the lint registry."""
+    """Adds knowledge's effect, sight hook and lint rules."""
+    effect(REVEAL)(Reveal)
+    AFTER_COMMAND.add(SIGHT_HOOK, Hook(module=NAME, run=reveal_sight))
     for name, rule in LINT.items():
         LINT_RULES.add(name, module_rule(NAME, rule))
 

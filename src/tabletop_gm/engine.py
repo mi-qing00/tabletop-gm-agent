@@ -188,6 +188,31 @@ class Engine:
             except BadTree as error:
                 raise ValueError(f"{loaded.path}: {error}") from None
 
+    def begin(self, state: GameState, dice: Dice) -> CommandResult:
+        """Runs the modules' after_command hooks once on a loaded world.
+
+        Design: what modules work out after each command must also hold
+        before the first one, such as what each character sees on arrival
+        (ADR 0037, ADR 0038). Bookkeeping, not a command: its events have
+        no command id.
+
+        Args:
+            state: The world's initial state; never changed.
+            dice: The dice, though no hook rolls them today.
+
+        Returns:
+            The new state and the hooks' events.
+        """
+        tx = CommandTransaction(state, dice, self.versions, is_command=False)
+        ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
+        run_after_command(ctx)
+        committed = tx.commit()
+        return CommandResult(
+            state=committed.state,
+            events=committed.events,
+            turn=self.whose_turn(committed.state),
+        )
+
     def whose_turn(self, state: GameState) -> TurnView | None:
         """Returns who acts now, in which mode, with what budget left.
 

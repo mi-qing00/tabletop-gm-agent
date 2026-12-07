@@ -54,12 +54,17 @@ class Applied(BaseModel):
 
     Attributes:
         changed: Changed copies of entities, for the interpreter to swap in.
+        module_data: Changed copies of module state, by module name, for
+            the interpreter to swap in (ADR 0038 amendment).
         result: The record narrators and checkers read.
     """
 
     model_config = ConfigDict(frozen=True)
 
     changed: tuple[Entity, ...] = ()
+    module_data: dict[str, BaseModel] = Field(
+        default_factory=dict[str, BaseModel]
+    )
     result: EffectResult
 
 
@@ -69,11 +74,15 @@ class Effect[P: BaseModel]:
     Attributes:
         name: The registered name.
         categories: Labels such as "harmful", read by policy checks.
+        event: The type of event it records; None for `effect.<name>`.
+            A module's effect may name its own, such as
+            `knowledge.revealed` (ADR 0037).
         Params: The model its parameters are validated against.
     """
 
     name: ClassVar[str]
     categories: ClassVar[frozenset[str]] = frozenset()
+    event: ClassVar[str | None] = None
     Params: type[P]
 
     def validate(self, ctx: EffectContext, params: P) -> Refusal | None:

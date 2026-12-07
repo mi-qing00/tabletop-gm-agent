@@ -3,7 +3,8 @@
 Design: a module may need to react to whatever a command changed, such as
 revealing what a character now sees. The engine cannot import modules
 (ADR 0038), so it runs whatever is registered here, inside the command's
-transaction, for the modules its ruleset lists (ADR 0005).
+transaction, for the modules its ruleset lists (ADR 0005). `Engine.begin`
+runs them once more on a freshly loaded world.
 """
 
 from collections.abc import Callable

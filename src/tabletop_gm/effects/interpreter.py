@@ -137,10 +137,37 @@ def resolutions_from(events: list[Event]) -> list[Resolution]:
     return resolutions
 
 
+def event_type_of(effect: str) -> str:
+    """Returns the type of event an effect records.
+
+    Args:
+        effect: The effect's registered name.
+
+    Returns:
+        Its own `event` if it names one, else `effect.<name>`.
+    """
+    own = EFFECTS.get(effect).event if effect in EFFECTS else None
+    return own or f"{EFFECT_PREFIX}{effect}"
+
+
+def effect_named_by(event_type: str) -> str | None:
+    """Returns the effect that records events of a type, if any.
+
+    Args:
+        event_type: An event's type.
+
+    Returns:
+        The effect's name, or None if no effect records this type.
+    """
+    for name in EFFECTS.names():
+        if event_type_of(name) == event_type:
+            return name
+    return None
+
+
 def _effect_result(event: Event) -> EffectResult:
-    return EffectResult(
-        effect=event.type.removeprefix(EFFECT_PREFIX), data=event.data
-    )
+    name = effect_named_by(event.type) or event.type
+    return EffectResult(effect=name, data=event.data)
 
 
 def _run(tree: Node, ctx: EffectContext, cause: str | None) -> _Ran:
@@ -176,7 +203,7 @@ def _run_leaf(node: Leaf, ctx: EffectContext, cause: str | None) -> _Ran:
     applied = handler.apply(ctx, params)
     _swap_in(applied, ctx)
     event = ctx.record(
-        f"{EFFECT_PREFIX}{handler.name}", applied.result.data, cause
+        event_type_of(handler.name), applied.result.data, cause
     )
     return _Ran(
         results=[applied.result],
@@ -245,3 +272,5 @@ def _swap_in(applied: Applied, ctx: EffectContext) -> None:
     # command's working state (ADR 0014).
     for entity in applied.changed:
         ctx.state.replace(entity)
+    for module, value in applied.module_data.items():
+        ctx.state.replace_module_data(module, value)
