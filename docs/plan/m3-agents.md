@@ -3,8 +3,8 @@
 > **Draft, needs rework before use.** Written before ADR 0035's 2026-12-07 amendment and
 > ADR 0037. T3 (pre-checked menus) is dropped; T4's blocks must render from `perceive` and
 > `known_facts` with handles, in two renderings; the interpreter's briefing starts with the
-> player's words and the last narration; questions go to a GM aside. Do not implement until
-> rewritten after M2.6.
+> player's words and the last narration; questions go to a GM aside. Add the observer with
+> LangSmith and trace-file outputs (ADR 0039). Do not implement until rewritten after M2.6.
 
 Turn free text into engine commands, let triggered GM characters respond in character, and
 portray the result, through the role pipeline in ADR 0034, with prompts and briefings as in

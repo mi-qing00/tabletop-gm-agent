@@ -73,3 +73,14 @@ The pipeline maps them back to ids. Once a name is known, briefings show it besi
 - Discovery becomes play: asking, inspecting, reading.
 - Authors write facts with their content; lint checks reveal rules, ids and `known_by`.
 - Handles add one mapping step in the pipeline, and prevent the worst kind of spoiler.
+
+## Amendment (2026-12-07): authoring rules
+
+- **`notes` are author-only.** No agent, briefing or query reads them. Anything an agent may
+  ever learn is a fact or a disclosed attribute, so secrets have one home.
+- **Names are disclosed like attributes** (`disclose: {name: told}`). Until known, a character
+  is referred to by its noun.
+- **An entity knows its own facts and disclosed attributes.** `known_by` lists only other
+  characters who start out knowing something.
+- **Difficulty labels are additive modifiers** (easy 0, moderate +5, hard +10, very hard +15) on
+  a base of 10, keeping one meaning for `modifier` (ADR 0001 amendment).

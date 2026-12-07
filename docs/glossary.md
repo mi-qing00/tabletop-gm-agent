@@ -172,7 +172,8 @@ accepted ADRs written earlier still use them.
 | --- | --- | --- | --- |
 | **fact** | A descriptive truth with an id, text and a reveal rule; on an entity or standalone (a clue) | `facts:`, `content/worlds/<w>/facts/` | attribute |
 | **reveal rule** | How a fact becomes known: `sight`, `told`, `inspect`, `read`, `never` | `reveal:` | |
-| **disclosed attribute** | Engine data that can become known, such as a price | `disclose:` | fact |
+| **disclosed attribute** | Engine data that can become known, such as a price or a name | `disclose:` | fact |
+| **notes** | Author-only comments on an entity; never shown to any agent | `notes:` | fact |
 | **known by** | The characters who know a fact or disclosed attribute | `known_by:` | |
 | **fact ref** | How a fact or disclosed attribute is named everywhere: `<entity id>.<fact id>` (`npc.odo.look`, `item.sword.price`); a standalone fact's ref is its id | `fact_ref`, `facts_by_ref` | id |
 | **reveal** | The effect that makes a character know something | effect `reveal`, event `knowledge.revealed` | |
@@ -186,3 +187,12 @@ accepted ADRs written earlier still use them.
 | **manifest** | A module's name, `depends_on` and `register()`, in its `__init__.py` | `MODULE`, `ruleset.manifest.Module` | |
 | **after_command hook** | Module code the engine runs inside each command's transaction, after its tree | `effects.hooks.AFTER_COMMAND` | trigger |
 | **requirement type** | A kind of requirement a module adds to the union, written like the built-in ones | `register_requirement` | requirement |
+
+## Observability (ADR 0039)
+
+| Term | Meaning | In code | Not to be confused with |
+| --- | --- | --- | --- |
+| **trace** | The record of one player message: its workflow, agent calls and commands, nested with timings | | event log |
+| **run** | One node in a trace: `chain` (message, workflow), `llm` (agent call), `tool` (engine command) | | command |
+| **observer** | The interface the pipeline and agents report to; outputs to LangSmith, trace files and a live stream | `observe/` | |
+| **console** | The React app: game client plus inspector panels, live over a WebSocket (M4) | | LangSmith |
