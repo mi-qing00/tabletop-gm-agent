@@ -3,7 +3,7 @@ import pytest
 from tabletop_gm.core.space import path
 from tabletop_gm.effects.base import Applied
 from tabletop_gm.effects.damage import Damage
-from tabletop_gm.effects.pay import Pay
+from tabletop_gm.modules.trade.effects import Pay
 from tests.replay.golden import GOLDEN, SCENARIOS, first_difference, record
 
 GOLDEN_FILES = sorted(GOLDEN.glob("*.jsonl"))

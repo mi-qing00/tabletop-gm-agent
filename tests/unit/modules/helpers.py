@@ -15,7 +15,9 @@ class FakeModules:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.monkeypatch = monkeypatch
         self.registered: list[str] = []
-        monkeypatch.setattr(manifest, "_registered", set())
+        monkeypatch.setattr(
+            manifest, "_registered", set(manifest._registered)
+        )
 
     def add(self, name: str, *depends_on: str) -> Module:
         """Adds a module whose `register` notes that it ran."""

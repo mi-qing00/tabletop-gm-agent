@@ -30,22 +30,22 @@ tree: {type: sequence, steps: []}
 def test_a_module_listed_without_its_dependency_fails_naming_both(
     fake_modules,
 ):
-    fake_modules.add("knowledge")
-    fake_modules.add("trade", "knowledge")
+    fake_modules.add("lore")
+    fake_modules.add("barter", "lore")
 
-    with pytest.raises(ModuleError, match=r"'trade' depends on \['know"):
-        load_modules(["trade"])
+    with pytest.raises(ModuleError, match=r"'barter' depends on \['lore'\]"):
+        load_modules(["barter"])
     assert fake_modules.registered == []
 
 
 def test_a_module_and_its_dependency_both_register_once(fake_modules):
-    fake_modules.add("knowledge")
-    fake_modules.add("trade", "knowledge")
+    fake_modules.add("lore")
+    fake_modules.add("barter", "lore")
 
-    load_modules(["knowledge", "trade"])
-    load_modules(["trade", "knowledge"])
+    load_modules(["lore", "barter"])
+    load_modules(["barter", "lore"])
 
-    assert fake_modules.registered == ["knowledge", "trade"]
+    assert fake_modules.registered == ["lore", "barter"]
 
 
 def test_an_unknown_module_fails_naming_it():
@@ -74,7 +74,8 @@ def test_a_ruleset_loads_only_the_commands_of_the_modules_it_lists(
 
     without = load_ruleset(folder)
     ruleset_file = folder / "ruleset.yaml"
-    ruleset_file.write_text(ruleset_file.read_text() + "modules: [greet]\n")
+    text = ruleset_file.read_text().replace("[trade]", "[trade, greet]")
+    ruleset_file.write_text(text)
     with_greet = load_ruleset(folder)
 
     assert "greet" not in without.commands

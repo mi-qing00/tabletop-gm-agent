@@ -16,3 +16,6 @@ default_reach: 5
 # A hostile character this close to a participant, and able to see them,
 # takes part in a fight (ADR 0024).
 join_distance: 30
+# The feature modules this ruleset uses (ADR 0038); each one's content is
+# in content/modules/<name>/.
+modules: [trade]
