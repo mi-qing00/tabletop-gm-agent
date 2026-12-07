@@ -17,6 +17,7 @@ from pydantic import (
     Discriminator,
     Field,
     GetJsonSchemaHandler,
+    PositiveInt,
     SerializeAsAny,
     StrictBool,
     StrictInt,
@@ -95,6 +96,19 @@ class ActorIsSpec(_Spec):
     entity: EntityRef
 
 
+class WithinSpec(_Spec):
+    """The body of a `within` requirement.
+
+    Attributes:
+        of: The entity that must be close to the actor.
+        feet: The farthest it may be, in feet; content writes it, such as
+            `tell`'s 30 ft earshot.
+    """
+
+    of: Subject
+    feet: PositiveInt
+
+
 class AttributeIs(_Spec):
     """Holds when an entity's attribute has a value."""
 
@@ -119,6 +133,12 @@ class ActorIs(_Spec):
     actor_is: ActorIsSpec
 
 
+class Within(_Spec):
+    """Holds when an entity is in the actor's location, close enough."""
+
+    within: WithinSpec
+
+
 class AllOf(_Spec):
     """Holds when every part holds."""
 
@@ -140,7 +160,15 @@ class NotRequirement(_Spec):
     inner: "Requirement" = Field(alias="not")
 
 
-_TYPES = ("attribute", "actor_has", "has_tag", "actor_is", "all", "any")
+_TYPES = (
+    "attribute",
+    "actor_has",
+    "has_tag",
+    "actor_is",
+    "within",
+    "all",
+    "any",
+)
 _NOT = "not"
 _REGISTERED = "registered"
 """The union member that holds every requirement type a module adds."""
@@ -266,6 +294,7 @@ Requirement = Annotated[
     | Annotated[ActorHas, Tag("actor_has")]
     | Annotated[HasTag, Tag("has_tag")]
     | Annotated[ActorIs, Tag("actor_is")]
+    | Annotated[Within, Tag("within")]
     | Annotated[AllOf, Tag("all")]
     | Annotated[AnyOf, Tag("any")]
     | Annotated[NotRequirement, Tag(_NOT)]
@@ -384,6 +413,8 @@ def evaluate(
             if actor == spec.entity:
                 return _HOLDS
             return _fail(requirement, f"only {spec.entity} may, not {actor}")
+        case Within(within=spec):
+            return _within(requirement, spec, state, actor)
         case AllOf(all=parts):
             for part in parts:
                 result = evaluate(part, state, actor)
@@ -401,6 +432,27 @@ def evaluate(
         case Registered(type=name, spec=spec):
             message = REQUIREMENT_TYPES.get(name).failure(spec, state, actor)
             return _HOLDS if message is None else _fail(requirement, message)
+
+
+def _within(
+    requirement: Requirement, spec: WithinSpec, state: "GameState", actor: str
+) -> RequirementResult:
+    # Design: imported here, not at the top: space reads the state, whose
+    # entities hold requirements (exits), so a top-level import would be
+    # circular (ADR 0023, ADR 0037 amendment).
+    from tabletop_gm.core.space.distance import NoPosition, distance_between
+    from tabletop_gm.core.state import DifferentLocations
+
+    other = _subject(spec.of, actor)
+    try:
+        feet = distance_between(state, actor, other)
+    except (DifferentLocations, NoPosition):
+        return _fail(requirement, f"{other} is not here")
+    if feet > spec.feet:
+        return _fail(
+            requirement, f"{other} is {feet} ft away, beyond {spec.feet} ft"
+        )
+    return _HOLDS
 
 
 @dataclass
@@ -465,6 +517,8 @@ def names_in(requirement: Requirement) -> Names:
                 names.tags.add(spec.tag)
             case ActorIs(actor_is=spec):
                 names.entities.add(spec.entity)
+            case Within(within=spec):
+                names.entities.add(spec.of)
             case _:
                 pass
     names.entities.discard(ACTOR)

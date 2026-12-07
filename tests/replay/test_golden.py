@@ -101,8 +101,8 @@ def test_removing_the_price_requirement_fails_at_the_first_differing_event(
 
     difference = first_difference(GOLDEN / "v5_adventure.jsonl")
 
-    # The refused buy queued Odo's reaction; now the buy runs at once.
+    # The refused buy was recorded; now the buy runs at once.
     assert difference is not None
     first_line = difference.splitlines()[0]
-    assert re.search(r"\(e\d+ reaction\.queued\) differs", first_line)
+    assert re.search(r"\(e\d+ command\.refused\) differs", first_line)
     assert "'command': 'buy'" in difference

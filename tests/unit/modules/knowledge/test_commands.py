@@ -7,7 +7,7 @@ import pytest
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.resolution import Verdict
 from tabletop_gm.core.state import GameState
-from tabletop_gm.engine import CommandResult, Engine
+from tabletop_gm.engine import COMMAND_REFUSED, CommandResult, Engine
 from tabletop_gm.modules.knowledge.effects import REVEALED
 from tabletop_gm.modules.knowledge.queries import knows
 from tabletop_gm.procedures.triggers import REACTION_QUEUED
@@ -18,7 +18,7 @@ from tests.unit.ruleset.helpers import character, world
 HERE = {"location": "loc.square"}
 PRICE = "item.sword.price"
 SIXTEEN = 12
-"""A seed whose first d20 is 16."""
+"""A seed whose first d20 is 16 and second 9."""
 
 
 def knowledge(**fields: Any) -> dict[str, Any]:
@@ -29,8 +29,21 @@ def fact(local: str, reveal: Any) -> dict[str, Any]:
     return {"id": local, "text": f"the {local} one", "reveal": reveal}
 
 
-def inspect(difficulty: str) -> dict[str, Any]:
-    return {"inspect": {"skill": "investigation", "difficulty": difficulty}}
+def inspect(difficulty: str, skill: str = "investigation") -> dict[str, Any]:
+    return {"inspect": {"skill": skill, "difficulty": difficulty}}
+
+
+def lying(item_id: str, at: list[int], **fields: Any) -> dict[str, Any]:
+    """An item on the ground of the square, e.g. a note on a table."""
+    return {
+        "id": item_id,
+        "type": "item",
+        "noun": "note",
+        "name": item_id,
+        "position": at,
+        "relations": HERE,
+        **fields,
+    }
 
 
 ENTITIES = (
@@ -46,7 +59,13 @@ ENTITIES = (
         position=[0, 0],
         relations=HERE,
         inventory=["item.note"],
-        attributes={"int": 10, "coins": 10, "hp": 5, "max_hp": 5},
+        attributes={
+            "int": 10,
+            "wis": 10,
+            "coins": 10,
+            "hp": 5,
+            "max_hp": 5,
+        },
     ),
     character(
         "npc.odo",
@@ -100,6 +119,22 @@ ENTITIES = (
             ]
         ),
     },
+    {
+        "id": "feat.idol",
+        "type": "feature",
+        "noun": "idol",
+        "name": "idol",
+        "position": [10, 10],
+        "relations": HERE,
+        **knowledge(
+            facts=[
+                fact("glint", inspect("moderate", "perception")),
+                fact("seam", inspect("moderate")),
+            ]
+        ),
+    },
+    lying("item.letter", [10, 0], **knowledge(facts=[fact("ink", "read")])),
+    lying("item.scrap", [0, 5], **knowledge(facts=[fact("map", "read")])),
 )
 
 
@@ -138,8 +173,16 @@ def test_buying_before_knowing_the_price_is_refused_and_changes_nothing(
     assert result.refusal.reason == "price_unknown"
     assert result.state.entities == state.entities
     assert result.state.module_data == state.module_data
-    # Design: the attempt addresses the seller, who reacts (ADR 0037).
-    [queued] = result.events
+    # Design: the attempt addresses the seller, so it is recorded and he
+    # reacts (ADR 0026 amendment, ADR 0037).
+    refused, queued = result.events
+    assert refused.type == COMMAND_REFUSED
+    assert refused.data == {
+        "command": "buy",
+        "actor": "pc.hero",
+        "reason": "price_unknown",
+        "addressee": "npc.odo",
+    }
     assert queued.type == REACTION_QUEUED
     assert queued.data["character"] == "npc.odo"
 
@@ -254,3 +297,33 @@ def test_reading_a_note_reveals_its_facts_once(engine, state):
     assert reveals(again) == []
     [resolution] = again.resolutions
     assert resolution.verdict == Verdict.FAILURE
+
+
+def test_inspect_rolls_once_per_skill_each_revealing_its_own_facts(
+    engine, state
+):
+    # Perception rolls 16 and beats its moderate 15; investigation rolls
+    # 9 and does not, though one roll of 16 would have beaten both.
+    result = run_command(
+        engine, state, "pc.hero", "inspect", seed=SIXTEEN, target="feat.idol"
+    )
+
+    [resolution] = result.resolutions
+    assert resolution.rolls == (16, 9)
+    assert reveals(result) == [("feat.idol.glint", "pc.hero")]
+    assert not knows(result.state, "pc.hero", "feat.idol.seam")
+
+
+def test_a_note_10_ft_away_is_out_of_reach(engine, state):
+    result = run_command(engine, state, "pc.hero", "read", item="item.letter")
+
+    assert result.refusal is not None
+    assert result.refusal.reason == "out_of_reach"
+    assert result.state is state
+
+
+def test_a_note_5_ft_away_can_be_read(engine, state):
+    result = run_command(engine, state, "pc.hero", "read", item="item.scrap")
+
+    assert result.refusal is None
+    assert reveals(result) == [("item.scrap.map", "pc.hero")]

@@ -5,7 +5,7 @@ leaf per fact found, so every reveal is its own event. Registered by the
 module's manifest, not on import (ADR 0038).
 """
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, PositiveInt
 
 from tabletop_gm.core.entity import Entity
 from tabletop_gm.core.ids import EntityRef
@@ -16,6 +16,9 @@ from tabletop_gm.core.resolution import (
     Working,
     WorkingLine,
 )
+from tabletop_gm.core.space.distance import NoPosition, distance_between
+from tabletop_gm.core.space.sight import sees
+from tabletop_gm.core.state import DifferentLocations, GameState
 from tabletop_gm.effects.base import Refusal, lookup
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.resolution import Resolved
@@ -27,6 +30,9 @@ from tabletop_gm.modules.knowledge.model import (
     fact_ref,
     knowledge_of,
     knows_rule,
+)
+from tabletop_gm.modules.knowledge.model import (
+    Inspect as InspectSpec,
 )
 from tabletop_gm.modules.knowledge.sight import REVEAL
 from tabletop_gm.procedures.base import Procedure
@@ -45,6 +51,8 @@ READ_PROCEDURE = "read"
 """The procedure behind the `read` command."""
 DIFFICULTY = "difficulty"
 """The input the `inspect` difficulty formula reads its label from."""
+OUT_OF_REACH = "out_of_reach"
+"""The refusal when the reader neither holds the item nor stands by it."""
 
 
 def _rules(entity: Entity) -> list[tuple[str, KnowledgeRule]]:
@@ -77,11 +85,11 @@ class InspectParams(BaseModel):
 
 
 class Inspect(Procedure[InspectParams]):
-    """One d20 against every hidden `inspect` fact of the target.
+    """One d20 per skill against the target's hidden `inspect` facts.
 
-    Design: one roll settles one look. Each hidden fact is checked with
-    its own skill and difficulty, so the roll reveals every fact it beats
-    and nothing else; a retry rolls again (ADR 0037).
+    Design: one look rolls once for each distinct skill among the hidden
+    facts, in authored order; each roll reveals that skill's facts whose
+    difficulty it beats. A retry rolls again (ADR 0037 amendment).
     """
 
     Params = InspectParams
@@ -96,8 +104,10 @@ class Inspect(Procedure[InspectParams]):
             params: Validated parameters.
 
         Returns:
-            A success that reveals each fact the roll beats, a failure if
-            it beats none or nothing is left to find, or `unknown_target`.
+            A success that reveals each fact a roll beats; a failure if no
+            roll beats any, or with no roll if nothing is left to find; or
+            `unknown_target`. The working shown is the first skill's roll
+            against its first fact.
 
         Raises:
             ValueError: If the ruleset has no `inspect` difficulty formula.
@@ -108,69 +118,48 @@ class Inspect(Procedure[InspectParams]):
         target = lookup(ctx, params.target)
         if isinstance(target, Refusal):
             return target
-        hidden = [
-            (ref, rule.reveal.inspect)
-            for ref, rule in _rules(target)
-            if isinstance(rule.reveal, InspectRule)
-            and not knows_rule(actor.id, target.id, rule)
-        ]
+        by_skill: dict[str, list[tuple[str, InspectSpec]]] = {}
+        for ref, rule in _rules(target):
+            if isinstance(rule.reveal, InspectRule) and not knows_rule(
+                actor.id, target.id, rule
+            ):
+                inspect = rule.reveal.inspect
+                by_skill.setdefault(inspect.skill, []).append((ref, inspect))
         base = Resolution(
             procedure=self.name,
             actor=actor.id,
             target=target.id,
             verdict=Verdict.FAILURE,
         )
-        if not hidden:
+        if not by_skill:
             # Design: nothing is rolled and nothing found, as for a look
             # that misses; no refusal says nothing is left (ADR 0037).
             return Resolved(resolution=base)
-        formulas = ctx.ruleset.difficulty
-        if formulas is None or formulas.inspect is None:
-            raise ValueError(
-                f"ruleset '{ctx.ruleset.id}' has no inspect difficulty"
-            )
-        natural = ctx.dice.d20()
+        rolls: list[int] = []
         found: list[str] = []
         workings: list[Working] = []
-        for ref, inspect in hidden:
-            bindings = Bindings(
-                actor=actor,
-                target=target,
-                inputs={DIFFICULTY: inspect.difficulty},
-            )
-            difficulty = evaluate(
-                formulas.inspect, bindings, ctx.ruleset, ctx.translator
-            )
-            bonus = evaluate(
-                [
-                    SkillBonus(
-                        skill_bonus=SkillBonusBody(
-                            of="actor", skill=inspect.skill
-                        )
-                    )
-                ],
-                bindings,
-                ctx.ruleset,
-                ctx.translator,
-            )
-            roll = Total.of(
-                WorkingLine(term="d20", value=natural), *bonus.working
-            )
-            workings.append(Working(roll=roll, difficulty=difficulty))
-            verdict, _ = d20_verdict(natural, roll.value, difficulty.value)
-            if verdict == Verdict.SUCCESS:
-                found.append(ref)
-        # The working shown is the first hidden fact's, in authored order.
+        for skill, facts in by_skill.items():
+            natural = ctx.dice.d20()
+            rolls.append(natural)
+            for ref, working in self._look(
+                ctx, actor, target, skill, natural, facts
+            ):
+                workings.append(working)
+                verdict, _ = d20_verdict(
+                    natural, working.roll.value, working.difficulty.value
+                )
+                if verdict == Verdict.SUCCESS:
+                    found.append(ref)
         shown = workings[0]
-        verdict, critical = d20_verdict(
-            natural, shown.roll.value, shown.difficulty.value
+        _, critical = d20_verdict(
+            rolls[0], shown.roll.value, shown.difficulty.value
         )
         return Resolved(
             resolution=base.model_copy(
                 update={
                     "verdict": Verdict.SUCCESS if found else Verdict.FAILURE,
                     "critical": critical,
-                    "rolls": (natural,),
+                    "rolls": tuple(rolls),
                     "working": shown,
                     "margin": ctx.translator.to_label(
                         MARGIN, shown.roll.value - shown.difficulty.value
@@ -180,6 +169,41 @@ class Inspect(Procedure[InspectParams]):
             then=_reveals(found, actor.id),
         )
 
+    def _look(
+        self,
+        ctx: EffectContext,
+        actor: Entity,
+        target: Entity,
+        skill: str,
+        natural: int,
+        facts: list[tuple[str, InspectSpec]],
+    ) -> list[tuple[str, Working]]:
+        """One skill's roll against each of its facts' difficulties."""
+        formulas = ctx.ruleset.difficulty
+        if formulas is None or formulas.inspect is None:
+            raise ValueError(
+                f"ruleset '{ctx.ruleset.id}' has no inspect difficulty"
+            )
+        bonus = evaluate(
+            [SkillBonus(skill_bonus=SkillBonusBody(of="actor", skill=skill))],
+            Bindings(actor=actor, target=target),
+            ctx.ruleset,
+            ctx.translator,
+        )
+        roll = Total.of(WorkingLine(term="d20", value=natural), *bonus.working)
+        results: list[tuple[str, Working]] = []
+        for ref, inspect in facts:
+            bindings = Bindings(
+                actor=actor,
+                target=target,
+                inputs={DIFFICULTY: inspect.difficulty},
+            )
+            difficulty = evaluate(
+                formulas.inspect, bindings, ctx.ruleset, ctx.translator
+            )
+            results.append((ref, Working(roll=roll, difficulty=difficulty)))
+        return results
+
 
 class ReadParams(BaseModel):
     """Parameters of `read`.
@@ -187,19 +211,36 @@ class ReadParams(BaseModel):
     Attributes:
         actor: Who reads.
         item: What is read, e.g. a note.
+        reach: How close, in feet, the reader must stand to an item it
+            does not hold; content gives it (5 ft in `read.yaml`).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     actor: EntityRef
     item: EntityRef
+    reach: PositiveInt
+
+
+def _within_reach(
+    state: GameState, reader: Entity, item: Entity, reach: int
+) -> bool:
+    """Whether the reader holds the item, or sees it within reach."""
+    if item.id in reader.inventory:
+        return True
+    try:
+        close = distance_between(state, reader.id, item.id) <= reach
+        return close and sees(state, reader.id, item.id).visible
+    except (DifferentLocations, NoPosition):
+        return False
 
 
 class Read(Procedure[ReadParams]):
     """Reveals the `read` facts of an item that the reader does not know.
 
     Design: nothing is rolled; reading again finds nothing new, which is
-    a failure with no reveals (ADR 0037).
+    a failure with no reveals. The reader holds the item, or stands within
+    reach of it and sees it (ADR 0037 amendment).
     """
 
     Params = ReadParams
@@ -215,7 +256,7 @@ class Read(Procedure[ReadParams]):
 
         Returns:
             A success revealing each unknown `read` fact, a failure if there
-            is none, or `unknown_target`.
+            is none, or a refusal: `unknown_target` or `out_of_reach`.
         """
         actor = lookup(ctx, params.actor)
         if isinstance(actor, Refusal):
@@ -223,6 +264,11 @@ class Read(Procedure[ReadParams]):
         item = lookup(ctx, params.item)
         if isinstance(item, Refusal):
             return item
+        if not _within_reach(ctx.state, actor, item, params.reach):
+            return Refusal(
+                reason=OUT_OF_REACH,
+                message=f"{item.name} is not within {params.reach} ft",
+            )
         found = [
             ref
             for ref, rule in _rules(item)

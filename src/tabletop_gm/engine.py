@@ -11,7 +11,13 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.dice import Dice
-from tabletop_gm.core.entity import AGENT, JOIN_COMBAT, Controller, Entity
+from tabletop_gm.core.entity import (
+    AGENT,
+    JOIN_COMBAT,
+    Controller,
+    Entity,
+    EntityType,
+)
 from tabletop_gm.core.events import Event, Versions
 from tabletop_gm.core.resolution import Resolution
 from tabletop_gm.core.state import GameState, UnknownEntity
@@ -68,6 +74,8 @@ from tabletop_gm.validate.policies import policy_for
 
 COMMAND = "command"
 """The type of event recording which command ran, by whom, with what."""
+COMMAND_REFUSED = "command.refused"
+"""The type of event recording a refused attempt that addressed someone."""
 DECISION = "decision"
 """The type of event recording which behaviour chose a command."""
 NOT_ALLOWED = "not_allowed"
@@ -350,7 +358,7 @@ class Engine:
             return self._refuse(state, failed.reason, str(failed))
         addressed = addressee(authored, bound, state)
         if unmet is not None:
-            return self._unmet(state, actor, addressed, unmet, dice)
+            return self._unmet(state, command, actor, addressed, unmet, dice)
         refusal = self._policy(state, actor, authored, tree)
         if refusal is not None:
             return CommandResult(
@@ -363,6 +371,7 @@ class Engine:
     def _unmet(
         self,
         state: GameState,
+        command: str,
         actor: str,
         addressed: str | None,
         unmet: Unmet,
@@ -370,31 +379,41 @@ class Engine:
     ) -> CommandResult:
         """Refuses a command whose requirement does not hold.
 
-        Design: the attempt still addresses someone, so a seller asked to
-        sell at an unknown price can answer (ADR 0037). Only the owed
-        reaction is kept, in a bookkeeping transaction; nothing else
-        changes.
+        Design: an attempt that addresses someone still happened, so a
+        seller asked to sell at an unknown price can answer. It records one
+        `command.refused` event and queues the addressee's reaction, in a
+        bookkeeping transaction; no entity or module data changes
+        (ADR 0026 amendment, ADR 0037).
 
         Args:
             state: The state before; never changed.
+            command: The command's name.
             actor: Who attempted it.
             addressed: Who the attempt addressed, if anyone.
             unmet: The requirement that failed.
             dice: Unused by bookkeeping, but every transaction has dice.
 
         Returns:
-            The refusal, with the queued reaction's state and event if the
-            attempt fired one.
+            The refusal; if it addressed another character, with the state
+            and events of its `command.refused` and any queued reaction.
         """
         refused = self._refuse(state, unmet.reason, unmet.message)
-        reactions = fired(state, actor, addressed, [])
-        if not reactions or state.turn_order is None:
+        if not _addresses_someone(state, actor, addressed):
             return refused
         tx = CommandTransaction(
             state, dice, self.versions, actor=actor, is_command=False
         )
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
-        queue_reactions(ctx, reactions)
+        ctx.record(
+            COMMAND_REFUSED,
+            {
+                "command": command,
+                "actor": actor,
+                "reason": unmet.reason,
+                "addressee": addressed,
+            },
+        )
+        queue_reactions(ctx, fired(state, actor, addressed, []))
         committed = tx.commit()
         return CommandResult(
             state=committed.state,
@@ -640,6 +659,16 @@ def _merged(
         turn=then.turn,
         decided_by=first.decided_by,
     )
+
+
+def _addresses_someone(
+    state: GameState, actor: str, addressed: str | None
+) -> bool:
+    """Whether an attempt spoke to another character in the state."""
+    if addressed is None or addressed == actor:
+        return False
+    found = state.entities.get(addressed)
+    return found is not None and found.type == EntityType.CHARACTER
 
 
 def on_menu(actor: Entity, command: str) -> bool:

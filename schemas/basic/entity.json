@@ -78,6 +78,9 @@
                 "$ref": "#/$defs/ActorIs"
               },
               {
+                "$ref": "#/$defs/Within"
+              },
+              {
                 "$ref": "#/$defs/AllOf"
               },
               {
@@ -120,6 +123,9 @@
               },
               {
                 "$ref": "#/$defs/ActorIs"
+              },
+              {
+                "$ref": "#/$defs/Within"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -323,6 +329,9 @@
                   "$ref": "#/$defs/ActorIs"
                 },
                 {
+                  "$ref": "#/$defs/Within"
+                },
+                {
                   "$ref": "#/$defs/AllOf"
                 },
                 {
@@ -496,6 +505,9 @@
               "$ref": "#/$defs/ActorIs"
             },
             {
+              "$ref": "#/$defs/Within"
+            },
+            {
               "$ref": "#/$defs/AllOf"
             },
             {
@@ -572,6 +584,9 @@
                 },
                 {
                   "$ref": "#/$defs/ActorIs"
+                },
+                {
+                  "$ref": "#/$defs/Within"
                 },
                 {
                   "$ref": "#/$defs/AllOf"
@@ -890,7 +905,8 @@
             "any",
             "attribute",
             "has_tag",
-            "not"
+            "not",
+            "within"
           ]
         }
       },
@@ -943,6 +959,49 @@
       ],
       "title": "Trigger",
       "type": "string"
+    },
+    "Within": {
+      "additionalProperties": false,
+      "description": "Holds when an entity is in the actor's location, close enough.",
+      "properties": {
+        "within": {
+          "$ref": "#/$defs/WithinSpec"
+        }
+      },
+      "required": [
+        "within"
+      ],
+      "title": "Within",
+      "type": "object"
+    },
+    "WithinSpec": {
+      "additionalProperties": false,
+      "description": "The body of a `within` requirement.\n\nAttributes:\n    of: The entity that must be close to the actor.\n    feet: The farthest it may be, in feet; content writes it, such as\n        `tell`'s 30 ft earshot.",
+      "properties": {
+        "feet": {
+          "exclusiveMinimum": 0,
+          "title": "Feet",
+          "type": "integer"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "const": "actor",
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Of"
+        }
+      },
+      "required": [
+        "of",
+        "feet"
+      ],
+      "title": "WithinSpec",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -990,6 +1049,9 @@
             },
             {
               "$ref": "#/$defs/ActorIs"
+            },
+            {
+              "$ref": "#/$defs/Within"
             },
             {
               "$ref": "#/$defs/AllOf"

@@ -1,23 +1,20 @@
-"""Knowledge's requirement types: `knows` and `within` (ADR 0037).
+"""Knowledge's requirement type: `knows` (ADR 0037).
 
 Registered by the module's manifest, so commands can require that the
-actor knows something, or that a listener is close enough to hear.
+actor knows something. Earshot is core's `within` (ADR 0037 amendment).
 """
 
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from tabletop_gm.core.requirements import ACTOR, RequirementType, Subject
-from tabletop_gm.core.space.distance import NoPosition, distance_between
-from tabletop_gm.core.state import DifferentLocations, GameState
+from tabletop_gm.core.state import GameState
 from tabletop_gm.modules.knowledge.model import fact_ref
 from tabletop_gm.modules.knowledge.queries import knows
 
 KNOWS = "knows"
 """The requirement that the actor knows a fact or disclosed attribute."""
-WITHIN = "within"
-"""The requirement that an entity is in the actor's location, close by."""
 
 
 class KnowsSpec(BaseModel):
@@ -93,50 +90,3 @@ class Knows(RequirementType):
         if knows(state, actor, ref):
             return None
         return f"{actor} does not know '{ref}'"
-
-
-class WithinSpec(BaseModel):
-    """The body of `within`: `{of, feet}`.
-
-    Attributes:
-        of: The entity that must be close.
-        feet: The farthest it may be, in feet.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    of: Subject
-    feet: PositiveInt
-
-
-class Within(RequirementType):
-    """Holds when an entity is in the actor's location, within a distance.
-
-    Design: earshot is a distance written in content, such as `tell`'s
-    30 ft (ADR 0037); the engine only measures.
-    """
-
-    Spec = WithinSpec
-
-    def failure(
-        self, spec: BaseModel, state: GameState, actor: str
-    ) -> str | None:
-        """Says how far away the entity is, if too far.
-
-        Args:
-            spec: A `WithinSpec`.
-            state: The game state.
-            actor: Who acts.
-
-        Returns:
-            A sentence when it is elsewhere or too far; None when close.
-        """
-        assert isinstance(spec, WithinSpec)
-        other = actor if spec.of == ACTOR else spec.of
-        try:
-            feet = distance_between(state, actor, other)
-        except (DifferentLocations, NoPosition):
-            return f"{other} is not here"
-        if feet > spec.feet:
-            return f"{other} is {feet} ft away, beyond {spec.feet} ft"
-        return None

@@ -12,9 +12,11 @@ import pytest
 from tabletop_gm.core.entity import DEFEATED, WIELDING
 from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.grid import Grid
+from tabletop_gm.engine import COMMAND_REFUSED
 from tabletop_gm.modules.knowledge.effects import REVEALED
 from tabletop_gm.procedures.participation import would_start_combat
-from tabletop_gm.procedures.turns import COMBAT_START
+from tabletop_gm.procedures.triggers import REACTION_QUEUED
+from tabletop_gm.procedures.turns import COMBAT_START, REACTION_DROPPED
 from tests.scenarios.runner import load_scenario, play
 
 HERE = Path(__file__).parent
@@ -201,3 +203,29 @@ def _is_buy(result) -> bool:
         e.type == "command" and e.data["command"] == "buy"
         for e in result.events
     )
+
+
+def test_the_refused_buy_is_one_event_naming_odo_then_his_reaction(v5):
+    _, played = v5
+    [refused] = [r for r in played.steps if r.refusal and _is_buy(r)]
+
+    [record, queued] = refused.events
+
+    assert record.type == COMMAND_REFUSED
+    assert record.data["addressee"] == "npc.odo"
+    assert record.data["reason"] == "price_unknown"
+    assert queued.type == REACTION_QUEUED
+    assert queued.data["character"] == "npc.odo"
+
+
+def test_odos_reaction_lost_to_combat_is_recorded_as_dropped(v5):
+    _, played = v5
+    events = [e for r in played.results for e in r.events]
+    types = [e.type for e in events]
+
+    [dropped] = [e for e in events if e.type == REACTION_DROPPED]
+
+    # The good buy addressed Odo again; combat starts before his turn.
+    assert dropped.data["character"] == "npc.odo"
+    assert dropped.data["reason"] == "combat started"
+    assert types.index(REACTION_DROPPED) < types.index(COMBAT_START)

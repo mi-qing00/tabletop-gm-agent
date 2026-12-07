@@ -26,12 +26,7 @@ from tabletop_gm.modules.knowledge.procedures import (
     Inspect,
     Read,
 )
-from tabletop_gm.modules.knowledge.requirements import (
-    KNOWS,
-    WITHIN,
-    Knows,
-    Within,
-)
+from tabletop_gm.modules.knowledge.requirements import KNOWS, Knows
 from tabletop_gm.modules.knowledge.sight import (
     ASSIGN_HANDLE,
     REVEAL,
@@ -55,13 +50,12 @@ SIGHT_HOOK = "knowledge.sight"
 
 
 def register() -> None:
-    """Adds knowledge's effects, procedures, requirements, hook and lints."""
+    """Adds knowledge's effects, procedures, requirement, hook and lints."""
     effect(REVEAL)(Reveal)
     effect(ASSIGN_HANDLE)(AssignHandle)
     procedure(INSPECT)(Inspect)
     procedure(READ_PROCEDURE)(Read)
     register_requirement(KNOWS, Knows())
-    register_requirement(WITHIN, Within())
     AFTER_COMMAND.add(SIGHT_HOOK, Hook(module=NAME, run=reveal_sight))
     for name, rule in LINT.items():
         LINT_RULES.add(name, module_rule(NAME, rule))

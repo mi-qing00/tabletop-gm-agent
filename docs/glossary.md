@@ -65,7 +65,7 @@ accepted ADRs written earlier still use them.
 | **critical** | A natural 20 or 1 on an attack or check | `critical` | |
 | **margin** | How far a roll beat or missed its difficulty, as a label | range set `margin` | |
 | **blow** | How hard a hit landed, as a label | range set `blow` | |
-| **refusal** | Why a command did not happen, with a reason code; nothing changes | `Refusal` | |
+| **refusal** | Why a command did not happen, with a reason code; no entity or module data changes. A refused attempt that addresses someone records `command.refused` and queues their reaction (ADR 0026 amendment) | `Refusal` | |
 | **consequence** | One entry on the adjudicator's menu: harm, cost, complication (M3) | `consequences/` | effect |
 
 ## Engine and time
@@ -183,7 +183,7 @@ accepted ADRs written earlier still use them.
 | **perceive** | What a character knows is in its location, with live state while visible | `perceive(state, actor, translator)` | sight |
 | **known facts** | What a character has learned about things not in its location, and standalone facts | `known_facts(state, actor)` | perceive |
 | **knowledge requirement** | A command requirement that the actor knows something | `knows:` | |
-| **earshot** | How close a listener must be to be told something: in the same location, within a distance content writes (30 ft for `tell`) | `within:` requirement | sight |
+| **earshot** | How close a listener must be to be told something: in the same location, within a distance content writes (30 ft for `tell`) | core `within:` requirement | sight |
 | **module** | One gameplay feature in one folder: its effects, commands, lint and tests | `src/tabletop_gm/modules/`, `content/modules/` | layer |
 | **kernel** | The shared, feature-free machinery modules build on | | |
 | **module data** | Fields and state a module declares; stored in one slot on `Entity` and `GameState`, written flat in YAML | `with_module_data`, `facts_of` | attribute |

@@ -32,6 +32,8 @@ from tabletop_gm.ruleset.modes import (
     Mode,
 )
 
+REACTION_DROPPED = "reaction.dropped"
+"""The type of event recording an owed reaction lost to a mode change."""
 COMBAT_START = "combat.start"
 COMBAT_END = "combat.end"
 JOINED = "combat.joined"
@@ -149,6 +151,7 @@ def start_mode(
     Returns:
         The new turn order.
     """
+    _drop_reactions(ctx, name)
     mode = ctx.ruleset.modes[name]
     ordered = ORDERS.get(mode.order)(ctx, characters)
     first = ordered.order[0]
@@ -161,6 +164,26 @@ def start_mode(
     )
     ctx.state.turn_order = turns
     return turns
+
+
+def _drop_reactions(ctx: EffectContext, mode: str) -> None:
+    """Records each owed reaction a new mode's turn order leaves out.
+
+    Design: every change to the turn order is explained by an event, so
+    a reaction that never gets its turn says so (ADR 0026 amendment).
+    """
+    turns = ctx.state.turn_order
+    if turns is None:
+        return
+    for reaction in turns.reactions:
+        ctx.record(
+            REACTION_DROPPED,
+            {
+                "character": reaction.character,
+                "trigger": reaction.trigger,
+                "reason": f"{mode} started",
+            },
+        )
 
 
 def ensure_turns(ctx: EffectContext) -> TurnOrder | None:
