@@ -9,9 +9,17 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any, Literal, Self, cast
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from tabletop_gm.core.entity import EntityType
+from tabletop_gm.core.requirements import Requirement, evaluate
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.core.turns import Cost
 
@@ -27,7 +35,11 @@ ParamType = Literal[
 ]
 """What an argument must be: an entity of a type, any entity, or text."""
 
+TARGET = "target"
+"""The parameter a command addresses unless it says otherwise (ADR 0033)."""
+
 _HOLDER_OF = "holder_of"
+_PARAM = "param"
 _PARAMS = "params"
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 """What an attribute or relation name in a binding must look like."""
@@ -158,6 +170,29 @@ def bindings_in(template: object) -> list[Binding]:
     return found
 
 
+def _is_binding(value: Mapping[str, object]) -> bool:
+    """Whether a mapping in a requirement template is a binding term."""
+    return _PARAM in value or set(value) == {_HOLDER_OF}
+
+
+def _map_values(
+    template: object, fill: Callable[[Binding], object]
+) -> object:
+    """Copies a requirement template, replacing each binding term.
+
+    Design: unlike a tree, a requirement nests mappings of its own, so a
+    mapping is a binding only if it has `param` or is `{holder_of: ...}`.
+    """
+    if isinstance(template, list):
+        return [_map_values(v, fill) for v in cast(list[object], template)]
+    if not isinstance(template, dict):
+        return template
+    node = cast(dict[str, object], template)
+    if _is_binding(node):
+        return fill(parse_binding(node))
+    return {key: _map_values(value, fill) for key, value in node.items()}
+
+
 def params_named(binding: Binding) -> ParamBinding:
     """Returns the parameter part of a binding.
 
@@ -170,6 +205,35 @@ def params_named(binding: Binding) -> ParamBinding:
     return binding.holder_of if isinstance(binding, HolderOf) else binding
 
 
+class Requires(BaseModel):
+    """A requirement a command checks before it runs (ADR 0023, 0037).
+
+    Attributes:
+        requirement: A requirement whose values may be binding terms,
+            e.g. `{knows: {subject: {param: item}, attribute: price}}`.
+        refused_as: The refusal reason when it does not hold, e.g.
+            "price_unknown".
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Any: a template, validated as a requirement once its bindings have
+    # values, since a module may register the requirement's type.
+    requirement: dict[str, Any]
+    refused_as: str = Field(pattern=NAME.pattern)
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        # Parsing every binding at load makes a misspelt one fail here.
+        _map_values(self.requirement, lambda binding: binding)
+        return self
+
+
+_REQUIREMENT: TypeAdapter[Requirement] = TypeAdapter(Requirement)
+_STAND_IN = "bound.value"
+"""Stands for a binding's value when a requirement is checked before play."""
+
+
 class CommandFile(BaseModel):
     """One file in a ruleset's commands/ folder.
 
@@ -180,6 +244,10 @@ class CommandFile(BaseModel):
         grants_move: Spending it gives a second move (a dash).
         ends_turn: Taking it ends the actor's combat turn.
         params: Parameter types by name; must include `actor`.
+        requires: Requirements checked, in order, after the arguments and
+            before anything runs; the first unmet one refuses the command.
+        addresses: Who an attempt speaks to, for the `addressed` trigger;
+            None means the `target` argument, if there is one.
         tree: The effect-tree template, with binding terms as values.
     """
 
@@ -191,6 +259,8 @@ class CommandFile(BaseModel):
     grants_move: bool = False
     ends_turn: bool = False
     params: dict[str, ParamType] = Field(min_length=1)
+    requires: tuple[Requires, ...] = ()
+    addresses: Binding | None = None
     # Any: a template, parsed into an effect tree once its bindings have
     # values (see effects/commands.py).
     tree: dict[str, Any]
@@ -288,3 +358,130 @@ def bind(
         command.tree, lambda binding: _value(binding, args, state)
     )
     return cast(dict[str, Any], bound)
+
+
+def command_bindings(command: CommandFile) -> list[Binding]:
+    """Returns every binding a command uses: tree, requirements, addressee.
+
+    Args:
+        command: The command.
+
+    Returns:
+        The bindings, in that order.
+    """
+    found = bindings_in(command.tree)
+
+    def collect(binding: Binding) -> object:
+        found.append(binding)
+        return binding
+
+    for requires in command.requires:
+        _map_values(requires.requirement, collect)
+    if command.addresses is not None:
+        found.append(command.addresses)
+    return found
+
+
+def addressee(
+    command: CommandFile, args: Mapping[str, str], state: GameState
+) -> str | None:
+    """Returns who a command's attempt addresses (ADR 0033, ADR 0037).
+
+    Args:
+        command: The command.
+        args: Its checked arguments, including `actor`.
+        state: The state before it runs.
+
+    Returns:
+        The `addresses` binding's value, else the `target` argument; None
+        if there is neither or the binding has no value.
+    """
+    if command.addresses is None:
+        return args.get(TARGET)
+    try:
+        value = _value(command.addresses, args, state)
+    except BindingFailed:
+        return None
+    return value if isinstance(value, str) else None
+
+
+class Unmet(BaseModel):
+    """A command requirement that did not hold.
+
+    Attributes:
+        reason: The requirement's `refused_as`.
+        message: Why it failed, for logs and the narrator.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    reason: str
+    message: str
+
+
+def unmet_requirement(
+    command: CommandFile, args: Mapping[str, str], state: GameState
+) -> Unmet | None:
+    """Checks a command's requirements for its actor, in order.
+
+    Args:
+        command: The command.
+        args: Its checked arguments, including `actor`.
+        state: The state before it runs.
+
+    Returns:
+        The first requirement that does not hold, or None.
+
+    Raises:
+        BindingFailed: If a binding in a requirement has no value.
+        ValueError: If a bound requirement is not a valid requirement, a
+            content error; the message names the command.
+    """
+    for requires in command.requires:
+        bound = _map_values(
+            requires.requirement,
+            lambda binding: _value(binding, args, state),
+        )
+        try:
+            requirement = _REQUIREMENT.validate_python(bound)
+        except ValidationError as error:
+            raise ValueError(
+                f"command '{command.name}' requires {bound!r}, which is no "
+                f"requirement: {error}"
+            ) from None
+        result = evaluate(requirement, state, args[ACTOR])
+        if not result.holds:
+            assert result.failed is not None  # set whenever it fails
+            return Unmet(
+                reason=requires.refused_as, message=result.failed.message
+            )
+    return None
+
+
+def requires_problems(command: CommandFile) -> list[str]:
+    """Reports `requires` entries that are no requirement, before play.
+
+    Design: a binding's value is known only in play, so each binding is
+    replaced by a stand-in and only errors about other values count, such
+    as a misspelt key (ADR 0027). Run once the ruleset's modules are
+    loaded, since a module may register the requirement's type.
+
+    Args:
+        command: The command.
+
+    Returns:
+        One line per bad requirement.
+    """
+    found: list[str] = []
+    for requires in command.requires:
+        stood_in = _map_values(requires.requirement, lambda _: _STAND_IN)
+        try:
+            _REQUIREMENT.validate_python(stood_in)
+        except ValidationError as error:
+            errors = [e for e in error.errors() if e["input"] != _STAND_IN]
+            if errors:
+                found.append(
+                    f"'{command.name}' requires {requires.requirement!r}, "
+                    f"which is no requirement: {errors[0]['msg']}"
+                )
+    return found

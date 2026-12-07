@@ -12,6 +12,7 @@ from tabletop_gm.effects.base import Applied, Effect, Refusal, lookup
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.modules.knowledge.model import (
     NAME,
+    NEVER,
     Disclosure,
     Fact,
     KnowledgeState,
@@ -63,12 +64,21 @@ class Reveal(Effect[RevealParams]):
             params: Validated parameters.
 
         Returns:
-            `unknown_fact`, `not_a_character`, `already_known`, or None.
+            `unknown_fact`, `never_revealed`, `not_a_character`,
+            `already_known`, or None.
         """
         found = rules_by_ref(ctx.state).get(params.ref)
         if found is None:
             return Refusal(
                 reason="unknown_fact", message=f"there is no '{params.ref}'"
+            )
+        owner, rule = found
+        if rule.reveal == NEVER:
+            # Design: a `never` fact is engine-only truth; no command,
+            # not even its owner's `tell`, reveals it (ADR 0037).
+            return Refusal(
+                reason="never_revealed",
+                message=f"'{params.ref}' is never revealed",
             )
         learner = lookup(ctx, params.to)
         if isinstance(learner, Refusal):
@@ -78,7 +88,6 @@ class Reveal(Effect[RevealParams]):
                 reason="not_a_character",
                 message=f"{learner.name} cannot know things",
             )
-        owner, rule = found
         if knows_rule(params.to, owner, rule):
             return Refusal(
                 reason="already_known",

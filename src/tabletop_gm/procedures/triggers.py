@@ -5,7 +5,7 @@ scripted command, decides what. A model is never asked "do you want to
 act?". Triggers are checked after each command, inside its transaction.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
 from tabletop_gm.core.entity import JOIN_COMBAT, Controller, Entity, Trigger
 from tabletop_gm.core.events import Event
@@ -13,7 +13,6 @@ from tabletop_gm.core.space.distance import NoPosition, distance_between
 from tabletop_gm.core.space.sight import sees
 from tabletop_gm.core.state import DifferentLocations, GameState
 from tabletop_gm.core.turns import Reaction
-from tabletop_gm.effects.base import TARGET
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.procedures.participation import can_act
 from tabletop_gm.procedures.turns import harmful_targets_in, was_harmful
@@ -23,10 +22,6 @@ _FARTHEST = 1 << 30
 """Sorts after every real distance."""
 REACTION_QUEUED = "reaction.queued"
 """The type of event recording that a character will get a reaction turn."""
-
-
-def _addressed(character: Entity, args: Mapping[str, str]) -> bool:
-    return args.get(TARGET) == character.id
 
 
 def _sees_harm(
@@ -49,16 +44,17 @@ def _sees_harm(
 def fired(
     state: GameState,
     actor: str,
-    args: Mapping[str, str],
+    addressed: str | None,
     events: list[Event],
 ) -> list[Reaction]:
     """Returns the reactions a command fired, nearest to the actor first.
 
     Args:
-        state: The state after the command.
+        state: The state after the command, or after a refused attempt.
         actor: Who acted.
-        args: The command's bound arguments.
-        events: The command's events.
+        addressed: Who the command addressed, worked out before it ran
+            (`addressee`); None if nobody.
+        events: The command's events; none for a refused attempt.
 
     Returns:
         At most one reaction per GM character, its first trigger in the
@@ -79,7 +75,7 @@ def fired(
             if response is None:
                 continue
             holds = (
-                _addressed(character, args)
+                character.id == addressed
                 if trigger == Trigger.ADDRESSED
                 else _sees_harm(state, character, actor, events)
             )

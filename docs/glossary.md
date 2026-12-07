@@ -124,6 +124,7 @@ accepted ADRs written earlier still use them.
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
 | **trigger** | A rule that gives a GM character a reason to act: `addressed`, `harmful_in_view` (built); `item_taken`, `named` (later) | `reacts_to:` keys, `Trigger`, `procedures/triggers.py` | |
+| **addressee** | Who a command's attempt speaks to, for the `addressed` trigger: its `addresses:` binding, else its `target` argument. A refused attempt still addresses (ADR 0037) | `addresses:`, `addressee` | target |
 | **reaction** | A GM character's turn caused by a trigger; in `player_led` order it follows the players' turns, one per character per round | `Reaction`, `TurnOrder.reactions` | routine |
 | **join_combat** | The response that puts a character in a fight that is on or starting, wherever it stands | `reacts_to: {harmful_in_view: join_combat}` | join distance |
 | **scripted reaction** | A trigger mapped directly to a command, with no model | `reacts_to: {item_taken: refuse}` | agent reaction |
@@ -182,6 +183,7 @@ accepted ADRs written earlier still use them.
 | **perceive** | What a character knows is in its location, with live state while visible | `perceive(state, actor, translator)` | sight |
 | **known facts** | What a character has learned about things not in its location, and standalone facts | `known_facts(state, actor)` | perceive |
 | **knowledge requirement** | A command requirement that the actor knows something | `knows:` | |
+| **earshot** | How close a listener must be to be told something: in the same location, within a distance content writes (30 ft for `tell`) | `within:` requirement | sight |
 | **module** | One gameplay feature in one folder: its effects, commands, lint and tests | `src/tabletop_gm/modules/`, `content/modules/` | layer |
 | **kernel** | The shared, feature-free machinery modules build on | | |
 | **module data** | Fields and state a module declares; stored in one slot on `Entity` and `GameState`, written flat in YAML | `with_module_data`, `facts_of` | attribute |

@@ -39,7 +39,11 @@ def test_only_the_expected_refusals_happen(v5):
 
 def test_moving_east_before_opening_the_gate_is_blocked(v5):
     _, played = v5
-    [blocked] = [r for r in played.results if r.refusal is not None]
+    [blocked] = [
+        r
+        for r in played.results
+        if r.refusal is not None and r.refusal.reason == "exit_blocked"
+    ]
 
     assert blocked.refusal.reason == "exit_blocked"
     assert blocked.refusal.details["blocked_by"] == "feat.gate"
@@ -67,7 +71,7 @@ def test_the_adventure_ends_as_expected(v5):
     assert state.turn_order.mode == expect["mode"]
 
 
-CAVE_WALK = 7
+CAVE_WALK = 9
 """The step that walks toward the goblin in the cave, out of combat."""
 
 

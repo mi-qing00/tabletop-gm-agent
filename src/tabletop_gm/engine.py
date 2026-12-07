@@ -43,7 +43,15 @@ from tabletop_gm.procedures.turns import (
     end_turn,
     ensure_turns,
 )
-from tabletop_gm.ruleset.commands import ACTOR, BindingFailed, CommandFile
+from tabletop_gm.ruleset.commands import (
+    ACTOR,
+    BindingFailed,
+    CommandFile,
+    Unmet,
+    addressee,
+    requires_problems,
+    unmet_requirement,
+)
 from tabletop_gm.ruleset.content import Ruleset, World
 from tabletop_gm.ruleset.manifest import load_modules
 from tabletop_gm.ruleset.modes import (
@@ -124,8 +132,10 @@ class CommandResult(BaseModel):
     """What one call into the engine did.
 
     Attributes:
-        state: The state after; the very object passed in on a refusal.
-        events: The events recorded; none on a refusal.
+        state: The state after; on a refusal, the very object passed in,
+            unless the refused attempt addressed someone who reacts.
+        events: The events recorded; on a refusal, only the queued
+            reaction of whoever the attempt addressed, if any.
         resolutions: One record per resolution, in order (ADR 0026).
         refusal: Why nothing happened, if it was refused.
         turn: Whose turn it is now; None if no player can act.
@@ -164,7 +174,8 @@ class Engine:
             versions: Stamped on events; taken from the content if None.
 
         Raises:
-            ValueError: If a command's tree is not a valid effect tree, a
+            ValueError: If a command's tree is not a valid effect tree or
+                its `requires` holds no requirement, a
                 mode names an order or movement rule that is not
                 registered, or a listed module cannot be loaded.
         """
@@ -187,6 +198,9 @@ class Engine:
                 parse_tree(loaded.command.tree)
             except BadTree as error:
                 raise ValueError(f"{loaded.path}: {error}") from None
+            problems = requires_problems(loaded.command)
+            if problems:
+                raise ValueError(f"{loaded.path}: {problems[0]}")
 
     def begin(self, state: GameState, dice: Dice) -> CommandResult:
         """Runs the modules' after_command hooks once on a loaded world.
@@ -331,14 +345,63 @@ class Engine:
         bound = {**args, ACTOR: actor}
         try:
             tree = instantiate(authored, bound, state)
+            unmet = unmet_requirement(authored, bound, state)
         except BindingFailed as failed:
             return self._refuse(state, failed.reason, str(failed))
+        addressed = addressee(authored, bound, state)
+        if unmet is not None:
+            return self._unmet(state, actor, addressed, unmet, dice)
         refusal = self._policy(state, actor, authored, tree)
         if refusal is not None:
             return CommandResult(
                 state=state, refusal=refusal, turn=self.whose_turn(state)
             )
-        return self._run(state, authored, bound, tree, dice, decided_by)
+        return self._run(
+            state, authored, bound, addressed, tree, dice, decided_by
+        )
+
+    def _unmet(
+        self,
+        state: GameState,
+        actor: str,
+        addressed: str | None,
+        unmet: Unmet,
+        dice: Dice,
+    ) -> CommandResult:
+        """Refuses a command whose requirement does not hold.
+
+        Design: the attempt still addresses someone, so a seller asked to
+        sell at an unknown price can answer (ADR 0037). Only the owed
+        reaction is kept, in a bookkeeping transaction; nothing else
+        changes.
+
+        Args:
+            state: The state before; never changed.
+            actor: Who attempted it.
+            addressed: Who the attempt addressed, if anyone.
+            unmet: The requirement that failed.
+            dice: Unused by bookkeeping, but every transaction has dice.
+
+        Returns:
+            The refusal, with the queued reaction's state and event if the
+            attempt fired one.
+        """
+        refused = self._refuse(state, unmet.reason, unmet.message)
+        reactions = fired(state, actor, addressed, [])
+        if not reactions or state.turn_order is None:
+            return refused
+        tx = CommandTransaction(
+            state, dice, self.versions, actor=actor, is_command=False
+        )
+        ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
+        queue_reactions(ctx, reactions)
+        committed = tx.commit()
+        return CommandResult(
+            state=committed.state,
+            events=committed.events,
+            refusal=refused.refusal,
+            turn=self.whose_turn(committed.state),
+        )
 
     def _policy(
         self, state: GameState, actor: str, command: CommandFile, tree: Node
@@ -379,6 +442,7 @@ class Engine:
         state: GameState,
         command: CommandFile,
         args: Mapping[str, str],
+        addressed: str | None,
         tree: Node,
         dice: Dice,
         decided_by: str | None,
@@ -419,7 +483,7 @@ class Engine:
             )
         # Design: triggers are checked after each command, before its
         # turn can end, so reaction turns follow it (ADR 0032, ADR 0033).
-        reactions = fired(ctx.state, actor, args, list(ctx.events))
+        reactions = fired(ctx.state, actor, addressed, list(ctx.events))
         queue_reactions(ctx, reactions)
         self._spend(ctx, command, actor)
         apply_mode_rules(

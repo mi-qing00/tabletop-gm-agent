@@ -24,7 +24,12 @@ from tabletop_gm.core.requirements import Requirement, names_in
 
 # Importing the module registers the layout rules (ADR 0031).
 from tabletop_gm.ruleset import layout_lint as layout_lint
-from tabletop_gm.ruleset.commands import NAME, bindings_in, params_named
+from tabletop_gm.ruleset.commands import (
+    NAME,
+    command_bindings,
+    params_named,
+    requires_problems,
+)
 from tabletop_gm.ruleset.content import (
     ATTITUDE,
     CIRCUMSTANCE,
@@ -465,14 +470,14 @@ def check_skill_abilities(ruleset: Ruleset, world: World) -> list[str]:
 
 @lint_rule("command_bindings")
 def check_command_bindings(ruleset: Ruleset, world: World) -> list[str]:
-    """Reports a binding naming an undeclared parameter or a bad name.
+    """Reports a bad binding, or a `requires` entry that is no requirement.
 
     Design: bindings are structured terms checked before play (ADR 0027).
     """
     found: list[str] = []
     for loaded in ruleset.commands.values():
         command = loaded.command
-        for binding in bindings_in(command.tree):
+        for binding in command_bindings(command):
             part = params_named(binding)
             if part.param not in command.params:
                 found.append(
@@ -485,6 +490,10 @@ def check_command_bindings(ruleset: Ruleset, world: World) -> list[str]:
                         f"{loaded.path}: binding reads '{name}', which is "
                         "not a valid attribute or relation name"
                     )
+        found.extend(
+            f"{loaded.path}: {problem}"
+            for problem in requires_problems(command)
+        )
     return found
 
 

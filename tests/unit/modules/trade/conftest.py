@@ -10,4 +10,4 @@ def trade(isolated_registries: None) -> None:
     Inside each test, after the registries are snapshotted, so the effects
     are gone again afterwards (ADR 0038).
     """
-    load_modules(["trade"])
+    load_modules(["knowledge", "trade"])

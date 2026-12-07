@@ -117,5 +117,10 @@ forbidden_modules = ["tabletop_gm.modules"]
 name = "Modules import only the modules they declare"
 type = "independence"
 modules = ["tabletop_gm.modules.*"]
-ignore_imports = []
+ignore_imports = [
+    "tabletop_gm.modules.trade -> tabletop_gm.modules.knowledge",
+    "tabletop_gm.modules.trade -> tabletop_gm.modules.knowledge.**",
+    "tabletop_gm.modules.trade.** -> tabletop_gm.modules.knowledge",
+    "tabletop_gm.modules.trade.** -> tabletop_gm.modules.knowledge.**",
+]
 unmatched_ignore_imports_alerting = "none"

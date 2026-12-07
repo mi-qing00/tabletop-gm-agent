@@ -152,7 +152,7 @@ def test_reveal_refuses(state, ref, to, reason):
 def test_a_ruleset_without_knowledge_has_no_sight_hook():
     world = load_world(THORNFIELD)
     rules = load_ruleset(ROOT / "content/rulesets/basic")
-    without = rules.model_copy(update={"modules": ["trade"]})
+    without = rules.model_copy(update={"modules": []})
 
     started = Engine(without, world).begin(initial_state(world), Dice(1))
 

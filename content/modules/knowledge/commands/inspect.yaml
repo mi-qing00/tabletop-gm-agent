@@ -1,0 +1,12 @@
+# Look closely: one roll reveals every hidden `inspect` fact it beats, each
+# with its own skill and difficulty. Retries are allowed (ADR 0037).
+name: inspect
+description: "look closely at something or someone for what is hidden"
+cost: action
+params: {actor: character, target: entity}
+tree:
+  type: resolve
+  procedure: inspect
+  params: {actor: {param: actor}, target: {param: target}}
+  on_success: {type: sequence, steps: []}
+  on_failure: {type: sequence, steps: []}

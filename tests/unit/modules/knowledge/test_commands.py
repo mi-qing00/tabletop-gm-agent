@@ -1,0 +1,256 @@
+"""T6: tell, inspect, read, and knowing the price to buy (ADR 0037)."""
+
+from typing import Any
+
+import pytest
+
+from tabletop_gm.core.dice import Dice
+from tabletop_gm.core.resolution import Verdict
+from tabletop_gm.core.state import GameState
+from tabletop_gm.engine import CommandResult, Engine
+from tabletop_gm.modules.knowledge.effects import REVEALED
+from tabletop_gm.modules.knowledge.queries import knows
+from tabletop_gm.procedures.triggers import REACTION_QUEUED
+from tabletop_gm.ruleset.content import initial_state, load_ruleset
+from tests.conftest import ROOT
+from tests.unit.ruleset.helpers import character, world
+
+HERE = {"location": "loc.square"}
+PRICE = "item.sword.price"
+SIXTEEN = 12
+"""A seed whose first d20 is 16."""
+
+
+def knowledge(**fields: Any) -> dict[str, Any]:
+    return {"module_data": {"knowledge": fields}}
+
+
+def fact(local: str, reveal: Any) -> dict[str, Any]:
+    return {"id": local, "text": f"the {local} one", "reveal": reveal}
+
+
+def inspect(difficulty: str) -> dict[str, Any]:
+    return {"inspect": {"skill": "investigation", "difficulty": difficulty}}
+
+
+ENTITIES = (
+    {
+        "id": "loc.square",
+        "type": "location",
+        "noun": "square",
+        "name": "square",
+        "size": [100, 20],
+    },
+    character(
+        "pc.hero",
+        position=[0, 0],
+        relations=HERE,
+        inventory=["item.note"],
+        attributes={"int": 10, "coins": 10, "hp": 5, "max_hp": 5},
+    ),
+    character(
+        "npc.odo",
+        noun="trader",
+        controller="gm_agent",
+        menu=["tell"],
+        reacts_to={"addressed": "agent"},
+        position=[5, 0],
+        relations=HERE,
+        inventory=["item.sword"],
+        attributes={"coins": 0, "hp": 5, "max_hp": 5},
+        **knowledge(facts=[fact("lair", "told"), fact("raids", "never")]),
+    ),
+    character(
+        "npc.far",
+        controller="gm_agent",
+        menu=[],
+        position=[60, 0],
+        relations=HERE,
+        attributes={"hp": 5, "max_hp": 5},
+    ),
+    {
+        "id": "item.sword",
+        "type": "item",
+        "noun": "sword",
+        "name": "sword",
+        "attributes": {"price": 10},
+        **knowledge(
+            disclose={"price": {"reveal": "told", "known_by": ["npc.odo"]}}
+        ),
+    },
+    {
+        "id": "item.note",
+        "type": "item",
+        "noun": "note",
+        "name": "note",
+        **knowledge(facts=[fact("words", "read"), fact("seal", "sight")]),
+    },
+    {
+        "id": "feat.statue",
+        "type": "feature",
+        "noun": "statue",
+        "name": "statue",
+        "position": [0, 10],
+        "relations": HERE,
+        **knowledge(
+            facts=[
+                fact("crack", inspect("easy")),
+                fact("rune", inspect("moderate")),
+                fact("hollow", inspect("hard")),
+            ]
+        ),
+    },
+)
+
+
+@pytest.fixture
+def engine() -> Engine:
+    return Engine(
+        load_ruleset(ROOT / "content/rulesets/basic"), world(*ENTITIES)
+    )
+
+
+@pytest.fixture
+def state(engine) -> GameState:
+    """The square, seen, with the turn order started."""
+    begun = engine.begin(initial_state(engine.world), Dice(1)).state
+    return engine.end_turn(begun, Dice(1)).state
+
+
+def reveals(result: CommandResult) -> list[tuple[str, str]]:
+    return [
+        (str(e.data["ref"]), str(e.data["to"]))
+        for e in result.events
+        if e.type == REVEALED
+    ]
+
+
+def run_command(engine, state, actor, command, seed=1, **args) -> CommandResult:
+    return engine.execute(state, actor, command, args, Dice(seed=seed))
+
+
+def test_buying_before_knowing_the_price_is_refused_and_changes_nothing(
+    engine, state
+):
+    result = run_command(engine, state, "pc.hero", "buy", item="item.sword")
+
+    assert result.refusal is not None
+    assert result.refusal.reason == "price_unknown"
+    assert result.state.entities == state.entities
+    assert result.state.module_data == state.module_data
+    # Design: the attempt addresses the seller, who reacts (ADR 0037).
+    [queued] = result.events
+    assert queued.type == REACTION_QUEUED
+    assert queued.data["character"] == "npc.odo"
+
+
+def test_after_odo_tells_the_price_the_same_buy_succeeds(engine, state):
+    refused = run_command(engine, state, "pc.hero", "buy", item="item.sword")
+    odo_turn = engine.end_turn(refused.state, Dice(1))
+    assert engine.whose_turn(odo_turn.state).actor == "npc.odo"
+
+    told = run_command(
+        engine, odo_turn.state, "npc.odo", "tell", to="pc.hero", fact=PRICE
+    )
+    back = engine.end_turn(told.state, Dice(1))
+    bought = run_command(
+        engine, back.state, "pc.hero", "buy", item="item.sword"
+    )
+
+    assert told.refusal is None
+    assert reveals(told) == [(PRICE, "pc.hero")]
+    assert bought.refusal is None
+    assert bought.state.holder_of("item.sword") == "pc.hero"
+    assert bought.state.get("npc.odo").number("coins") == 10
+
+
+@pytest.mark.parametrize(
+    ("actor", "args", "reason"),
+    [
+        (
+            "pc.hero",
+            {"to": "npc.odo", "fact": "npc.odo.lair"},
+            "teller_does_not_know",
+        ),
+        (
+            "pc.hero",
+            {"to": "npc.odo", "fact": "npc.odo.nothing"},
+            "teller_does_not_know",
+        ),
+        (
+            "pc.hero",
+            {"to": "npc.far", "fact": "item.note.seal"},
+            "out_of_earshot",
+        ),
+    ],
+)
+def test_tell_is_refused_unless_known_and_within_earshot(
+    engine, state, actor, args, reason
+):
+    result = run_command(engine, state, actor, "tell", **args)
+
+    assert result.refusal is not None
+    assert result.refusal.reason == reason
+    assert result.state.entities == state.entities
+    assert result.state.module_data == state.module_data
+
+
+def test_a_never_fact_cannot_be_told_even_by_its_owner(engine, state):
+    refused = run_command(engine, state, "pc.hero", "buy", item="item.sword")
+    odo_turn = engine.end_turn(refused.state, Dice(1)).state
+
+    result = run_command(
+        engine, odo_turn, "npc.odo", "tell", to="pc.hero", fact="npc.odo.raids"
+    )
+
+    assert result.refusal is not None
+    assert result.refusal.reason == "never_revealed"
+
+
+def test_an_inspect_total_of_16_reveals_easy_and_moderate_not_hard(
+    engine, state
+):
+    result = run_command(
+        engine, state, "pc.hero", "inspect", seed=SIXTEEN, target="feat.statue"
+    )
+
+    [resolution] = result.resolutions
+    assert resolution.working is not None
+    assert resolution.working.roll.value == 16
+    assert resolution.verdict == Verdict.SUCCESS
+    assert reveals(result) == [
+        ("feat.statue.crack", "pc.hero"),
+        ("feat.statue.rune", "pc.hero"),
+    ]
+    assert not knows(result.state, "pc.hero", "feat.statue.hollow")
+
+
+def test_inspect_may_be_retried_for_what_is_still_hidden(engine, state):
+    first = run_command(
+        engine, state, "pc.hero", "inspect", seed=SIXTEEN, target="feat.statue"
+    )
+    again = run_command(
+        engine,
+        first.state,
+        "pc.hero",
+        "inspect",
+        seed=SIXTEEN,
+        target="feat.statue",
+    )
+
+    [resolution] = again.resolutions
+    assert again.refusal is None
+    assert resolution.verdict == Verdict.FAILURE
+    assert reveals(again) == []
+
+
+def test_reading_a_note_reveals_its_facts_once(engine, state):
+    first = run_command(engine, state, "pc.hero", "read", item="item.note")
+    again = run_command(
+        engine, first.state, "pc.hero", "read", item="item.note"
+    )
+
+    assert reveals(first) == [("item.note.words", "pc.hero")]
+    assert reveals(again) == []
+    [resolution] = again.resolutions
+    assert resolution.verdict == Verdict.FAILURE

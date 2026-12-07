@@ -14,5 +14,9 @@ def register() -> None:
     effect("transfer")(Transfer)
 
 
-MODULE = Module(name="trade", register=register)
+# Design: `buy` requires knowing the price, a `knows` requirement that
+# knowledge registers (ADR 0037); trade imports none of its code.
+MODULE = Module(
+    name="trade", depends_on=("knowledge",), register=register
+)
 """Trade's manifest."""

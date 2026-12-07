@@ -118,7 +118,9 @@ def test_no_author_id_or_note_appears_in_what_queries_return(rules):
     state = played.state
     odo = state.get("npc.odo")
     state.replace(odo.model_copy(update={"notes": ("NOTE: he lies",)}))
-    state = told(state, rules, "item.sword.price")
+    # Odo told the price in play (T6); his lair is told here.
+    assert knows(state, TRAVELER, "item.sword.price")
+    state = told(state, rules, "npc.odo.lair")
 
     for actor in (TRAVELER, "npc.odo"):
         text = dumped(state, rules, actor)

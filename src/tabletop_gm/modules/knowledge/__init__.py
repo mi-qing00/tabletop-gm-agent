@@ -4,6 +4,7 @@ The module owns its data (ADR 0038 amendment): `facts` and `disclose` on
 entities, and the world's standalone facts in the game state.
 """
 
+from tabletop_gm.core.requirements import register_requirement
 from tabletop_gm.effects.base import effect
 from tabletop_gm.effects.hooks import AFTER_COMMAND, Hook
 from tabletop_gm.modules.knowledge.effects import AssignHandle, Reveal
@@ -19,11 +20,24 @@ from tabletop_gm.modules.knowledge.model import (
     KnowledgeFields,
     KnowledgeState,
 )
+from tabletop_gm.modules.knowledge.procedures import (
+    INSPECT,
+    READ_PROCEDURE,
+    Inspect,
+    Read,
+)
+from tabletop_gm.modules.knowledge.requirements import (
+    KNOWS,
+    WITHIN,
+    Knows,
+    Within,
+)
 from tabletop_gm.modules.knowledge.sight import (
     ASSIGN_HANDLE,
     REVEAL,
     reveal_sight,
 )
+from tabletop_gm.procedures.base import procedure
 from tabletop_gm.ruleset.lint_registry import LINT_RULES, module_rule
 from tabletop_gm.ruleset.manifest import Module
 
@@ -41,9 +55,13 @@ SIGHT_HOOK = "knowledge.sight"
 
 
 def register() -> None:
-    """Adds knowledge's effects, sight hook and lint rules."""
+    """Adds knowledge's effects, procedures, requirements, hook and lints."""
     effect(REVEAL)(Reveal)
     effect(ASSIGN_HANDLE)(AssignHandle)
+    procedure(INSPECT)(Inspect)
+    procedure(READ_PROCEDURE)(Read)
+    register_requirement(KNOWS, Knows())
+    register_requirement(WITHIN, Within())
     AFTER_COMMAND.add(SIGHT_HOOK, Hook(module=NAME, run=reveal_sight))
     for name, rule in LINT.items():
         LINT_RULES.add(name, module_rule(NAME, rule))
