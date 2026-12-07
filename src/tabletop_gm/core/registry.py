@@ -5,7 +5,9 @@ create one instance, and tests can create their own instead of touching the
 shared ones (ADR 0018).
 """
 
-from collections.abc import Callable
+import weakref
+from collections.abc import Callable, Mapping
+from typing import Any, ClassVar
 
 
 class Registry[T]:
@@ -15,6 +17,9 @@ class Registry[T]:
         name: What the registry holds, e.g. "effect"; used in error messages.
     """
 
+    # Any: the registries hold different item types; `every` only snapshots.
+    _every: ClassVar[weakref.WeakSet["Registry[Any]"]] = weakref.WeakSet()
+
     def __init__(self, name: str) -> None:
         """Creates an empty registry.
 
@@ -23,6 +28,35 @@ class Registry[T]:
         """
         self.name = name
         self._items: dict[str, T] = {}
+        Registry._every.add(self)
+
+    @classmethod
+    def every(cls) -> "list[Registry[Any]]":
+        """Returns every registry that exists, so tests can snapshot them all.
+
+        Returns:
+            The registries, in no particular order.
+        """
+        return list(cls._every)
+
+    def snapshot(self) -> dict[str, T]:
+        """Returns a copy of what is registered, for `restore`.
+
+        Returns:
+            The registered items by name.
+        """
+        return dict(self._items)
+
+    def restore(self, items: Mapping[str, T]) -> None:
+        """Replaces what is registered with an earlier snapshot.
+
+        Design: registries are process-global, so tests snapshot and
+        restore them to stay independent of each other (ADR 0018).
+
+        Args:
+            items: A snapshot taken with `snapshot`.
+        """
+        self._items = dict(items)
 
     def register(self, name: str) -> Callable[[T], T]:
         """Returns a decorator that registers a class or function as `name`.

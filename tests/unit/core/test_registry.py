@@ -50,3 +50,15 @@ def test_a_local_registry_does_not_touch_the_shared_ones():
 
     assert EFFECTS.names() == before
     assert "heal" not in EFFECTS
+
+
+def test_restore_puts_back_what_a_snapshot_held():
+    registry: Registry[int] = Registry("number")
+    registry.add("one", 1)
+    before = registry.snapshot()
+    registry.add("two", 2)
+
+    registry.restore(before)
+
+    assert registry.names() == ["one"]
+    assert registry in Registry.every()
