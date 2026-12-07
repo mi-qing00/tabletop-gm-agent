@@ -109,7 +109,7 @@ Other decisions that shape the console:
 | Resolutions | procedure, verdict, critical, rolls, working (the numbers), margin and blow labels, health before and after | `core/resolution.py` | built |
 | Grid and sight | a location's grid, positions, paths, `sees`, `visible_from`, cover | `core/space/` | built |
 | Labels and numbers | label sets and the numbers behind them | `content/rulesets/basic/labels.yaml`, `ruleset/translate.py` | built |
-| Knowledge | facts, disclosed attributes, `known_by`, handles; `perceive`, `known_facts`, `knows` | `modules/knowledge/` | in progress (M2.6 T4 to T5) |
+| Knowledge | facts, disclosed attributes, `known_by`, handles; `perceive` (with a `here` record), `known_facts`, `self_knowledge`, `knows` | `modules/knowledge/queries.py` | built (M2.6 T5; T5a adds `here` and `self_knowledge`) |
 | Call log | every model call: role, prompt version, model, briefing hash, reply, validation, retries, latency, tokens | ADR 0036 | designed (M3) |
 | Transcript | per message: player text, route, steps, NPC lines, GM asides, narration | ADR 0034 to 0036 | designed (M3) |
 | Trace spans | message, workflow, agent call and command runs with timings | ADR 0039 | designed (M3) |
@@ -119,6 +119,9 @@ Other decisions that shape the console:
 `end_turn(state, dice) -> CommandResult`. The turn loop is `pipeline/loop.run`, which asks a
 `Controller` per character (`player`, a behaviour, or `gm_agent`). In the browser, the player's
 message is the player controller's input.
+
+**Starting play:** `Engine.begin(state)` must run once on a freshly loaded world (first sight
+reveals and handles, ADR 0037 amendment); the console's server must call it.
 
 **Replay:** `Dice(replay=[...])` and, from M3, `RecordedModel` replaying the call log, reproduce a
 session exactly.

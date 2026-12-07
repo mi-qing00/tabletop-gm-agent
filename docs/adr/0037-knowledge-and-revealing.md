@@ -84,3 +84,17 @@ The pipeline maps them back to ids. Once a name is known, briefings show it besi
   characters who start out knowing something.
 - **Difficulty labels are additive modifiers** (easy 0, moderate +5, hard +10, very hard +15) on
   a base of 10, keeping one meaning for `modifier` (ADR 0001 amendment).
+
+## Amendment (2026-12-07): perception details
+
+- **Handles number in perception order:** the first `goblin` a character perceives is `goblin`,
+  the next `goblin_2`, so a handle never hints at something unseen.
+- **Carried items are seen** when their holder is visible and the item is wielded or marked
+  `shown: true` (worn, on display); the rest of an inventory is unseen.
+- **Locations have nouns**, and `perceive(state, actor, translator)` returns a `here` record:
+  the current location's known name or noun, its known facts, and its exits labelled by what
+  the character knows of each destination.
+- **`self_knowledge(state, actor)`** returns a character's own facts and disclosed attributes,
+  including `never` ones, for that character's own briefing only.
+- **`Engine.begin`** runs the after-command hooks once on a freshly loaded world (sight reveals,
+  handles); every entry point that starts play must call it.
