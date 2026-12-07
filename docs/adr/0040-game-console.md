@@ -1,6 +1,6 @@
 # 0040. The game console: server, frames and recordings
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Amends: ADR 0006 (a second sanctioned file for the clock), ADR 0039 (what a trace file holds)
 - Relies on: ADR 0032 amendment (when a player's turn ends)
@@ -24,18 +24,23 @@ session id need both.
 
 The **story column** shows only what a player sees: narration and GM asides as two distinct
 voices (ADR 0034), the player's own state card with its numbers (ADR 0001), and the input. The
-**inspector** is a drawer beside it, toggled with a key, with three tabs: "see as", numbers
-(commands, events and resolutions with their working, and the message's runs with their
-LangSmith links) and state (snapshot, grid, diff).
-Every number about other characters and about rolls lives in the drawer. Closing it gives the
-player's view; opening it shows the same moment from the inside.
+**inspector** is a drawer beside it, toggled with a key, with three tabs in this order: "see as",
+numbers (commands, events and resolutions with their working, and the message's runs with their
+LangSmith links) and state (snapshot, grid, diff). Every number about other characters and about
+rolls lives in the drawer, and so do the LangSmith links: the story column has none. Closing the
+drawer gives the player's view; opening it shows the same moment from the inside.
+
+- During play the drawer opens on **numbers**.
+- Clicking a character on the grid opens **"see as"** for that character.
 
 The first version builds, in order: live play (the base everything sits on), "see as", numbers,
 state and grid, then recordings and scrubbing.
 
-**Look:** two materials. The story column is paper with a literary serif, and the GM aside is set
-as a margin note outside the text. The drawer is a dark instrument panel in a monospace, with
-numbers in an accent colour.
+**Look:** two materials. The story column is paper with a literary serif. The player's lines and
+the narration are upright; only the GM aside is italic, set as a margin note outside the text.
+The drawer is a dark instrument panel in a monospace, with numbers in an accent colour. The
+approved wireframes are the design artifact
+[Game console wireframes (M4)](https://claude.ai/artifact/D3fV53kUe7QuiGYgafB48V).
 
 ### The server
 
@@ -200,7 +205,7 @@ the console.
 ## Consequences
 
 - LangSmith covers generic LLM tracing; the console builds only game views, and links each message
-  and agent call to its LangSmith run.
+  and agent call to its LangSmith run from the drawer.
 - Live play, a browser refresh and an opened recording are the same thing to the browser: a list
   of frames.
 - The console shows nothing until M3's observer exists; M4 depends on M3.
