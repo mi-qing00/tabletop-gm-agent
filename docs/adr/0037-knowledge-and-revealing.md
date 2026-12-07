@@ -98,3 +98,13 @@ The pipeline maps them back to ids. Once a name is known, briefings show it besi
   including `never` ones, for that character's own briefing only.
 - **`Engine.begin`** runs the after-command hooks once on a freshly loaded world (sight reveals,
   handles); every entry point that starts play must call it.
+
+## Amendment (2026-12-07): inspect, read and earshot
+
+- `inspect` rolls once per distinct skill among the target's hidden facts; each roll reveals that
+  skill's facts whose difficulty it beats. With nothing hidden it fails without a roll, so the
+  player is not told nothing is there.
+- `read` requires holding the item, or being within 5 ft of it and seeing it.
+- `within` (a distance requirement, used for earshot) is a core requirement type beside distance
+  and sight, not part of the knowledge module.
+- `trade` depends on `knowledge`, because `buy` requires knowing the price.
