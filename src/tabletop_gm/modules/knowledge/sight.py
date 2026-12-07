@@ -8,7 +8,7 @@ to an opened door, what each character now sees is revealed in the same
 command; `Engine.begin` runs it once at world load (ADR 0037, ADR 0038).
 """
 
-from tabletop_gm.core.entity import EntityType
+from tabletop_gm.core.entity import WIELDING, EntityType
 from tabletop_gm.core.space.sight import visible_from
 from tabletop_gm.core.state import GameState
 from tabletop_gm.effects.context import EffectContext
@@ -16,6 +16,7 @@ from tabletop_gm.effects.interpreter import run
 from tabletop_gm.effects.tree import Leaf
 from tabletop_gm.modules.knowledge.model import (
     SIGHT,
+    knowledge_of,
     knowledge_state,
     knows_rule,
     rules_by_ref,
@@ -27,6 +28,37 @@ ASSIGN_HANDLE = "assign_handle"
 """The effect run the first time a character perceives an entity."""
 
 
+def in_view(state: GameState, viewer: str) -> list[str]:
+    """Returns what a character sees in its location, carried items too.
+
+    An item someone carries is seen when its holder is the viewer or is
+    visible, and it is wielded or `shown` (ADR 0037 amendment).
+
+    Args:
+        state: The state.
+        viewer: The character.
+
+    Returns:
+        Entity ids, not the viewer or its location: the viewer's own items,
+        then each visible entity in id order, each followed by the items
+        of its that are seen.
+    """
+    visible = sorted(visible_from(state, viewer))
+    seen: list[str] = []
+    for holder_id in [viewer, *visible]:
+        if holder_id != viewer:
+            seen.append(holder_id)
+        holder = state.get(holder_id)
+        seen += [
+            item_id
+            for item_id in holder.inventory
+            if holder_id == viewer
+            or holder.relations.get(WIELDING) == item_id
+            or knowledge_of(state.get(item_id)).shown
+        ]
+    return seen
+
+
 def seen_by(state: GameState, viewer: str) -> list[str]:
     """Returns what a character sees: its location, then what is in view.
 
@@ -35,13 +67,13 @@ def seen_by(state: GameState, viewer: str) -> list[str]:
         viewer: The character.
 
     Returns:
-        Entity ids: the viewer's location first, then each visible entity
-        in id order. Empty if the viewer is in no location.
+        Entity ids: the viewer's location first, then `in_view`. Empty if
+        the viewer is in no location.
     """
     where = state.location_of(viewer)
     if where is None:
         return []
-    return [where, *sorted(visible_from(state, viewer))]
+    return [where, *in_view(state, viewer)]
 
 
 def unseen_sight_refs(state: GameState, viewer: str) -> list[str]:
@@ -67,20 +99,20 @@ def unseen_sight_refs(state: GameState, viewer: str) -> list[str]:
 
 
 def unhandled(state: GameState, viewer: str) -> list[str]:
-    """Returns what the viewer sees for the first time and can name.
+    """Returns what the viewer perceives for the first time and can name.
 
     Args:
         state: The state.
         viewer: The character.
 
     Returns:
-        Visible entities with a noun and no handle yet, in id order; its
-        location is not among them.
+        Its location, then what is in view, that has a noun and no handle
+        yet, in `seen_by` order.
     """
     held = knowledge_state(state).handles_of(viewer)
     return [
         entity_id
-        for entity_id in sorted(visible_from(state, viewer))
+        for entity_id in seen_by(state, viewer)
         if entity_id not in held and state.get(entity_id).noun is not None
     ]
 

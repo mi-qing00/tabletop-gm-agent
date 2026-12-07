@@ -190,11 +190,18 @@ accepted ADRs written earlier still use them.
 | **begin** | The engine call that runs the after_command hooks once on a freshly loaded world, before the first command; its events have no command id | `Engine.begin` | command |
 | **requirement type** | A kind of requirement a module adds to the union, written like the built-in ones | `register_requirement` | requirement |
 
-## Observability (ADR 0039)
+## Observability and the console (ADR 0039, 0040)
 
 | Term | Meaning | In code | Not to be confused with |
 | --- | --- | --- | --- |
 | **trace** | The record of one player message: its workflow, agent calls and commands, nested with timings | | event log |
 | **run** | One node in a trace: `chain` (message, workflow), `llm` (agent call), `tool` (engine command) | | command |
 | **observer** | The interface the pipeline and agents report to; outputs to LangSmith, trace files and a live stream | `observe/` | |
-| **console** | The React app: game client plus inspector panels, live over a WebSocket (M4) | | LangSmith |
+| **console** | The React app: game client plus inspector panels, live over a WebSocket (M4; ADR 0040) | | LangSmith |
+| **inspector** | The console's drawer beside the story column: "see as", numbers, state | `console/` | story column |
+| **see as** | The world from one character's perspective: what `perceive`, `known_facts` and `self_knowledge` return for it | `see_as` frame | sight |
+| **frame** | One JSON object between the console's server and browser, in the envelope `{type, seq, message_id?, payload}` | `observe/protocol.py` | message, event |
+| **snapshot** | The full game state carried by one `command_result` frame | | save |
+| **trace file** | A session's frames, one per line, opened by the console as a recording | `saves/<session>/trace.jsonl` | event log, call log |
+| **recording** | A trace file opened in the console, read-only; shows what happened, not a re-run | | replay |
+| **scrub** | Moving the console's cursor through a session's frames | | replay |

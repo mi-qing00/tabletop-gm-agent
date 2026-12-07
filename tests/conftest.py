@@ -1,3 +1,5 @@
+import importlib
+import pkgutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -5,6 +7,7 @@ import pytest
 
 # Registers the lint rules that need every registry, as `gm-lint` does, so
 # lint tests see the same rules whatever order they run in (ADR 0033).
+import tabletop_gm
 import tabletop_gm.registry_lint as registry_lint
 from tabletop_gm.core.entity import Controller, Entity, EntityType
 from tabletop_gm.core.registry import Registry
@@ -14,6 +17,12 @@ from tabletop_gm.ruleset import manifest
 __all__ = ["registry_lint"]
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# Every registry exists before the first snapshot: one first created by an
+# import inside a test would escape `isolated_registries`. Importing a
+# module registers nothing (ADR 0038), so importing them all is safe.
+for _info in pkgutil.walk_packages(tabletop_gm.__path__, "tabletop_gm."):
+    importlib.import_module(_info.name)
 
 
 @pytest.fixture(autouse=True)

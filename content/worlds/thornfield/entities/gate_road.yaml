@@ -1,6 +1,7 @@
 id: loc.gate_road
 type: location
 name: the road past the eastern gate
+noun: road
 relations: {parent: loc.thornfield}
 size: [120, 30]
 exits:

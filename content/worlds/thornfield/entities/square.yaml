@@ -1,6 +1,7 @@
 id: loc.square
 type: location
 name: the village square
+noun: square
 relations: {parent: loc.thornfield}
 size: [80, 80]
 exits:

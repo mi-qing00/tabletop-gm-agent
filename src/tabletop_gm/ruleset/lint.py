@@ -117,15 +117,14 @@ def check_characters_controlled(ruleset: Ruleset, world: World) -> list[str]:
     ]
 
 
-NAMED_BY_NOUN = frozenset(
-    {EntityType.CHARACTER, EntityType.ITEM, EntityType.FEATURE}
-)
-"""The entity types that need a noun (ADR 0037)."""
+NAMED_BY_NOUN = frozenset(EntityType)
+"""The entity types that need a noun: all of them, locations included
+(ADR 0037 amendment)."""
 
 
 @lint_rule("entity_needs_noun")
 def check_nouns(ruleset: Ruleset, world: World) -> list[str]:
-    """Reports a character, item or feature without a noun.
+    """Reports an entity without a noun.
 
     Design: a core rule, whatever modules the ruleset lists; every such
     entity needs a name before its real one is known (ADR 0038

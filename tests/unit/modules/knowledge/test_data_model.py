@@ -200,6 +200,7 @@ GOBLIN = {
 HALL = {
     "id": "loc.hall",
     "type": "location",
+    "noun": "place",
     "name": "hall",
     "size": [40, 40],
     "layout": [

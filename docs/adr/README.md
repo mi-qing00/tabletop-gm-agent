@@ -44,5 +44,6 @@ A decision is never edited away; a later ADR supersedes it and says so.
 | [0037](0037-knowledge-and-revealing.md) | Knowledge: facts, revealing and handles |
 | [0038](0038-feature-modules.md) | Feature modules |
 | [0039](0039-observability.md) | Observability: LangSmith traces and a live game console |
+| [0040](0040-game-console.md) | The game console: server, frames and recordings |
 
 New ADR: copy [`template.md`](template.md) to the next number.

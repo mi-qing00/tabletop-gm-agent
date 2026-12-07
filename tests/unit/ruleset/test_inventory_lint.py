@@ -18,6 +18,7 @@ def room(location_id: str = "loc.room") -> dict:
     return {
         "id": location_id,
         "type": "location",
+        "noun": "place",
         "name": location_id,
         "size": [20, 20],
     }

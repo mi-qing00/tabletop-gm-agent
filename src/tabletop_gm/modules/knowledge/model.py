@@ -157,12 +157,16 @@ class KnowledgeFields(BaseModel):
         facts: Its facts.
         disclose: Attribute name to how its value becomes known.
             Mechanics such as hp are never disclosed (ADR 0037).
+        shown: For items: seen when carried by someone visible, as when
+            worn or on display; other carried items are unseen unless
+            wielded (ADR 0037 amendment).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     facts: tuple[Fact, ...] = ()
     disclose: Disclosures = Field(default_factory=_no_disclosures)
+    shown: bool = False
 
     @model_validator(mode="after")
     def _ids_unique(self) -> Self:
@@ -354,11 +358,9 @@ def knowledge_state(state: GameState) -> KnowledgeState:
 def next_handle(state: GameState, viewer: str, entity: Entity) -> str:
     """Returns the handle a character gives an entity it first perceives.
 
-    The noun, numbered when repeated: numbered from 1 when the state holds
-    another entity with the same noun, so two goblins are `goblin_1` and
-    `goblin_2` in order of first perception, and a lone trader is
-    `trader` (ADR 0037). A later arrival with a noun already used
-    continues the numbering.
+    The noun, numbered in perception order: the first goblin a character
+    perceives is `goblin`, the next `goblin_2`, so a handle never hints at
+    something unseen (ADR 0037 amendment).
 
     Args:
         state: The game state.
@@ -370,12 +372,5 @@ def next_handle(state: GameState, viewer: str, entity: Entity) -> str:
     """
     noun = entity.noun or entity.type.value
     held = knowledge_state(state).handles_of(viewer)
-    same = [e for e in held if state.get(e).noun == noun]
-    others = [
-        e
-        for e in state.entities.values()
-        if e.noun == noun and e.id not in (entity.id, viewer)
-    ]
-    if not same and not others:
-        return noun
-    return f"{noun}_{len(same) + 1}"
+    same = sum(1 for e in held if state.get(e).noun == noun)
+    return noun if same == 0 else f"{noun}_{same + 1}"

@@ -1189,6 +1189,11 @@
       "title": "Relations",
       "type": "object"
     },
+    "shown": {
+      "default": false,
+      "title": "Shown",
+      "type": "boolean"
+    },
     "size": {
       "anyOf": [
         {

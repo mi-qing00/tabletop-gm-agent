@@ -18,6 +18,7 @@ from tabletop_gm.modules.knowledge.queries import (
     knows,
     perceive,
     resolve_handle,
+    self_knowledge,
 )
 from tabletop_gm.ruleset.content import (
     Ruleset,
@@ -56,7 +57,7 @@ def told(state: GameState, rules: Ruleset, ref: str) -> GameState:
 def test_the_traveler_perceives_odo_as_a_trader_without_his_secrets(
     started, rules
 ):
-    [odo] = perceive(started, TRAVELER, Translator(rules))
+    odo, sword = perceive(started, TRAVELER, Translator(rules)).entities
 
     assert (odo.handle, odo.noun, odo.name) == ("trader", "trader", None)
     assert [f.text for f in odo.facts] == [
@@ -70,6 +71,12 @@ def test_the_traveler_perceives_odo_as_a_trader_without_his_secrets(
         "healthy",
         "friendly",
     )
+    assert (sword.handle, sword.name, sword.disclosed) == (
+        "sword",
+        "a plain sword",
+        {},
+    )
+    assert [f.text for f in sword.facts] == ["an old but sharp sword"]
 
 
 def test_once_told_the_name_appears_beside_the_unchanged_handle(
@@ -77,7 +84,7 @@ def test_once_told_the_name_appears_beside_the_unchanged_handle(
 ):
     after = told(started, rules, "npc.odo.name")
 
-    [odo] = perceive(after, TRAVELER, Translator(rules))
+    odo = perceive(after, TRAVELER, Translator(rules)).entities[0]
 
     assert (odo.handle, odo.name) == ("trader", "Odo")
 
@@ -86,7 +93,8 @@ def test_out_of_sight_odo_is_gone_but_what_was_learned_remains(rules):
     played = play(load_scenario(ROOT / "tests/scenarios/v5_adventure.yaml"))
     state = played.state
 
-    handles = [p.handle for p in perceive(state, TRAVELER, Translator(rules))]
+    seen = perceive(state, TRAVELER, Translator(rules)).entities
+    handles = [p.handle for p in seen]
     learned = known_facts(state, TRAVELER)
 
     assert "trader" not in handles
@@ -99,8 +107,9 @@ def test_out_of_sight_odo_is_gone_but_what_was_learned_remains(rules):
 def dumped(state: GameState, rules: Ruleset, actor: str) -> str:
     perceived = perceive(state, actor, Translator(rules))
     return json.dumps(
-        [p.model_dump(mode="json") for p in perceived]
+        [perceived.model_dump(mode="json")]
         + [k.model_dump(mode="json") for k in known_facts(state, actor)]
+        + [o.model_dump(mode="json") for o in self_knowledge(state, actor)]
     )
 
 
@@ -115,10 +124,6 @@ def test_no_author_id_or_note_appears_in_what_queries_return(rules):
         text = dumped(state, rules, actor)
         assert "NOTE" not in text
         assert not [i for i in state.entities if i in text], text
-    assert {"about": "sword", "attribute": "price", "value": 10} in [
-        k.model_dump(exclude_none=True)
-        for k in known_facts(state, TRAVELER)
-    ]
 
 
 def test_knows_and_resolve_handle(started):
@@ -143,6 +148,7 @@ GOBLIN = {
 HALL = {
     "id": "loc.hall",
     "type": "location",
+    "noun": "place",
     "name": "hall",
     "size": [40, 40],
     "layout": [
@@ -153,16 +159,69 @@ HALL = {
 }
 
 
-def test_repeated_nouns_are_numbered_in_order_of_first_perception(rules):
+def test_handles_number_in_perception_order_and_never_change(rules):
     hero = character(relations={"location": "loc.hall"})
     built = world(hero, HALL, templates=(GOBLIN,))
     engine = Engine(rules, built)
+    begun = initial_state(built)
+    late = begun.get("npc.goblin_1")
+    # The first goblin starts out of the hall; it walks in later.
+    begun.replace(late.with_relations(location=None))
 
-    state = engine.begin(initial_state(built), Dice(1)).state
+    first = engine.begin(begun, Dice(1)).state
+    first.replace(late)
+    second = engine.begin(first, Dice(1)).state
 
-    assert dict(knowledge_state(state).handles_of("pc.hero")) == {
-        "npc.goblin_1": "goblin_1",
-        "npc.goblin_2": "goblin_2",
+    assert dict(knowledge_state(first).handles_of("pc.hero")) == {
+        "loc.hall": "place",
+        "npc.goblin_2": "goblin",
     }
-    again = engine.begin(state, Dice(1))
-    assert again.events == []
+    assert dict(knowledge_state(second).handles_of("pc.hero")) == {
+        "loc.hall": "place",
+        "npc.goblin_2": "goblin",
+        "npc.goblin_1": "goblin_2",
+    }
+
+
+def test_the_square_has_a_here_record_and_no_known_facts(started, rules):
+    here = perceive(started, TRAVELER, Translator(rules)).here
+
+    assert here is not None
+    assert here.name == "the village square"
+    assert [f.text for f in here.facts] == [
+        "a muddy, quiet square; every door is barred"
+    ]
+    assert [(e.direction, e.to) for e in here.exits] == [("east", "road")]
+    assert known_facts(started, TRAVELER) == []
+
+
+def test_a_carried_item_is_seen_only_when_wielded_or_shown(rules):
+    played = play(load_scenario(ROOT / "tests/scenarios/v5_adventure.yaml"))
+    state = played.state
+    goblin = state.get("npc.goblin")
+    [knife] = goblin.inventory
+    handles = knowledge_state(state).handles_of(TRAVELER)
+    assert knife in handles  # the goblin wields it
+
+    packed = initial_state(load_world(THORNFIELD))
+    packed.replace(
+        packed.get("npc.goblin").with_relations(wielding=None)
+    )
+    cave = packed.get("pc.traveler").with_relations(location="loc.cave")
+    packed.replace(cave.model_copy(update={"position": (45, 20)}))
+    seen = Engine(rules, load_world(THORNFIELD)).begin(packed, Dice(1)).state
+
+    held = knowledge_state(seen).handles_of(TRAVELER)
+    assert "npc.goblin" in held
+    assert knife not in held
+
+
+def test_self_knowledge_holds_ones_own_secrets_only(started):
+    odo = [o.text for o in self_knowledge(started, "npc.odo")]
+    mine = [o.text for o in self_knowledge(started, TRAVELER)]
+
+    assert "he sold the goblins a map of the village" in odo
+    assert [o.attribute for o in self_knowledge(started, "npc.odo")][-1] == (
+        "name"
+    )
+    assert not any("goblins" in (text or "") for text in mine)

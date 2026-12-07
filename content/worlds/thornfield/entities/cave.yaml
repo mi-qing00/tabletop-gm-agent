@@ -1,6 +1,7 @@
 id: loc.cave
 type: location
 name: the cave
+noun: cave
 relations: {parent: loc.thornfield}
 size: [60, 40]
 exits:

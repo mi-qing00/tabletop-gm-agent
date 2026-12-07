@@ -15,13 +15,19 @@ PILLAR = {"template": "tpl.pillar", "at": [15, 15]}
 
 
 def village() -> dict:
-    return {"id": "loc.village", "type": "location", "name": "village"}
+    return {
+        "id": "loc.village",
+        "type": "location",
+        "noun": "place",
+        "name": "village",
+    }
 
 
 def hall(*layout: dict, entity_id: str = HALL, **fields: object) -> dict:
     return {
         "id": entity_id,
         "type": "location",
+        "noun": "place",
         "name": entity_id,
         "relations": {"parent": "loc.village"},
         "size": [40, 40],

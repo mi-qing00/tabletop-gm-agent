@@ -37,6 +37,7 @@ def hall(*layout: dict) -> Entity:
         {
             "id": "loc.hall",
             "type": "location",
+            "noun": "place",
             "name": "hall",
             "size": [40, 40],
             "layout": list(layout),
