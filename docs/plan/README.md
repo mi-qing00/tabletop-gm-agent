@@ -11,6 +11,7 @@ plans only say what to do.
 | [m2.5-space.md](m2.5-space.md) | Space: positions, paths, sight | done: T1 to T8a and T10 ([pull request](https://github.com/mi-qing00/tabletop-gm-agent/pull/4)); T9 and T11 moved to after M3 |
 | [m2.6-knowledge.md](m2.6-knowledge.md) | Knowledge and feature modules | ready |
 | [m3-agents.md](m3-agents.md) | Agents: the authored-command workflow | draft; needs rework after M2.6 (catalogues, knowledge, handles, two renderings) |
+| [m4-console.md](m4-console.md) | The game console: play in the browser, inspector, recordings | draft; needs M3 merged first |
 
 A plan is finished when every acceptance criterion has a test, all six checks pass, and the pull
 request lists how each task was met.
