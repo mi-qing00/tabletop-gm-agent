@@ -47,3 +47,21 @@ remaining shared code is the kernel, without a rename for now.
 - A ruleset can run without a feature (a social scene without combat).
 - Module dependencies become explicit and checked.
 - Some shared code stays outside modules; the boundary is reviewed after the trial.
+
+## Amendment (2026-12-07): module data
+
+A module owns its **data** as well as its behaviour.
+
+- A module may declare **entity fields** and **state** as small Pydantic models. Knowledge
+  declares `facts` and `disclose` on entities, and `handles` and standalone `facts` on the state.
+- `Entity` and `GameState` each hold one read-only slot of module data, keyed by module name.
+  Core never knows what is inside.
+- **The YAML stays flat:** a top-level key such as `facts:` is routed to the listed module that
+  declared it. A key that no listed module declared is an error naming the file.
+- A module reads and writes its data through its own typed helpers (`facts_of(entity)`,
+  `entity.with_module_data(...)`); effects still return frozen copies.
+- A ruleset that does not list a module has none of its fields or state.
+- **Exception:** `noun` is a core field. Every entity needs a name before its real one is known,
+  whatever modules are listed.
+- **The one import exception:** the loader imports listed modules by name with `importlib`, from
+  the ruleset layer; import-linter cannot see that import.

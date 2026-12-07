@@ -181,6 +181,7 @@ accepted ADRs written earlier still use them.
 | **knowledge requirement** | A command requirement that the actor knows something | `knows:` | |
 | **module** | One gameplay feature in one folder: its effects, commands, lint and tests | `src/tabletop_gm/modules/`, `content/modules/` | layer |
 | **kernel** | The shared, feature-free machinery modules build on | | |
+| **module data** | Fields and state a module declares; stored in one slot on `Entity` and `GameState`, written flat in YAML | `with_module_data`, `facts_of` | attribute |
 | **manifest** | A module's name, `depends_on` and `register()`, in its `__init__.py` | `MODULE`, `ruleset.manifest.Module` | |
 | **after_command hook** | Module code the engine runs inside each command's transaction, after its tree | `effects.hooks.AFTER_COMMAND` | trigger |
 | **requirement type** | A kind of requirement a module adds to the union, written like the built-in ones | `register_requirement` | requirement |
