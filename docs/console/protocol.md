@@ -63,15 +63,19 @@ command_result            Engine.begin; message_id null, command_id null
 message_started           always first
   location                when the player's location or its grid changes
   command_result          one per engine call: execute, end_turn
-  run                     one per finished run, in the order runs end
+  run_started             when a run opens
+  run                     when that run closes, with its results
   narration | gm_aside    M3; at most one of each
   error                   if something failed
 message_done              always last, exactly once, even after an error
 ```
 
-- Frames inside a message come in the order they happen; a `run` frame arrives when its run
-  ends, so a parent run's frame follows its children's. The browser nests runs by
-  `parent_run_id`.
+- Frames inside a message come in the order they happen. A run sends `run_started` when it
+  opens and `run` when it closes, so a parent's `run_started` precedes its children's and its
+  `run` follows theirs. The browser nests runs by `parent_run_id`, and shows a run with
+  `run_started` but no `run` yet as **in progress**.
+- Every `run_started` gets its `run` before `message_done`: the observer closes runs in a
+  context manager, so a run closes with `status: "error"` even when an exception ends it.
 - The server accepts the next `player_command` or `player_message` only after `message_done`;
   one sent earlier gets `error` with code `busy`.
 - `perception` and errors about a browser frame have `message_id` null and are **not** written to
@@ -180,9 +184,10 @@ One call into the engine (`CommandResult`, `engine.py`), with its full snapshot.
 - `working` is where the numbers behind labels live: each `Total` has a `value` and its
   `working` lines (`term`, `value`), for the roll and for the difficulty.
 
-### `run`
+### `run_started`
 
-One finished run of the trace (ADR 0039), sent when it ends.
+A run of the trace (ADR 0039) has opened. It lets the live timeline show work in progress, such
+as an agent call still waiting for its model.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -190,7 +195,18 @@ One finished run of the trace (ADR 0039), sent when it ends.
 | `parent_run_id` | string or null | null for a message's root run |
 | `run_type` | `"chain"`, `"llm"` or `"tool"` | as in LangSmith |
 | `name` | string | `message`, `workflow`, the agent's role, or the command's name |
-| `start`, `end` | string | times |
+| `start` | string | the time it opened |
+
+### `run`
+
+The same run, closed, with everything known at the end. It repeats the `run_started` fields, so
+a `run` frame can be read on its own.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `run_id`, `parent_run_id`, `run_type`, `name`, `start` | | as in `run_started` |
+| `end` | string | the time it closed |
+| `status` | `"ok"` or `"error"` | `error` when an exception closed it |
 | `langsmith_url` | string or null | null when LangSmith tracing is off |
 | `data` | object | by run type, below |
 
@@ -199,10 +215,12 @@ One finished run of the trace (ADR 0039), sent when it ends.
 | message (`chain`) | the message id | `input` |
 | workflow (`chain`) | `<message id>/workflow` | `route`, `steps` |
 | agent call (`llm`) | the call id | `role`, `prompt_version`, `provider`, `model`, `tokens_in`, `tokens_out`, `latency_ms`, `attempts`, `valid`, `call_id` |
-| command (`tool`) | `<message id>/<seq of its command_result>` | `command_result_seq`, `refusal_reason` |
+| command (`tool`) | `<message id>/call<n>`, `n` counting engine calls in the message from 1 | `command_result_seq`, `refusal_reason` |
 
-The command run's key uses its frame's `seq`, so a refused command, which has no command id,
-still gets a stable run id.
+A run's id must be known when it opens, before its `command_result` frame exists, so the command
+run's key counts engine calls within the message instead of using a `seq`. A refused command,
+which has no command id, still gets a stable run id; the closing `run` links to its result
+through `command_result_seq`.
 
 ### `narration` (M3)
 
@@ -244,6 +262,10 @@ The query models exclude author ids (`entity`, `ref`, `location`) so that agents
 The frame **includes** them, because the console is a developer view and needs them to link a
 handle to its entity in the snapshot.
 
+**`perception` frames feed the inspector only.** The story column never renders them, and no
+agent or briefing ever reads them: briefings call the knowledge queries directly (ADR 0035), whose
+models keep the author ids out.
+
 ### `error`
 
 | Field | Type | Meaning |
@@ -264,7 +286,7 @@ handle to its entity in the snapshot.
 ## Trace files
 
 - `sessions/<session id>/trace.jsonl`, beside the event log and the call log; one frame per line,
-  exactly as sent, in `seq` order.
+  exactly as sent, in `seq` order, `run_started` and `run` both included.
 - The first line is `hello`. `connected`, `perception` and errors about browser frames are not
   written.
 - The trace-file output writes each frame when it is emitted, so a crashed session still leaves

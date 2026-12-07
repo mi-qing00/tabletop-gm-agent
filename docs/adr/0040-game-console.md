@@ -66,7 +66,7 @@ payload}`; `seq` orders frames within a session. The full list, fields and order
   input, and the only input before M3), `player_message` (text for the interpreter or the fast
   path, M3), `see_as` (a character and the `seq` of a command result).
 - From the server: `connected` (first on every connection, never recorded), `hello`,
-  `location`, `message_started`, `command_result`, `narration`, `gm_aside`, `run`,
+  `location`, `message_started`, `command_result`, `narration`, `gm_aside`, `run_started`, `run`,
   `message_done`, `perception`, `error`.
 - **Every `command_result` carries a full state snapshot.** The browser computes diffs. The grid
   travels only in `location`: when the player enters a location, or when its grid changes (a
@@ -108,9 +108,11 @@ still cannot reach a clock.
 ### The observer and its hooks
 
 The observer (ADR 0039) has two methods: `run(run_type, name, ids)`, a context manager that opens
-a LangSmith run and writes `run` frames, and `emit(frame)` for every other frame. Each output
-(LangSmith, trace file, live stream) implements both; the default observer does nothing. Frame
-models live in `observe/protocol.py`, which the pipeline, agents and server import.
+a LangSmith run and writes `run_started` on entry and `run` on exit (so the live timeline shows
+work in progress), and `emit(frame)` for every other frame. Each output (LangSmith, trace file,
+live stream) implements both; the default observer does nothing. Frame models live in
+`observe/protocol.py`, which the pipeline, agents and server import. `perception` frames feed
+the inspector only, never the story column or an agent.
 
 | Hook, in the pipeline or agents | Emits |
 | --- | --- |
