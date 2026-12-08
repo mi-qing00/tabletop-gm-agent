@@ -126,6 +126,19 @@ class CallLog:
     log_prompts: bool = False
     lines: list[CallLine] = field(default_factory=list[CallLine])
 
+    @classmethod
+    def read(cls, path: Path) -> list[CallLine]:
+        """Reads a saved call log.
+
+        Args:
+            path: The file.
+
+        Returns:
+            Its lines, in order.
+        """
+        text = path.read_text(encoding="utf-8")
+        return [CallLine.model_validate_json(t) for t in text.splitlines()]
+
     def write(self, line: CallLine) -> None:
         """Appends a line.
 
