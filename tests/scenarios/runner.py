@@ -87,7 +87,9 @@ def play(scenario: Scenario, dice: Dice | None = None) -> Played:
     ruleset = load_ruleset(ROOT / "content/rulesets" / world.info.ruleset)
     engine = Engine(ruleset, world)
     dice = dice or Dice(seed=scenario.seed)
-    state = initial_state(world)
+    # The world's load reveals what each character sees (ADR 0037).
+    started = engine.begin(initial_state(world), dice)
+    state = started.state
     player = ScriptedPlayer(scenario.steps)
     controllers: dict[str, Controller] = {
         **gm_controllers(state, ruleset),
@@ -106,7 +108,9 @@ def play(scenario: Scenario, dice: Dice | None = None) -> Played:
         )
 
     ran = run(engine, state, controllers, dice, until=finished)
-    played = Played(state=ran.state, results=ran.results, engine=engine)
+    played = Played(
+        state=ran.state, results=[started, *ran.results], engine=engine
+    )
     # Each step the player gave yields one result with no behaviour named
     # and either a refusal or a recorded command; end_turn results have
     # neither.

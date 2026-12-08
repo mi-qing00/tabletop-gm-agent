@@ -78,6 +78,9 @@
                 "$ref": "#/$defs/ActorIs"
               },
               {
+                "$ref": "#/$defs/Within"
+              },
+              {
                 "$ref": "#/$defs/AllOf"
               },
               {
@@ -85,6 +88,9 @@
               },
               {
                 "$ref": "#/$defs/NotRequirement"
+              },
+              {
+                "$ref": "#/$defs/Registered"
               }
             ]
           },
@@ -119,6 +125,9 @@
                 "$ref": "#/$defs/ActorIs"
               },
               {
+                "$ref": "#/$defs/Within"
+              },
+              {
                 "$ref": "#/$defs/AllOf"
               },
               {
@@ -126,6 +135,9 @@
               },
               {
                 "$ref": "#/$defs/NotRequirement"
+              },
+              {
+                "$ref": "#/$defs/Registered"
               }
             ]
           },
@@ -281,6 +293,9 @@
                   "$ref": "#/$defs/ActorIs"
                 },
                 {
+                  "$ref": "#/$defs/Within"
+                },
+                {
                   "$ref": "#/$defs/AllOf"
                 },
                 {
@@ -288,6 +303,9 @@
                 },
                 {
                   "$ref": "#/$defs/NotRequirement"
+                },
+                {
+                  "$ref": "#/$defs/Registered"
                 }
               ]
             },
@@ -370,6 +388,9 @@
               "$ref": "#/$defs/ActorIs"
             },
             {
+              "$ref": "#/$defs/Within"
+            },
+            {
               "$ref": "#/$defs/AllOf"
             },
             {
@@ -377,6 +398,9 @@
             },
             {
               "$ref": "#/$defs/NotRequirement"
+            },
+            {
+              "$ref": "#/$defs/Registered"
             }
           ],
           "title": "Not"
@@ -390,7 +414,7 @@
     },
     "Overrides": {
       "additionalProperties": false,
-      "description": "What a placement changes in its template's copy (ADR 0031).\n\nDesign: the same shape as an entity file, so an author writes an\noverride as they would the field itself. Each field given replaces the\ntemplate's; the mappings in `MERGED_OVERRIDES` merge key by key.\n\nAttributes:\n    name: The copy's name.\n    controller: What answers for it.\n    attributes: Attributes to set; the others are kept.\n    tags: Its tags.\n    notes: Its notes.\n    relations: Relations to set; the others are kept.\n    proficiencies: Its proficiencies.\n    menu: The commands it may use.\n    reacts_to: Its reactions.\n    policies: Policies to set; the others are kept.\n    blocks: What it blocks, for features.\n    cover: The cover it gives, for features.\n    blocks_while: When it blocks, for features.",
+      "description": "What a placement changes in its template's copy (ADR 0031).\n\nDesign: the same shape as an entity file, so an author writes an\noverride as they would the field itself. Each field given replaces the\ntemplate's; the mappings in `MERGED_OVERRIDES` merge key by key.\n\nAttributes:\n    name: The copy's name.\n    noun: What it is called before its name is known.\n    controller: What answers for it.\n    attributes: Attributes to set; the others are kept.\n    tags: Its tags.\n    notes: Its notes.\n    relations: Relations to set; the others are kept.\n    proficiencies: Its proficiencies.\n    menu: The commands it may use.\n    reacts_to: Its reactions.\n    policies: Policies to set; the others are kept.\n    blocks: What it blocks, for features.\n    cover: The cover it gives, for features.\n    blocks_while: When it blocks, for features.",
       "properties": {
         "attributes": {
           "anyOf": [
@@ -445,6 +469,9 @@
                   "$ref": "#/$defs/ActorIs"
                 },
                 {
+                  "$ref": "#/$defs/Within"
+                },
+                {
                   "$ref": "#/$defs/AllOf"
                 },
                 {
@@ -452,6 +479,9 @@
                 },
                 {
                   "$ref": "#/$defs/NotRequirement"
+                },
+                {
+                  "$ref": "#/$defs/Registered"
                 }
               ]
             },
@@ -531,6 +561,18 @@
           ],
           "default": null,
           "title": "Notes"
+        },
+        "noun": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Noun"
         },
         "policies": {
           "anyOf": [
@@ -733,6 +775,26 @@
       "title": "Provenance",
       "type": "string"
     },
+    "Registered": {
+      "description": "A requirement type added by a module.",
+      "maxProperties": 1,
+      "minProperties": 1,
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "actor_has",
+            "actor_is",
+            "all",
+            "any",
+            "attribute",
+            "has_tag",
+            "not",
+            "within"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Tag": {
       "additionalProperties": false,
       "description": "A named effect on an entity, e.g. charmed by the player until round 3.\n\nAttributes:\n    name: The tag's name, defined in the ruleset's tags.yaml.\n    source: The entity that caused it, if any.\n    until_round: The last round of the current combat it lasts, if\n        limited; it ends when that round or the combat ends (ADR 0024).",
@@ -780,6 +842,49 @@
       ],
       "title": "Trigger",
       "type": "string"
+    },
+    "Within": {
+      "additionalProperties": false,
+      "description": "Holds when an entity is in the actor's location, close enough.",
+      "properties": {
+        "within": {
+          "$ref": "#/$defs/WithinSpec"
+        }
+      },
+      "required": [
+        "within"
+      ],
+      "title": "Within",
+      "type": "object"
+    },
+    "WithinSpec": {
+      "additionalProperties": false,
+      "description": "The body of a `within` requirement.\n\nAttributes:\n    of: The entity that must be close to the actor.\n    feet: The farthest it may be, in feet; content writes it, such as\n        `tell`'s 30 ft earshot.",
+      "properties": {
+        "feet": {
+          "exclusiveMinimum": 0,
+          "title": "Feet",
+          "type": "integer"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "const": "actor",
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Of"
+        }
+      },
+      "required": [
+        "of",
+        "feet"
+      ],
+      "title": "WithinSpec",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -830,6 +935,9 @@
               "$ref": "#/$defs/ActorIs"
             },
             {
+              "$ref": "#/$defs/Within"
+            },
+            {
               "$ref": "#/$defs/AllOf"
             },
             {
@@ -837,6 +945,9 @@
             },
             {
               "$ref": "#/$defs/NotRequirement"
+            },
+            {
+              "$ref": "#/$defs/Registered"
             }
           ]
         },
@@ -939,6 +1050,18 @@
       },
       "title": "Notes",
       "type": "array"
+    },
+    "noun": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Noun"
     },
     "policies": {
       "additionalProperties": {

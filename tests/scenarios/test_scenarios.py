@@ -12,8 +12,11 @@ import pytest
 from tabletop_gm.core.entity import DEFEATED, WIELDING
 from tabletop_gm.core.space.distance import feet_between
 from tabletop_gm.core.space.grid import Grid
+from tabletop_gm.engine import COMMAND_REFUSED
+from tabletop_gm.modules.knowledge.effects import REVEALED
 from tabletop_gm.procedures.participation import would_start_combat
-from tabletop_gm.procedures.turns import COMBAT_START
+from tabletop_gm.procedures.triggers import REACTION_QUEUED
+from tabletop_gm.procedures.turns import COMBAT_START, REACTION_DROPPED
 from tests.scenarios.runner import load_scenario, play
 
 HERE = Path(__file__).parent
@@ -39,7 +42,11 @@ def test_only_the_expected_refusals_happen(v5):
 
 def test_moving_east_before_opening_the_gate_is_blocked(v5):
     _, played = v5
-    [blocked] = [r for r in played.results if r.refusal is not None]
+    [blocked] = [
+        r
+        for r in played.results
+        if r.refusal is not None and r.refusal.reason == "exit_blocked"
+    ]
 
     assert blocked.refusal.reason == "exit_blocked"
     assert blocked.refusal.details["blocked_by"] == "feat.gate"
@@ -67,7 +74,7 @@ def test_the_adventure_ends_as_expected(v5):
     assert state.turn_order.mode == expect["mode"]
 
 
-CAVE_WALK = 7
+CAVE_WALK = 9
 """The step that walks toward the goblin in the cave, out of combat."""
 
 
@@ -133,3 +140,92 @@ def test_event_ids_are_unique_and_increase_across_the_game(v5):
     ]
 
     assert numbers == list(range(1, len(numbers) + 1))
+
+
+REVEALS = [
+    # The world's load: what each character sees where it starts.
+    ("loc.square.look", "npc.odo"),
+    ("item.sword.look", "npc.odo"),
+    ("loc.square.look", "pc.traveler"),
+    ("npc.odo.look", "pc.traveler"),
+    ("npc.odo.stall", "pc.traveler"),
+    ("item.sword.look", "pc.traveler"),
+    ("loc.cave.look", "npc.goblin"),
+    ("feat.pillar_1.look", "npc.goblin"),
+    # Odo tells the price, after the refused buy and before the next one.
+    ("item.sword.price", "pc.traveler"),
+    # The road, then the cave, then the goblin once it is in view.
+    ("loc.gate_road.look", "pc.traveler"),
+    ("loc.gate_road.tracks", "pc.traveler"),
+    ("feat.gate.look", "pc.traveler"),
+    ("loc.cave.look", "pc.traveler"),
+    ("feat.pillar_1.look", "pc.traveler"),
+    ("npc.goblin.look", "pc.traveler"),
+    ("item.sword.look", "npc.goblin"),
+]
+
+
+def test_each_reveal_is_an_event_in_order(v5):
+    _, played = v5
+    events = [e for r in played.results for e in r.events]
+
+    reveals = [
+        (e.data["ref"], e.data["to"]) for e in events if e.type == REVEALED
+    ]
+
+    assert reveals == REVEALS
+
+
+def test_odo_tells_the_price_between_the_refused_and_the_good_buy(v5):
+    _, played = v5
+    refused, bought = [r for r in played.steps if _is_buy(r)]
+    told = next(
+        r
+        for r in played.results
+        if any(
+            e.type == REVEALED and e.data["ref"] == "item.sword.price"
+            for e in r.events
+        )
+    )
+    order = played.results.index
+
+    assert refused.refusal is not None
+    assert refused.refusal.reason == "price_unknown"
+    assert bought.refusal is None
+    assert order(refused) < order(told) < order(bought)
+    assert told.decided_by == "gm_agent"
+
+
+def _is_buy(result) -> bool:
+    if result.refusal is not None:
+        return result.refusal.reason == "price_unknown"
+    return any(
+        e.type == "command" and e.data["command"] == "buy"
+        for e in result.events
+    )
+
+
+def test_the_refused_buy_is_one_event_naming_odo_then_his_reaction(v5):
+    _, played = v5
+    [refused] = [r for r in played.steps if r.refusal and _is_buy(r)]
+
+    [record, queued] = refused.events
+
+    assert record.type == COMMAND_REFUSED
+    assert record.data["addressee"] == "npc.odo"
+    assert record.data["reason"] == "price_unknown"
+    assert queued.type == REACTION_QUEUED
+    assert queued.data["character"] == "npc.odo"
+
+
+def test_odos_reaction_lost_to_combat_is_recorded_as_dropped(v5):
+    _, played = v5
+    events = [e for r in played.results for e in r.events]
+    types = [e.type for e in events]
+
+    [dropped] = [e for e in events if e.type == REACTION_DROPPED]
+
+    # The good buy addressed Odo again; combat starts before his turn.
+    assert dropped.data["character"] == "npc.odo"
+    assert dropped.data["reason"] == "combat started"
+    assert types.index(REACTION_DROPPED) < types.index(COMBAT_START)

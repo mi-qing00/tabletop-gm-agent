@@ -50,7 +50,7 @@ def test_an_unknown_controller_fails_naming_the_file(content, capsys):
 
 
 def test_a_gm_character_without_a_menu_fails(content, capsys):
-    edit(content, ODO, "menu: [talk, refuse]\n", "")
+    edit(content, ODO, "menu: [talk, tell, refuse]\n", "")
 
     out = lint_output(content, capsys)
 

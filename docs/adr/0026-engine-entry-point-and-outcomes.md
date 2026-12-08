@@ -39,3 +39,11 @@ way in, and the narrator and checker need one stable description of what happene
     the effect events.
 
   The `Outcome` record is built from the two.
+
+## Amendment (2026-12-07): refused attempts that address someone
+
+A refusal changes no entity and no module data. But an attempt that addresses someone (ADR 0037:
+`buy` refused with `price_unknown` speaks to the seller) still happened in the world: it records
+one `command.refused` event and queues the addressee's reaction. A queued reaction dropped because
+combat starts records `reaction.dropped`. Every change to the turn order is therefore explained by
+an event.

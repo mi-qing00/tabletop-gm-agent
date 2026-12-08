@@ -18,6 +18,7 @@ def room(
         {
             "id": room_id,
             "type": "location",
+            "noun": "place",
             "name": room_id,
             "size": None if size is None else list(size),
             **fields,

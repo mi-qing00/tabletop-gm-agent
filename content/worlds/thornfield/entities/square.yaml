@@ -1,7 +1,7 @@
 id: loc.square
 type: location
 name: the village square
-notes: ["Muddy, quiet, doors barred since the raids began."]
+noun: square
 relations: {parent: loc.thornfield}
 size: [80, 80]
 exits:
@@ -9,3 +9,7 @@ exits:
 layout:
   - {entity: pc.traveler, at: [10, 40]}
   - {entity: npc.odo, at: [25, 40]}  # 15 ft away
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "a muddy, quiet square; every door is barred", reveal: sight}
+  - {id: barred, text: "the doors have been barred since the raids began", reveal: told, known_by: [npc.odo]}

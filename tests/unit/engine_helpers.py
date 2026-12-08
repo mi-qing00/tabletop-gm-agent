@@ -126,7 +126,7 @@ def fighter(entity_id: str, controller: str, **fields) -> dict:
 
 
 ENTITIES = (
-    {"id": "loc.cave", "type": "location", "name": "cave"},
+    {"id": "loc.cave", "type": "location", "noun": "place", "name": "cave"},
     fighter(
         "pc.hero",
         "player",

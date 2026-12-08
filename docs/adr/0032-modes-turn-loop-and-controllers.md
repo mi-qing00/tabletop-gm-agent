@@ -84,3 +84,16 @@ Until M4, tests drive this loop with a small helper in `pipeline/loop.py`.
   stops a controller that keeps choosing refused commands from looping.
 - **Modes are checked twice:** `gm-lint` reports unregistered order and budget names to authors,
   and `Engine` construction fails on them, so a bad mode never reaches play.
+
+## Amendment (2026-12-07): when a player's turn ends
+
+- A player controller can answer **waiting** (no input yet) as well as a command or nothing more.
+- **The mode decides** what a fully handled message means, as data in `modes.yaml`:
+  `player_turn: per_message` (freeform: the message ends the player's turn, then triggered
+  characters react) or `player_turn: until_spent` (combat: the loop pauses and waits for the next
+  message; the turn ends only on `end_turn` or when the budget is spent).
+- In combat the narrator can therefore say what is left ("you still have your action"), and a
+  player may type a turn in pieces.
+- A refusal still never ends a player's turn, in either mode.
+- The console runs the loop once per message (ADR 0040): it returns when the player must act
+  again, whether because the turn ended or because the controller is waiting.

@@ -3,11 +3,15 @@
 id: tpl.goblin
 type: character
 name: the goblin
+noun: goblin
 controller: aggressive
 menu: [walk, attack, flee, end_turn]
 reacts_to: {harmful_in_view: join_combat}
 attributes: {hp: 7, max_hp: 7, ac: 13, str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8, level: 1, coins: 0, attitude: hostile}
 proficiencies: [stealth]
-notes: ["Small, quick and cornered; it has been raiding Thornfield for bacon."]
 relations: {wielding: tpl.knife}
 inventory: [tpl.knife]
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "small, quick and cornered", reveal: sight}
+  - {id: raids, text: "it has been raiding Thornfield for bacon", reveal: told}

@@ -63,6 +63,7 @@ def character(entity_id: str = "pc.hero", **fields: Any) -> dict[str, Any]:
     return {
         "id": entity_id,
         "type": "character",
+        "noun": "person",
         "name": entity_id,
         "controller": "player",
         "attributes": {"str": 10},

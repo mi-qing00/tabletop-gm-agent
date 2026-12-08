@@ -3,4 +3,7 @@
 id: loc.thornfield
 type: location
 name: Thornfield
-notes: ["A small village of thatch and mud, hemmed in by hedges and hills."]
+noun: village
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "a small village of thatch and mud, hemmed in by hedges and hills", reveal: sight}

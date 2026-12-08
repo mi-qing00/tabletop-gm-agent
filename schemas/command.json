@@ -9,11 +9,101 @@
       ],
       "title": "Cost",
       "type": "string"
+    },
+    "HolderOf": {
+      "additionalProperties": false,
+      "description": "`{holder_of: <binding>}`: the character holding an item (ADR 0022).\n\nAttributes:\n    holder_of: A binding that gives the item's id.",
+      "properties": {
+        "holder_of": {
+          "$ref": "#/$defs/ParamBinding"
+        }
+      },
+      "required": [
+        "holder_of"
+      ],
+      "title": "HolderOf",
+      "type": "object"
+    },
+    "ParamBinding": {
+      "additionalProperties": false,
+      "description": "`{param: p}`, `{param: p, attribute: a}` or `{param: p, relation: r}`.\n\nAttributes:\n    param: The parameter whose value (an entity id or text) is used.\n    attribute: If given, that entity's attribute is used instead.\n    relation: If given, that entity's relation is used instead.",
+      "properties": {
+        "attribute": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribute"
+        },
+        "param": {
+          "title": "Param",
+          "type": "string"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relation"
+        }
+      },
+      "required": [
+        "param"
+      ],
+      "title": "ParamBinding",
+      "type": "object"
+    },
+    "Requires": {
+      "additionalProperties": false,
+      "description": "A requirement a command checks before it runs (ADR 0023, 0037).\n\nAttributes:\n    requirement: A requirement whose values may be binding terms,\n        e.g. `{knows: {subject: {param: item}, attribute: price}}`.\n    refused_as: The refusal reason when it does not hold, e.g.\n        \"price_unknown\".",
+      "properties": {
+        "refused_as": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Refused As",
+          "type": "string"
+        },
+        "requirement": {
+          "additionalProperties": true,
+          "title": "Requirement",
+          "type": "object"
+        }
+      },
+      "required": [
+        "requirement",
+        "refused_as"
+      ],
+      "title": "Requires",
+      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    tree: The effect-tree template, with binding terms as values.",
+  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    requires: Requirements checked, in order, after the arguments and\n        before anything runs; the first unmet one refuses the command.\n    addresses: Who an attempt speaks to, for the `addressed` trigger;\n        None means the `target` argument, if there is one.\n    tree: The effect-tree template, with binding terms as values.",
   "properties": {
+    "addresses": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ParamBinding"
+        },
+        {
+          "$ref": "#/$defs/HolderOf"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Addresses"
+    },
     "cost": {
       "$ref": "#/$defs/Cost"
     },
@@ -50,6 +140,14 @@
       "minProperties": 1,
       "title": "Params",
       "type": "object"
+    },
+    "requires": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Requires"
+      },
+      "title": "Requires",
+      "type": "array"
     },
     "tree": {
       "additionalProperties": true,

@@ -3,17 +3,20 @@ import shutil
 import pytest
 from pydantic import ValidationError
 
-from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import LOCATION
-from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.commands import instantiate
-from tabletop_gm.effects.context import EffectContext
-from tabletop_gm.effects.interpreter import TreeRefused, run
-from tabletop_gm.ruleset.commands import BindingFailed, CommandFile, bind
+from tabletop_gm.engine import Engine
+from tabletop_gm.ruleset.commands import (
+    BindingFailed,
+    CommandFile,
+    HolderOf,
+    addressee,
+    bind,
+)
 from tabletop_gm.ruleset.content import ContentError, load_ruleset
 from tabletop_gm.ruleset.lint import check_command_bindings
 from tests.conftest import ROOT
-from tests.unit.effects.helpers import RULES, entity, make_state
+from tests.unit.effects.helpers import entity, make_state
 from tests.unit.ruleset.helpers import character, world
 
 SQUARE = {LOCATION: "loc.square"}
@@ -69,13 +72,6 @@ def state(coins: int = 10):
     )
 
 
-def buy(test_state, **args):
-    tree = instantiate(BUY, {"actor": "pc.hero", **args}, test_state)
-    tx = CommandTransaction(test_state, Dice(seed=1))
-    run(tree, EffectContext.within(tx.context, RULES))
-    return tx.commit().state
-
-
 def test_bindings_take_parameters_attributes_and_holders():
     bound = bind(BUY, {"actor": "pc.hero", "item": "item.sword"}, state())
 
@@ -108,28 +104,6 @@ def test_a_relation_binding_reads_the_relation():
     bound = bind(wielding, {"actor": "pc.hero"}, state())
 
     assert bound["params"]["item"] == "item.club"
-
-
-def test_buying_moves_the_coins_and_the_item():
-    after = buy(state(), item="item.sword")
-
-    assert after.get("pc.hero").number("coins") == 0
-    assert after.get("npc.odo").number("coins") == 10
-    assert after.holder_of("item.sword") == "pc.hero"
-
-
-def test_buying_with_too_few_coins_is_refused_and_changes_nothing():
-    before = state(coins=9)
-    tree = instantiate(BUY, {"actor": "pc.hero", "item": "item.sword"}, before)
-    tx = CommandTransaction(before, Dice(seed=1))
-
-    with pytest.raises(TreeRefused) as refused:
-        run(tree, EffectContext.within(tx.context, RULES))
-
-    assert refused.value.refusal.reason == "not_enough_coins"
-    assert tx.rollback() is before
-    assert before.get("pc.hero").number("coins") == 9
-    assert before.holder_of("item.sword") == "npc.odo"
 
 
 @pytest.mark.parametrize(
@@ -266,3 +240,56 @@ def test_two_commands_with_one_name_fail_at_load(tmp_path):
 
     with pytest.raises(ContentError, match="already defined"):
         load_ruleset(folder)
+
+
+REQUIRES = """
+requires:
+  - requirement: {knows: {subject: {param: victim}, attribute: price}}
+    refused_as: price_unknown
+"""
+
+
+def test_a_requirement_binding_naming_an_undeclared_parameter_fails_lint(
+    tmp_path,
+):
+    text = POKE.replace("{param: victim}", "{param: actor}") + REQUIRES
+    rules = load_ruleset(ruleset_with_command(tmp_path, text))
+
+    [problem] = check_command_bindings(rules, world(character()))
+
+    assert "parameter 'victim', which 'poke' does not declare" in problem
+
+
+def test_a_misspelt_requirement_binding_fails_lint_and_the_engine(tmp_path):
+    text = POKE.replace("{param: victim}", "{param: actor}") + (
+        REQUIRES.replace("{param: victim}", "{parm: actor}")
+    )
+    rules = load_ruleset(ruleset_with_command(tmp_path, text))
+
+    [problem] = check_command_bindings(rules, world(character()))
+
+    assert "poke.yaml: 'poke' requires" in problem
+    with pytest.raises(ValueError, match=r"poke\.yaml"):
+        Engine(rules, world(character()))
+
+
+def test_a_command_addresses_its_target_unless_it_names_someone():
+    talk = CommandFile.model_validate(
+        command(
+            {"type": "sequence", "steps": []},
+            params={"actor": "character", "target": "character"},
+        )
+    )
+    args = {"actor": "pc.hero", "item": "item.sword"}
+
+    target = {"actor": "pc.hero", "target": "npc.odo"}
+    assert addressee(talk, target, state()) == "npc.odo"
+    assert addressee(BUY, args, state()) is None
+    selling = BUY.model_copy(
+        update={
+            "addresses": HolderOf.model_validate(
+                {"holder_of": {"param": "item"}}
+            )
+        }
+    )
+    assert addressee(selling, args, state()) == "npc.odo"

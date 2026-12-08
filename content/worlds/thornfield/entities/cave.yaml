@@ -1,7 +1,7 @@
 id: loc.cave
 type: location
 name: the cave
-notes: ["Low and dark; it smells of smoke and stolen bacon."]
+noun: cave
 relations: {parent: loc.thornfield}
 size: [60, 40]
 exits:
@@ -9,3 +9,6 @@ exits:
 layout:
   - {template: tpl.pillar, at: [25, 15]}
   - {template: tpl.goblin, at: [50, 20], id: npc.goblin}
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "low and dark; it smells of smoke and stolen bacon", reveal: sight}

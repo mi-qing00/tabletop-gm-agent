@@ -38,5 +38,12 @@ A decision is never edited away; a later ADR supersedes it and says so.
 | [0031](0031-templates-and-layouts.md) | Templates and layouts |
 | [0032](0032-modes-turn-loop-and-controllers.md) | Modes, the turn loop and controllers |
 | [0033](0033-how-npcs-act.md) | How GM characters act: menus, tiers and triggers |
+| [0034](0034-agent-roles-and-workflows.md) | Agent roles and workflows |
+| [0035](0035-prompts-blocks-and-briefings.md) | Prompts: versioned instructions, briefings and forms |
+| [0036](0036-agent-call-log-and-replay.md) | The agent call log and replay |
+| [0037](0037-knowledge-and-revealing.md) | Knowledge: facts, revealing and handles |
+| [0038](0038-feature-modules.md) | Feature modules |
+| [0039](0039-observability.md) | Observability: LangSmith traces and a live game console |
+| [0040](0040-game-console.md) | The game console: server, frames and recordings |
 
 New ADR: copy [`template.md`](template.md) to the next number.

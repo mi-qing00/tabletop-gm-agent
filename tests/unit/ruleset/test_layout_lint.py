@@ -15,13 +15,19 @@ PILLAR = {"template": "tpl.pillar", "at": [15, 15]}
 
 
 def village() -> dict:
-    return {"id": "loc.village", "type": "location", "name": "village"}
+    return {
+        "id": "loc.village",
+        "type": "location",
+        "noun": "place",
+        "name": "village",
+    }
 
 
 def hall(*layout: dict, entity_id: str = HALL, **fields: object) -> dict:
     return {
         "id": entity_id,
         "type": "location",
+        "noun": "place",
         "name": entity_id,
         "relations": {"parent": "loc.village"},
         "size": [40, 40],
@@ -35,6 +41,7 @@ def pillar(**fields: object) -> dict:
         "id": "tpl.pillar",
         "type": "feature",
         "name": "pillar",
+        "noun": "pillar",
         "size": [10, 10],
         "blocks": {"movement": True, "sight": True},
         **fields,
@@ -46,6 +53,7 @@ def goblin() -> dict:
         "id": "tpl.goblin",
         "type": "character",
         "name": "goblin",
+        "noun": "goblin",
         "controller": "aggressive",
         "menu": [],
         "attributes": {"str": 8},
@@ -275,6 +283,7 @@ WALL = {
     "id": "tpl.wall",
     "type": "feature",
     "name": "wall",
+    "noun": "wall",
     "size": [5, 5],
     "blocks": {"movement": True, "sight": True},
 }

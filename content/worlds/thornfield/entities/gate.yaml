@@ -1,5 +1,8 @@
 id: feat.gate
 type: feature
 name: the eastern gate
+noun: gate
 attributes: {open: false}
-notes: ["Heavy timber on iron hinges, barred from this side."]
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "heavy timber on iron hinges, barred from this side", reveal: sight}

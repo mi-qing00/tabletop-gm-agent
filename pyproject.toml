@@ -17,6 +17,8 @@ dev = [
     "pyright>=1.1.380",
     "import-linter>=2.1",
     "types-pyyaml>=6.0",
+    "jsonschema>=4.26.0",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [project.scripts]
@@ -67,6 +69,7 @@ type = "layers"
 layers = [
     "tabletop_gm.pipeline",
     "tabletop_gm.engine | tabletop_gm.behaviours",
+    "tabletop_gm.modules",
     "tabletop_gm.procedures | tabletop_gm.consequences | tabletop_gm.validate",
     "tabletop_gm.effects",
     "tabletop_gm.ruleset",
@@ -86,5 +89,38 @@ source_modules = [
     "tabletop_gm.behaviours",
     "tabletop_gm.engine",
     "tabletop_gm.registry_lint",
+    "tabletop_gm.modules",
 ]
 forbidden_modules = ["tabletop_gm.agents"]
+
+# Design: the engine runs modules through registries; only the loader in
+# ruleset.manifest imports one, by name (ADR 0038).
+[[tool.importlinter.contracts]]
+name = "Nothing outside modules imports a module"
+type = "forbidden"
+source_modules = [
+    "tabletop_gm.engine",
+    "tabletop_gm.behaviours",
+    "tabletop_gm.pipeline",
+    "tabletop_gm.registry_lint",
+    "tabletop_gm.agents",
+    "tabletop_gm.context",
+    "tabletop_gm.observe",
+]
+forbidden_modules = ["tabletop_gm.modules"]
+
+# Design: a module imports another only if its manifest declares it in
+# `depends_on`; each declared dependency is four ignore lines below (from
+# and to the package and anything in it), and a test keeps the two in step
+# (ADR 0038).
+[[tool.importlinter.contracts]]
+name = "Modules import only the modules they declare"
+type = "independence"
+modules = ["tabletop_gm.modules.*"]
+ignore_imports = [
+    "tabletop_gm.modules.trade -> tabletop_gm.modules.knowledge",
+    "tabletop_gm.modules.trade -> tabletop_gm.modules.knowledge.**",
+    "tabletop_gm.modules.trade.** -> tabletop_gm.modules.knowledge",
+    "tabletop_gm.modules.trade.** -> tabletop_gm.modules.knowledge.**",
+]
+unmatched_ignore_imports_alerting = "none"

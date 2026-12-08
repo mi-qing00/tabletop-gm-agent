@@ -19,6 +19,7 @@ def location(entity_id: str, **exits: object) -> dict:
     return {
         "id": entity_id,
         "type": "location",
+        "noun": "place",
         "name": entity_id,
         "size": [20, 20],
         "exits": {
@@ -83,6 +84,7 @@ def gate(**attributes: object) -> dict:
     return {
         "id": "feat.gate",
         "type": "feature",
+        "noun": "gate",
         "name": "gate",
         "attributes": attributes,
     }

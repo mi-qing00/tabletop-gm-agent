@@ -1,0 +1,17 @@
+# Tell someone close by a fact or disclosed attribute the teller knows
+# (ADR 0037). `fact` is a reference, e.g. item.sword.price.
+name: tell
+description: "tell someone within earshot something you know"
+cost: free
+params: {actor: character, to: character, fact: text}
+requires:
+  - requirement: {knows: {ref: {param: fact}}}
+    refused_as: teller_does_not_know
+  # Earshot: in the same location, within 30 ft.
+  - requirement: {within: {of: {param: to}, feet: 30}}
+    refused_as: out_of_earshot
+addresses: {param: to}
+tree:
+  type: effect
+  effect: reveal
+  params: {ref: {param: fact}, to: {param: to}}

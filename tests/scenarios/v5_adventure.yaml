@@ -6,6 +6,10 @@ world: thornfield
 seed: 1
 steps:
   - {actor: pc.traveler, command: walk, args: {toward: npc.odo}}
+  # The traveler does not know the price yet, so buying is refused; asking
+  # addresses Odo, who tells it on his reaction turn (ADR 0037).
+  - {actor: pc.traveler, command: buy, args: {item: item.sword}, expect_refusal: price_unknown}
+  - {actor: pc.traveler, command: end_turn, args: {}}
   - {actor: pc.traveler, command: buy, args: {item: item.sword}}
   - {actor: pc.traveler, command: wield, args: {item: item.sword}}
   - {actor: pc.traveler, command: go, args: {direction: east}}

@@ -141,3 +141,18 @@ visibility:
       description: "in plain view"
     out_of_sight:
       description: "hidden behind a wall or obstacle"
+difficulty:  # modifier: added to a base of 10 (difficulty.yaml `inspect`)
+  type: choice
+  labels:
+    easy:
+      description: "plain to anyone who looks"
+      modifier: 0
+    moderate:
+      description: "takes some care or know-how"
+      modifier: 5
+    hard:
+      description: "takes skill and close attention"
+      modifier: 10
+    very_hard:
+      description: "only an expert has much chance"
+      modifier: 15

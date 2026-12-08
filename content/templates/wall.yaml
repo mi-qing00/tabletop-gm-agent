@@ -3,5 +3,6 @@
 id: tpl.wall
 type: feature
 name: a wall
+noun: wall
 size: [5, 5]
 blocks: {movement: true, sight: true}

@@ -1,0 +1,13 @@
+# Read an item, such as a note: reveals the facts it carries that the
+# reader does not know yet. The reader holds it, or sees it within 5 ft
+# (ADR 0037 amendment).
+name: read
+description: "read what is written on an item"
+cost: action
+params: {actor: character, item: item}
+tree:
+  type: resolve
+  procedure: read
+  params: {actor: {param: actor}, item: {param: item}, reach: 5}
+  on_success: {type: sequence, steps: []}
+  on_failure: {type: sequence, steps: []}

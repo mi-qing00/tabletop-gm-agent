@@ -50,11 +50,15 @@ src/tabletop_gm/
                   translation layer (labels <-> numbers), formulas, stats, commands
                   and bindings, layouts (template copies), modes (turn order strategies),
                   linter rules
-  effects/        effect primitives (move, damage, pay, transfer, wield, tags,
-                  set_attribute) + registry, typed effect trees with Resolve,
-                  interpreter, command instantiation
+  effects/        effect primitives (move, damage, wield, tags, set_attribute) +
+                  registry, typed effect trees with Resolve, interpreter, command
+                  instantiation, after_command hooks
   procedures/     automatic, check, attack, turns, rounds and mode changes,
                   initiative, who takes part in a fight, triggers and reactions
+  modules/        one gameplay feature per folder, loaded only by rulesets that list
+                  it (ADR 0038): trade (pay, transfer, buy) and knowledge (facts,
+                  reveal rules, sight, handles, perceive and known_facts, the knows
+                  and within requirements, inspect and read)
   behaviours/     scripted choices for GM characters (aggressive)
   engine.py       whose_turn, execute and end_turn: the one way a command runs
   registry_lint.py  gm-lint's checks of names against the filled registries
@@ -68,9 +72,11 @@ content/
   rulesets/basic/     ruleset (proficiency table), abilities, skills, tags (with their
                       rules), label sets with their numbers, difficulty formulas, modes,
                       commands/
+  modules/<name>/     a module's commands (trade: buy; knowledge: tell, inspect, read)
   templates/          shared templates (tpl.*) that layouts place any number of times
-  worlds/thornfield/  world.yaml, one YAML file per entity and location;
-                      each location's layout places its templates and entities
+  worlds/thornfield/  world.yaml, one YAML file per entity and location (with its facts
+                      and what it discloses); each location's layout places its
+                      templates and entities; an optional facts/ holds standalone facts
 schemas/          JSON Schema of every content file, for editors
 tests/            unit tests, architecture tests (determinism, layering), scenarios
                   (whole adventures through the engine), golden replays
@@ -150,7 +156,9 @@ schema is exported automatically for prompts and docs.
    turns, commands and `Engine.execute` ([plan](docs/plan/m2-engine.md)) ✓
 4. Space: positions, paths, sight, templates and layouts, modes and the turn loop, menus and
    triggers ([plan](docs/plan/m2.5-space.md)) ✓; routes between locations and the grid renderer
-   come after M3
+   come after M3. Knowledge and feature modules: facts and reveal rules, handles, the query
+   interface, `tell`, `inspect` and `read`, trade and knowledge as modules
+   ([plan](docs/plan/m2.6-knowledge.md)) ✓
 5. Agents, consequences and the adjudicator ← **next**
 6. Narrator on labels, decision records, replay from stored rulings, a playable CLI
 7. More procedures (`contest`, `save`, `progress`) and precedents

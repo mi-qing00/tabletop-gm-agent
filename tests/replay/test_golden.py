@@ -1,9 +1,12 @@
+import re
+
 import pytest
 
+from tabletop_gm import engine
 from tabletop_gm.core.space import path
 from tabletop_gm.effects.base import Applied
 from tabletop_gm.effects.damage import Damage
-from tabletop_gm.effects.pay import Pay
+from tabletop_gm.modules.trade.effects import Pay
 from tests.replay.golden import GOLDEN, SCENARIOS, first_difference, record
 
 GOLDEN_FILES = sorted(GOLDEN.glob("*.jsonl"))
@@ -44,7 +47,7 @@ def test_changing_damage_fails_naming_the_first_differing_event(monkeypatch):
     # holds only the roll, so the damage event is the first to differ.
     assert difference is not None
     first_line = difference.splitlines()[0]
-    assert "(e28 effect.damage) differs" in first_line
+    assert re.search(r"\(e\d+ effect\.damage\) differs", first_line)
     assert '"hp_after": 6' in difference or "'hp_after': 6" in difference
 
 
@@ -64,10 +67,8 @@ def test_changing_pay_fails_naming_the_first_differing_event(monkeypatch):
 
     assert difference is not None
     first_line = difference.splitlines()[0]
-    assert (
-        "effect.pay" in first_line
-        and "event 3 (e4 effect.pay)" in first_line
-    )
+    # The purchase is the first event to differ.
+    assert re.search(r"event \d+ \(e\d+ effect\.pay\) differs", first_line)
 
 
 def test_changing_the_path_rules_fails_naming_the_first_differing_event(
@@ -82,3 +83,26 @@ def test_changing_the_path_rules_fails_naming_the_first_differing_event(
     assert difference is not None
     first_line = difference.splitlines()[0]
     assert "effect.move) differs" in first_line
+
+
+def test_removing_the_price_requirement_fails_at_the_first_differing_event(
+    monkeypatch,
+):
+    original = engine.unmet_requirement
+
+    def without_price(command, args, state):
+        kept = tuple(
+            r for r in command.requires if r.refused_as != "price_unknown"
+        )
+        trimmed = command.model_copy(update={"requires": kept})
+        return original(trimmed, args, state)
+
+    monkeypatch.setattr(engine, "unmet_requirement", without_price)
+
+    difference = first_difference(GOLDEN / "v5_adventure.jsonl")
+
+    # The refused buy was recorded; now the buy runs at once.
+    assert difference is not None
+    first_line = difference.splitlines()[0]
+    assert re.search(r"\(e\d+ command\.refused\) differs", first_line)
+    assert "'command': 'buy'" in difference

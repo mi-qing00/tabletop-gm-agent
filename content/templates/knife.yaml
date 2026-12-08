@@ -1,4 +1,5 @@
 id: tpl.knife
 type: item
 name: a rusty knife
+noun: knife
 attributes: {price: 2, damage: "1d4", finesse: true}

@@ -1,7 +1,7 @@
 id: loc.gate_road
 type: location
 name: the road past the eastern gate
-notes: ["A rutted track between hedges; small muddy footprints lead east."]
+noun: road
 relations: {parent: loc.thornfield}
 size: [120, 30]
 exits:
@@ -14,3 +14,7 @@ exits:
 layout:
   # Beside the east exit; it blocks nothing itself, the exit's requirement does.
   - {entity: feat.gate, at: [115, 10]}
+# What can be learned here, and how (ADR 0037).
+facts:
+  - {id: look, text: "a rutted track between hedges", reveal: sight}
+  - {id: tracks, text: "small muddy footprints lead east", reveal: sight}

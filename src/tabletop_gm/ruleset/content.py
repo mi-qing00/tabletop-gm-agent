@@ -18,7 +18,7 @@ from pydantic import (
 )
 
 from tabletop_gm.core.entity import Entity, PolicyValue
-from tabletop_gm.core.state import GameState
+from tabletop_gm.core.state import GameState, StateModuleData
 from tabletop_gm.ruleset.commands import CommandFile
 from tabletop_gm.ruleset.formula import Difficulty
 from tabletop_gm.ruleset.layouts import (
@@ -26,6 +26,7 @@ from tabletop_gm.ruleset.layouts import (
     is_template_id,
     place_layouts,
 )
+from tabletop_gm.ruleset.manifest import Module, declared_keys, load_modules
 from tabletop_gm.ruleset.modes import Mode, mode_problems
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
@@ -228,6 +229,8 @@ class RulesetInfo(BaseModel):
             the weapon's `reach` says otherwise; also unarmed (ADR 0029).
         join_distance: How close, in feet, a hostile character that can see
             a participant must be to take part in a fight (ADR 0024).
+        modules: The feature modules it uses; only these are imported, and
+            their content loaded (ADR 0038).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -238,6 +241,7 @@ class RulesetInfo(BaseModel):
     default_speed: int = Field(gt=0, multiple_of=5)
     default_reach: int = Field(gt=0, multiple_of=5)
     join_distance: int = Field(gt=0, multiple_of=5)
+    modules: list[str] = Field(default_factory=list[str])
 
     @model_validator(mode="after")
     def _check_levels_contiguous(self) -> Self:
@@ -358,11 +362,19 @@ def _has_key(data: object, key: str) -> bool:
     return isinstance(data, dict) and key in cast(dict[str, Any], data)
 
 
+MODULE_DATA = "module_data"
+"""The entity field the loader routes module fields into (ADR 0038)."""
+
+
 def _without_position(schema: dict[str, Any]) -> None:
-    """Leaves `position` out of the file schema shown to editors."""
+    """Leaves `position` and the module-data slot out of the file schema.
+
+    Authors write module fields flat, so the slot itself is never written.
+    """
     properties = schema.get("properties")
     if isinstance(properties, dict):
-        cast(dict[str, Any], properties).pop("position", None)
+        for name in ("position", MODULE_DATA):
+            cast(dict[str, Any], properties).pop(name, None)
 
 
 class EntityFile(Entity):
@@ -409,6 +421,8 @@ class World(BaseModel):
             the unique entities, then the template copies.
         templates: The templates it may place, by id.
         policies: World default policies from the optional policies.yaml.
+        module_state: Each listed module's starting state, by module name,
+            as its `load_state` read it (ADR 0038 amendment).
     """
 
     info: WorldInfo
@@ -419,6 +433,7 @@ class World(BaseModel):
     policies: dict[str, PolicyValue] = Field(
         default_factory=dict[str, PolicyValue]
     )
+    module_state: StateModuleData = Field(default_factory=dict[str, BaseModel])
 
 
 # Design: each content file is validated by one model, and that model is the
@@ -437,6 +452,8 @@ RULESET_FILES: dict[str, TypeAdapter[Any]] = {
 COMMAND_FILE: TypeAdapter[CommandFile] = TypeAdapter(CommandFile)
 """The model of each file in a ruleset's commands/ folder."""
 COMMANDS_FOLDER = "commands"
+MODULES_FOLDER = "modules"
+"""Where modules keep their content: content/modules/<name>/ (ADR 0038)."""
 
 WORLD_FILES: dict[str, TypeAdapter[Any]] = {
     "world": TypeAdapter(WorldInfo),
@@ -454,6 +471,10 @@ TEMPLATES_FOLDER = "templates"
 def load_ruleset(folder: Path) -> Ruleset:
     """Loads a ruleset folder, validating each file against its model.
 
+    The modules it lists are imported and registered first, so their
+    requirement types parse, and each module's commands are loaded from
+    content/modules/<name>/ (two levels above the ruleset folder).
+
     Args:
         folder: For example content/rulesets/basic.
 
@@ -461,8 +482,12 @@ def load_ruleset(folder: Path) -> Ruleset:
         The validated ruleset.
 
     Raises:
-        ContentError: If a file does not match its model; names the file.
+        ContentError: If a file does not match its model, or two commands
+            share a name; names the file.
+        ModuleError: If a listed module is missing or lacks a dependency.
     """
+    info = validate_file(RULESET_FILES["ruleset"], folder / "ruleset.yaml")
+    load_modules(info.modules)
     data: dict[str, Any] = {}
     for name, model in RULESET_FILES.items():
         loaded = validate_file(model, folder / f"{name}.yaml")
@@ -470,13 +495,18 @@ def load_ruleset(folder: Path) -> Ruleset:
             data.update(loaded.model_dump())
         else:
             data[name] = loaded
-    data["commands"] = _load_commands(folder / COMMANDS_FOLDER)
+    modules = folder.parent.parent / MODULES_FOLDER
+    data["commands"] = _load_commands(
+        [folder / COMMANDS_FOLDER]
+        + [modules / name / COMMANDS_FOLDER for name in info.modules]
+    )
     return Ruleset.model_validate(data)
 
 
-def _load_commands(folder: Path) -> dict[str, LoadedCommand]:
+def _load_commands(folders: list[Path]) -> dict[str, LoadedCommand]:
     commands: dict[str, LoadedCommand] = {}
-    for path in sorted(folder.glob("*.yaml")):
+    paths = [path for f in folders for path in sorted(f.glob("*.yaml"))]
+    for path in paths:
         command = validate_file(COMMAND_FILE, path)
         if command.name in commands:
             raise ContentError(
@@ -500,8 +530,13 @@ def validate_file[T](model: TypeAdapter[T], path: Path) -> T:
     Raises:
         ContentError: If it does not match; the message names the file.
     """
+    return _validate(model, load_yaml(path), path)
+
+
+def _validate[T](model: TypeAdapter[T], data: Any, path: Path) -> T:
+    # Any: raw YAML, checked by the model.
     try:
-        return model.validate_python(load_yaml(path))
+        return model.validate_python(data)
     except ValidationError as error:
         raise ContentError(f"{path}: {error}") from None
 
@@ -510,7 +545,9 @@ def load_world(folder: Path) -> World:
     """Loads a world folder, placing its locations' layouts.
 
     Templates come from content/templates/ (two levels above the world
-    folder) and from the world's own templates/ folder.
+    folder) and from the world's own templates/ folder. The modules its
+    ruleset lists are loaded first, and the fields they declare are routed
+    from each entity and template file into its module data (ADR 0038).
 
     Args:
         folder: For example content/worlds/thornfield.
@@ -519,16 +556,21 @@ def load_world(folder: Path) -> World:
         The validated world.
 
     Raises:
-        ContentError: If a file does not match its model, or two templates
-            share an id; names the file.
+        ContentError: If a file does not match its model, has a field no
+            listed module declares, or two templates share an id; names the
+            file.
+        ModuleError: If a module its ruleset lists cannot be loaded.
     """
     info = WorldInfo.model_validate(load_yaml(folder / "world.yaml"))
+    modules = _modules(folder.parent.parent / "rulesets" / info.ruleset)
+    keys = declared_keys(modules)
     files = [
-        (_validated(ENTITY_FILE, path), path)
+        (_validated(ENTITY_FILE, path, keys), path)
         for path in sorted((folder / "entities").glob("*.yaml"))
     ]
     templates = _load_templates(
-        [folder.parent.parent / TEMPLATES_FOLDER, folder / TEMPLATES_FOLDER]
+        [folder.parent.parent / TEMPLATES_FOLDER, folder / TEMPLATES_FOLDER],
+        keys,
     )
     world = World.model_validate(
         {
@@ -536,6 +578,11 @@ def load_world(folder: Path) -> World:
             "entities": apply_layouts(files, templates),
             "templates": templates,
             "policies": _load_optional(folder / "policies.yaml", {}),
+            "module_state": {
+                module.name: module.load_state(folder)
+                for module in modules
+                if module.load_state is not None
+            },
         }
     )
     return world
@@ -545,17 +592,68 @@ ENTITY_FILE: TypeAdapter[EntityFile] = TypeAdapter(EntityFile)
 TEMPLATE_FILE: TypeAdapter[TemplateFile] = TypeAdapter(TemplateFile)
 
 
-def _validated(model: TypeAdapter[Any], path: Path) -> Entity:
+def _modules(ruleset: Path) -> list[Module]:
+    """Loads the modules a world's ruleset lists."""
+    info = validate_file(RULESET_FILES["ruleset"], ruleset / "ruleset.yaml")
+    return load_modules(info.modules)
+
+
+def _validated(
+    model: TypeAdapter[Any], path: Path, keys: Mapping[str, str]
+) -> Entity:
     """Checks a file against its file model, then loads it as an Entity."""
-    validate_file(model, path)
-    return Entity.model_validate(load_yaml(path))
+    data = route_module_fields(load_yaml(path), keys, path)
+    _validate(model, data, path)
+    return Entity.model_validate(data)
 
 
-def _load_templates(folders: list[Path]) -> dict[str, LoadedEntity]:
+def route_module_fields(
+    data: Any, keys: Mapping[str, str], path: Path
+) -> Any:
+    """Moves the flat fields modules declare into the module-data slot.
+
+    Design: the YAML stays flat; each top-level key a listed module declared
+    goes to that module's data, and any other unknown key is left for the
+    file model to refuse (ADR 0038 amendment).
+
+    Args:
+        data: An entity or template file's raw YAML.
+        keys: Field name to the listed module that declared it.
+        path: The file, for errors.
+
+    Returns:
+        The data with those fields under `module_data`, by module.
+
+    Raises:
+        ContentError: If the file writes `module_data` itself.
+    """
+    # Any: raw YAML, checked by the file model after routing.
+    if not isinstance(data, dict):
+        return data
+    fields = cast(dict[str, Any], data)
+    if MODULE_DATA in fields:
+        raise ContentError(
+            f"{path}: write module fields flat, not under `{MODULE_DATA}`"
+        )
+    routed: dict[str, Any] = {}
+    modules: dict[str, dict[str, Any]] = {}
+    for key, value in fields.items():
+        if key in keys:
+            modules.setdefault(keys[key], {})[key] = value
+        else:
+            routed[key] = value
+    if modules:
+        routed[MODULE_DATA] = modules
+    return routed
+
+
+def _load_templates(
+    folders: list[Path], keys: Mapping[str, str]
+) -> dict[str, LoadedEntity]:
     templates: dict[str, LoadedEntity] = {}
     for folder in folders:
         for path in sorted(folder.glob("*.yaml")):
-            template = _validated(TEMPLATE_FILE, path)
+            template = _validated(TEMPLATE_FILE, path, keys)
             if template.id in templates:
                 raise ContentError(
                     f"{path}: template '{template.id}' is already defined "
@@ -619,10 +717,10 @@ def initial_state(world: World) -> GameState:
         world: The loaded world.
 
     Returns:
-        Every entity, before any command; the first command starts
-        freeform play (ADR 0032).
+        Every entity and the modules' starting state, before any command;
+        the first command starts freeform play (ADR 0032).
     """
-    state = GameState()
+    state = GameState(module_data=dict(world.module_state))
     for loaded in world.entities:
         state.add(loaded.entity)
     return state

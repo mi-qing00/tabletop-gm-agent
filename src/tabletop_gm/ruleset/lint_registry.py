@@ -18,3 +18,24 @@ WARNING = "warning: "
 
 LINT_RULES: Registry[LintRule] = Registry("lint rule")
 lint_rule = LINT_RULES.register
+
+
+def module_rule(module: str, rule: LintRule) -> LintRule:
+    """Wraps a module's lint rule so it checks only rulesets listing it.
+
+    Design: registries are shared by the whole process, so a module's rule
+    stays registered after a ruleset that lists it has loaded; it must not
+    report on a world whose ruleset does without the module (ADR 0038).
+
+    Args:
+        module: The module's name.
+        rule: The rule.
+
+    Returns:
+        A rule that runs `rule` only when the ruleset lists `module`.
+    """
+
+    def checked(ruleset: Ruleset, world: World) -> list[str]:
+        return rule(ruleset, world) if module in ruleset.modules else []
+
+    return checked

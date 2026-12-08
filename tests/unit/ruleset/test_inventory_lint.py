@@ -5,13 +5,20 @@ from tests.unit.ruleset.helpers import character, ruleset, world
 
 
 def item(item_id: str = "item.sword", **fields: object) -> dict:
-    return {"id": item_id, "type": "item", "name": item_id, **fields}
+    return {
+        "id": item_id,
+        "type": "item",
+        "name": item_id,
+        "noun": "thing",
+        **fields,
+    }
 
 
 def room(location_id: str = "loc.room") -> dict:
     return {
         "id": location_id,
         "type": "location",
+        "noun": "place",
         "name": location_id,
         "size": [20, 20],
     }
