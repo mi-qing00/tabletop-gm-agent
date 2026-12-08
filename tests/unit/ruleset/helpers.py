@@ -23,10 +23,15 @@ def ruleset(**changes: Any) -> Ruleset:
         "default_reach": 5,
         "join_distance": 30,
         "modes": {
-            "freeform": {"order": "player_led", "budget": "none"},
+            "freeform": {
+                "order": "player_led",
+                "budget": "none",
+                "player_turn": "per_message",
+            },
             "combat": {
                 "order": "initiative",
                 "budget": {"movement": "speed", "actions": 1},
+                "player_turn": "until_spent",
             },
         },
         "proficiency": [

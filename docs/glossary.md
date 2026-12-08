@@ -89,7 +89,9 @@ accepted ADRs written earlier still use them.
 | **turn view** | What `whose_turn` returns: actor, mode, round, feet and actions left | `TurnView` | turn order |
 | **controller** | What answers for a character: `player`, a registered behaviour, or an agent name such as `gm_agent` (M3). The entity's `controller` field names one | `controller:`, `Controller.choose`, `BehaviourController` | |
 | **command choice** | The command and arguments a controller picks | `CommandChoice` | ruling |
-| **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a turn when nothing is chosen or it is refused | `pipeline/loop.run` | |
+| **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a GM character's turn when nothing is chosen or it is refused, and a player's turn as the mode's player turn says | `pipeline/loop.run` | |
+| **player turn** | A mode's rule for when the player's turn ends: `per_message` (freeform) ends it once a message's commands are done, if one was carried out; `until_spent` (combat) only on `end_turn` or a spent budget. A refusal never ends it. Also the loop's report whether the player's turn is `new` or `continues` | `Mode.player_turn`, `Ran.player_turn` | turn |
+| **waiting** | A player controller's answer that it has nothing yet; the turn loop returns at once | `WAITING` | none (nothing more) |
 | **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
 | **replay** | Re-running with recorded dice | `Dice(replay=...)` | |
 | **golden replay** | A recorded scenario compared event by event | `tests/replay/golden/` | |

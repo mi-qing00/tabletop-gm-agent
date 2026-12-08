@@ -23,7 +23,7 @@
     },
     "Mode": {
       "additionalProperties": false,
-      "description": "One entry of modes.yaml.\n\nAttributes:\n    order: The registered order strategy, e.g. \"initiative\".\n    budget: What a turn may spend, or \"none\".",
+      "description": "One entry of modes.yaml.\n\nAttributes:\n    order: The registered order strategy, e.g. \"initiative\".\n    budget: What a turn may spend, or \"none\".\n    player_turn: When a player's turn ends: after each message\n        (`per_message`), or only on `end_turn` or a spent budget\n        (`until_spent`) (ADR 0032 amendment).",
       "properties": {
         "budget": {
           "anyOf": [
@@ -40,11 +40,20 @@
         "order": {
           "title": "Order",
           "type": "string"
+        },
+        "player_turn": {
+          "enum": [
+            "per_message",
+            "until_spent"
+          ],
+          "title": "Player Turn",
+          "type": "string"
         }
       },
       "required": [
         "order",
-        "budget"
+        "budget",
+        "player_turn"
       ],
       "title": "Mode",
       "type": "object"

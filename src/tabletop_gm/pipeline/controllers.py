@@ -6,7 +6,8 @@ models are interchangeable behind one protocol.
 """
 
 from collections.abc import Mapping
-from typing import Protocol
+from enum import Enum
+from typing import Final, Literal, Protocol
 
 from tabletop_gm.behaviours import BEHAVIOURS, CommandChoice
 from tabletop_gm.core.state import GameState
@@ -18,6 +19,22 @@ AGENT_NAMES = frozenset({GM_AGENT})
 """Controller names that are agents, not behaviours (ADR 0033)."""
 
 
+class Waiting(Enum):
+    """A controller's answer when it has no input yet (ADR 0032 amendment).
+
+    An enum with one member, so `WAITING` is a typed singleton.
+    """
+
+    WAITING = "waiting"
+
+
+WAITING: Final = Waiting.WAITING
+"""The player controller has no input yet; the loop returns to wait."""
+
+Choice = CommandChoice | Literal[Waiting.WAITING] | None
+"""A controller's answer: a command, waiting, or nothing more."""
+
+
 class Controller(Protocol):
     """Chooses a character's next command."""
 
@@ -26,8 +43,12 @@ class Controller(Protocol):
         """The name recorded with the choices, e.g. a behaviour's name."""
         ...
 
-    def choose(self, state: GameState, actor: str) -> CommandChoice | None:
-        """Returns the actor's next command, or None to end its turn.
+    def choose(self, state: GameState, actor: str) -> Choice:
+        """Returns the actor's next command, `WAITING`, or None.
+
+        None means nothing more: a GM character's turn ends; for a player,
+        the mode decides (`player_turn`, ADR 0032 amendment). Only player
+        controllers answer `WAITING`.
 
         Args:
             state: The state.
