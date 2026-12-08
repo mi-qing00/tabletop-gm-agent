@@ -55,7 +55,7 @@ def register() -> None:
     """Adds knowledge's effects, procedures, requirement, hook and lints."""
     effect(REVEAL)(Reveal)
     effect(ASSIGN_HANDLE)(AssignHandle)
-    procedure(INSPECT)(Inspect)
+    procedure(INSPECT, delegates=True)(Inspect)
     procedure(INSPECT_SKILL)(InspectSkill)
     procedure(READ_PROCEDURE)(Read)
     register_requirement(KNOWS, Knows())

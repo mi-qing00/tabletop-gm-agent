@@ -3,7 +3,7 @@
 Resolution levels start at two; criticals are a flag (ADR 0008).
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, ClassVar
 
 from pydantic import BaseModel, ValidationError
@@ -12,6 +12,7 @@ from tabletop_gm.core.registry import Registry
 from tabletop_gm.effects.base import Refusal, check_harmful_params
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.resolution import Resolved
+from tabletop_gm.effects.tree import Node, Resolve, Sequence
 
 NATURAL_1 = 1
 """A d20 showing this is a critical failure, whatever the total."""
@@ -24,11 +25,15 @@ class Procedure[P: BaseModel]:
         name: The registered name.
         categories: Labels such as "harmful", read by combat and policy
             checks.
+        delegates: Whether it hands back resolutions instead of one of its
+            own, as `inspect` does; its `resolve` node then has no
+            branches (ADR 0026 amendment).
         Params: The model its parameters are validated against.
     """
 
     name: ClassVar[str]
     categories: ClassVar[frozenset[str]] = frozenset()
+    delegates: ClassVar[bool] = False
     Params: type[P]
 
     def resolve(self, ctx: EffectContext, params: P) -> Resolved | Refusal:
@@ -52,13 +57,17 @@ PROCEDURES: Registry[Procedure[Any]] = Registry("procedure")
 
 
 def procedure[P: Procedure[Any]](
-    name: str, categories: frozenset[str] = frozenset()
+    name: str,
+    categories: frozenset[str] = frozenset(),
+    *,
+    delegates: bool = False,
 ) -> Callable[[type[P]], type[P]]:
     """Returns a class decorator that registers a procedure under `name`.
 
     Args:
         name: The name `Resolve` nodes use.
         categories: Labels such as "harmful".
+        delegates: Whether it hands back resolutions instead of its own.
 
     Returns:
         The decorator. It raises ValueError if the procedure is harmful and
@@ -69,6 +78,7 @@ def procedure[P: Procedure[Any]](
         check_harmful_params("procedure", name, categories, cls.Params)
         cls.name = name
         cls.categories = categories
+        cls.delegates = delegates
         PROCEDURES.add(name, cls())
         return cls
 
@@ -123,3 +133,68 @@ class ProcedureTable:
                 reason="bad_params", message=str(error.errors()[0]["msg"])
             )
         return handler.resolve(ctx, validated)
+
+
+def _resolves(tree: Node) -> Iterator[Resolve]:
+    """Every `resolve` node in a tree, depth first."""
+    match tree:
+        case Sequence(steps=steps):
+            for step in steps:
+                yield from _resolves(step)
+        case Resolve():
+            yield tree
+            for branch in (
+                tree.on_success,
+                tree.on_failure,
+                tree.on_critical_success,
+                tree.on_critical_failure,
+            ):
+                if branch is not None:
+                    yield from _resolves(branch)
+        case _:
+            pass
+
+
+def branch_problems(
+    tree: Node, procedures: Registry[Procedure[Any]] = PROCEDURES
+) -> list[str]:
+    """Reports `resolve` nodes whose branches do not fit their procedure.
+
+    Design: a procedure that settles the command needs both stakes before
+    the roll (ADR 0003); a delegating one hands back its own resolutions,
+    so branches on it would never run (ADR 0026 amendment).
+
+    Args:
+        tree: A command's effect tree, parsed.
+        procedures: The registered procedures.
+
+    Returns:
+        One line per bad node; unknown procedures are left to the run.
+    """
+    found: list[str] = []
+    for node in _resolves(tree):
+        if node.procedure not in procedures:
+            continue
+        given = [
+            name
+            for name, branch in (
+                ("on_success", node.on_success),
+                ("on_failure", node.on_failure),
+                ("on_critical_success", node.on_critical_success),
+                ("on_critical_failure", node.on_critical_failure),
+            )
+            if branch is not None
+        ]
+        if procedures.get(node.procedure).delegates:
+            if given:
+                found.append(
+                    f"procedure '{node.procedure}' delegates to its own "
+                    f"resolutions, so its node takes no branches; remove "
+                    f"{', '.join(given)}"
+                )
+        elif node.on_success is None or node.on_failure is None:
+            found.append(
+                f"procedure '{node.procedure}' needs both on_success and "
+                "on_failure, fixed before the roll"
+            )
+    return found

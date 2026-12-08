@@ -37,7 +37,11 @@ from tabletop_gm.effects.tree import (
     Sequence,
     parse_tree,
 )
-from tabletop_gm.procedures.base import PROCEDURES, ProcedureTable
+from tabletop_gm.procedures.base import (
+    PROCEDURES,
+    ProcedureTable,
+    branch_problems,
+)
 from tabletop_gm.procedures.participation import (
     can_act,
     players,
@@ -182,8 +186,9 @@ class Engine:
             versions: Stamped on events; taken from the content if None.
 
         Raises:
-            ValueError: If a command's tree is not a valid effect tree or
-                its `requires` holds no requirement, a
+            ValueError: If a command's tree is not a valid effect tree,
+                its `requires` holds no requirement or a `resolve` node's
+                branches do not fit its procedure, a
                 mode names an order or movement rule that is not
                 registered, or a listed module cannot be loaded.
         """
@@ -203,10 +208,13 @@ class Engine:
             raise ValueError("; ".join(problems))
         for loaded in ruleset.commands.values():
             try:
-                parse_tree(loaded.command.tree)
+                tree = parse_tree(loaded.command.tree)
             except BadTree as error:
                 raise ValueError(f"{loaded.path}: {error}") from None
-            problems = requires_problems(loaded.command)
+            problems = [
+                *requires_problems(loaded.command),
+                *branch_problems(tree),
+            ]
             if problems:
                 raise ValueError(f"{loaded.path}: {problems[0]}")
 

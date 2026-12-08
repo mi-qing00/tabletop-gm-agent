@@ -60,3 +60,33 @@ def test_a_gm_character_without_a_menu_fails(content, capsys):
 def test_the_shipped_content_passes(capsys):
     assert main([str(ROOT / "content")]) == 0
     assert "content OK" in capsys.readouterr().out
+
+
+INSPECT = "modules/knowledge/commands/inspect.yaml"
+ATTACK = "rulesets/basic/commands/attack.yaml"
+
+
+def test_a_branch_on_a_delegating_procedure_fails_naming_the_file(
+    content, capsys
+):
+    # Design: inspect hands back one resolution per skill, so a branch on
+    # its node would never run (ADR 0026 amendment).
+    path = content / INSPECT
+    path.write_text(
+        path.read_text() + "  on_success: {type: sequence, steps: []}\n"
+    )
+
+    out = lint_output(content, capsys)
+
+    assert "inspect.yaml: procedure 'inspect' delegates" in out
+    assert "remove on_success" in out
+
+
+def test_a_settling_procedure_without_both_branches_fails(content, capsys):
+    text = (content / ATTACK).read_text()
+    start = text.index("  on_failure:")
+    (content / ATTACK).write_text(text[:start])
+
+    out = lint_output(content, capsys)
+
+    assert "attack.yaml: procedure 'attack' needs both on_success" in out

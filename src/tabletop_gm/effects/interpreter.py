@@ -13,7 +13,7 @@ from tabletop_gm.core.events import Event
 from tabletop_gm.core.resolution import EffectResult, Resolution, Verdict
 from tabletop_gm.effects.base import EFFECTS, Applied, Refusal
 from tabletop_gm.effects.context import EffectContext
-from tabletop_gm.effects.tree import Leaf, Node, Resolve, Sequence
+from tabletop_gm.effects.tree import NOTHING, Leaf, Node, Resolve, Sequence
 
 RESOLUTION = "resolution"
 """The type of event recorded for each `Resolve` node before its branch
@@ -271,7 +271,9 @@ def _branch(node: Resolve, resolution: Resolution) -> Node:
         critical, normal = node.on_critical_failure, node.on_failure
     if resolution.critical and critical is not None:
         return critical
-    return normal
+    # A procedure that settles the command always has both branches
+    # (`branch_problems`); None is only possible for a delegating one.
+    return normal if normal is not None else NOTHING
 
 
 def _swap_in(applied: Applied, ctx: EffectContext) -> None:

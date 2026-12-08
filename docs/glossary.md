@@ -60,6 +60,7 @@ accepted ADRs written earlier still use them.
 | **harmful** | The category of effects and procedures that harm their target; policies apply. Formerly *hostile* (category) | `HARMFUL` | hostile |
 | **target** | The parameter naming who a harmful effect or procedure acts on | `target` | |
 | **procedure** | A dice rule: `check`, `attack`, `contest`, `save`, `initiative` | `@procedure`, `procedures/` | |
+| **delegating procedure** | A procedure that hands back resolutions instead of one of its own, such as `inspect` (one per skill); its `resolve` node has no branches | `delegates=True`, `branch_problems` | procedure |
 | **resolution** | The record of one procedure run: rolls, verdict, margin, effects, health before and after. Formerly *Outcome* | `Resolution`; events `resolution`, `resolution_settled` | command result |
 | **verdict** | `success` or `failure`. Formerly the `outcome` field | `Verdict` | |
 | **critical** | A natural 20 or 1 on an attack or check | `critical` | |
