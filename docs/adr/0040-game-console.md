@@ -81,7 +81,8 @@ payload}`; `seq` orders frames within a session. The full list, fields and order
   changing the others.
 - **"See as" is a request.** `perceive`, `known_facts` and `self_knowledge` are pure functions of a
   state, so the server computes them for any character at any command, live or in a recording,
-  and answers with `perception`.
+  and answers with `perception`. It reaches them through the perspective provider (below), never
+  by importing the knowledge module.
 
 ### Recordings
 
@@ -110,6 +111,24 @@ beside `core/dice.py`, allowed to use the clock or randomness, and the determini
 names both. import-linter already stops the game layers from importing `observe`, so the engine
 still cannot reach a clock.
 
+### Perspectives
+
+"See as" and M3's briefings need the same three queries, and both sit outside the knowledge
+module, which ADR 0038 says only the loader imports. So the queries are reached **through a
+registry**, as modules already add effects and requirements:
+
+- `ruleset/perspective.py` (shared code) defines a `PerspectiveProvider` protocol with
+  `perceive(state, actor, translator)`, `known_facts(state, actor)` and
+  `self_knowledge(state, actor)`, the models they return (`Perception`, `Perceived`, `Here`,
+  `ExitView`, `KnownFact`, `Known`, `Own`, moved here from `modules/knowledge/queries.py`), and
+  the `PERSPECTIVES` registry.
+- The knowledge module registers its provider when it is loaded. At most one provider may be
+  registered; a second is an error at load.
+- The server and the briefing layer look the provider up. **With none registered, "see as" is
+  disabled**: `connected` says so, the console greys out the tab, and a `see_as` frame gets
+  `error` with `not_available`. Briefings without a provider are M3's to define.
+- Built in M3, before the briefing blocks, so that both users find it in place.
+
 ### The observer and its hooks
 
 **The observer** (ADR 0039) has two methods:
@@ -127,6 +146,9 @@ class Observer(Protocol):
   `OpenRun.set(data=..., inputs=..., outputs=...)` adds to the run while it is open: `data` goes
   into the closing `run` frame; `inputs` and `outputs` (an agent call's messages and parsed
   reply) go to LangSmith only, never into a frame.
+- **`--log-prompts`**, a session flag (`start_session(..., log_prompts=False)`, and the same flag
+  on the terminal player and `gm-console`), also writes each call's prompt (system and user
+  messages) into its call log line (ADR 0036). It is off by default; the secrets test covers it.
 - **One real observer, `Fanout`**, in `observe/observer.py`, beside `NullObserver` (the
   default). It is the only place frames are numbered, so the trace file and the live stream
   always agree. For each frame it:
@@ -140,7 +162,8 @@ class Observer(Protocol):
   (`server/live.py`, M4) write envelopes and ignore inputs and outputs. LangSmith
   (`observe/langsmith.py`) creates and closes runs and ignores every other frame.
 - **Telemetry never breaks play:** an output that raises is logged and switched off for the rest
-  of the session.
+  of the session, and `Fanout` emits one `error` frame with code `output_failed`, naming the
+  output, to the outputs still running, so the console shows it.
 - Frame models live in `observe/protocol.py`, which the pipeline, agents and server import.
   `perception` frames feed the inspector only, never the story column or an agent.
 
@@ -155,7 +178,7 @@ message id; `n` counts engine calls within the message from 1.
 | --- | --- | --- | --- |
 | 1 | `pipeline/session.start_session(world, style, observer)` (M3) | a session starts: load the world, run `Engine.begin` | `emit(hello)`, `emit(location)`, `emit(command_result)` with `call: begin`; no run |
 | 2 | `pipeline/message.handle_message(session, text)` (M3 T8) and `handle_command(session, command, args)` (M4) | a player message or developer command arrives; the session assigns `m<n>` | `emit(message_started)`; `run(chain, "message", m)` around all of the below; in `finally`, after the run closes, `emit(message_done)` with the turn, `player_turn` and `stopped` |
-| 3 | the route's workflow (M3 T8) | the interpreter or the fast path has chosen a route | `run(chain, "workflow", f"{m}/workflow", {route, steps})` around the steps, reactions and narrator |
+| 3 | the route's workflow (M3 T8) | the interpreter or the fast path has chosen a route | `run(chain, "workflow", f"{m}/workflow", {route, steps})` around the steps, reactions and narrator. The fast-path parser itself gets no run (it calls no model), but the commands it chooses still get `tool` runs (hook 5) and the narrator its `llm` run (hook 4) |
 | 4 | `agents/call.call_role(...)`: the one function that calls `reply_form` and writes the call log (M3 T5) | every agent call: interpreter, roleplay, narrator | `run(llm, role, call_id)`; `set(data=…, inputs=messages, outputs=form)`; retries stay inside the one run and count as `attempts` |
 | 5 | `pipeline/loop.run(..., observer)` (exists; gains the argument, default `NullObserver`) | around every `execute` and `end_turn` | `run(tool, command or "end_turn", f"{m}/call{n}")`; inside it `seq = emit(command_result)`, then `set(data={command_result_seq: seq, refusal_reason})`; after it, `emit(location)` when the player's location or its grid differs from the last sent |
 | 6 | the narrator (M3 T10) | narration written | `emit(narration)` with text and style |
@@ -169,13 +192,14 @@ message id; `n` counts engine calls within the message from 1.
 - A session's files share one folder, `sessions/<session id>/`: event log, call log and
   `trace.jsonl`. The session id comes from `clock.new_session_uuid()`.
 - The determinism test allows `observe/clock.py` beside `core/dice.py` (ADR 0006 amendment).
-- The secrets test covers the trace file as well as the call log.
+- The secrets test covers the trace file, and the call log with `--log-prompts` on.
+- The perspective provider and `PERSPECTIVES` (above), registered by the knowledge module.
 - A test runs a scripted session through `Fanout` with the trace-file output and checks the
   frame order rules of the protocol spec.
 
 **M3 builds** the frame models, `clock.py`, the observer, the trace-file and LangSmith outputs,
-the session and hooks 1 to 9. **M4 builds** `handle_command`, the live output, the server and
-the console.
+the session, `--log-prompts`, the perspective provider and hooks 1 to 9. **M4 builds**
+`handle_command`, the live output, the server and the console.
 
 ### The front end
 

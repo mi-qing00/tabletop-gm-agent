@@ -38,6 +38,10 @@ stop and say which.
 - `pipeline/session.py` (`start_session`) and `pipeline/message.py` (`handle_message`), with
   hooks 1 to 9 emitting frames.
 - Message ids `m1`, `m2`, ...; each session's logs in `sessions/<session id>/`.
+- `start_session(..., log_prompts=False)`, writing prompts into the call log when on.
+- `Fanout` emitting `error` with `output_failed` when it switches an output off.
+- `ruleset/perspective.py`: the `PerspectiveProvider` protocol, its models and the `PERSPECTIVES`
+  registry, with the knowledge module's provider registered.
 
 ## Priorities
 
@@ -75,18 +79,23 @@ stop and say which.
 - Dependencies: `fastapi`, `uvicorn`.
 - `src/tabletop_gm/server/`: `app.py` builds a FastAPI app with one WebSocket at `/ws` and serves
   `console/dist/` as static files when it exists.
-- `uv run gm-console --world thornfield --style simple [--port 8765]` (a `[project.scripts]`
-  entry) starts one live session through `start_session` and serves it.
+- `uv run gm-console --world thornfield --style simple [--port 8765] [--log-prompts]` (a
+  `[project.scripts]` entry) starts one live session through `start_session` and serves it;
+  `--log-prompts` is passed to `start_session` and is off by default.
 - The host is fixed to `127.0.0.1`; there is no option to change it.
 - import-linter: `server` is the top layer beside `pipeline`; a contract forbids every other
-  package from importing `tabletop_gm.server`.
-- On every connection the server sends `connected` with `source: "live"`.
+  package from importing `tabletop_gm.server`, and `server` joins the sources of the contract
+  that forbids importing `tabletop_gm.modules` (ADR 0038).
+- On every connection the server sends `connected` with `source: "live"` and `see_as`: true
+  when a perspective provider is registered.
 
 **Acceptance**
 
 - A test client connecting to `/ws` receives `connected` first.
 - The app's bind address is `127.0.0.1`, checked by a test against the launch configuration.
-- Importing `tabletop_gm.server` from `pipeline` fails import-linter.
+- Importing `tabletop_gm.server` from `pipeline` fails import-linter, and so does importing
+  `tabletop_gm.modules.knowledge` from `server`.
+- `--log-prompts` reaches `start_session`; without it, call log lines hold no prompt.
 
 ---
 
@@ -107,6 +116,8 @@ stop and say which.
 - After a scripted message, a second connection receives exactly the frames the first did.
 - The frames sent over the socket equal the trace file's lines, in order.
 - A connection that drops does not stop the session; the next connection gets everything.
+- An output that raises (a failing test output standing in for LangSmith) gives the console one
+  `error` frame with `output_failed` naming it, and the session plays on.
 
 ---
 
@@ -141,8 +152,10 @@ stop and say which.
 - `server/perception.py`: the `perception` frame model, kept in the server layer so no agent or
   briefing can import it.
 - A `see_as` frame rebuilds the `GameState` from the snapshot of the `command_result` at `at`
-  (the latest when null) and answers with `perceive`, `known_facts` and `self_knowledge` for the
-  actor, adding the author ids the query models exclude (`entity`, `ref`, `location`).
+  (the latest when null), looks up the provider in `PERSPECTIVES`, and answers with its
+  `perceive`, `known_facts` and `self_knowledge` for the actor, adding the author ids the models
+  exclude (`entity`, `ref`, `location`). The server never imports the knowledge module.
+- With no provider registered, `see_as` gets `error` with `not_available`.
 - `perception` frames go to the asking socket only; they are never written to the trace file.
 - Errors: `unknown_actor`, `unknown_seq`.
 
@@ -153,6 +166,8 @@ stop and say which.
 - A `perception` frame never appears in the trace file.
 - A `see_as` with an unknown actor gets `unknown_actor`; with a `seq` that is not a
   `command_result`, `unknown_seq`.
+- With a ruleset that does not list `knowledge`, `connected` has `see_as: false` and a `see_as`
+  frame gets `not_available`.
 
 ---
 
@@ -280,6 +295,7 @@ stop and say which.
 - A character picker and the `perception` reply: here, entities by handle with their author ids,
   known facts and self knowledge. A request is sent for the cursor's `seq`.
 - Clicking a character on the grid (T12) opens the drawer on "see as" for that character.
+- When `connected` has `see_as: false`, the tab is shown disabled and grid clicks do not open it.
 - `perception` frames are kept outside the frame list, so they never reach the story column or a
   recording.
 
@@ -288,6 +304,7 @@ stop and say which.
 - A `perception` reply renders every entity's handle beside its author id.
 - Moving the cursor re-requests the perception for the new `seq`.
 - The story view's output is unchanged by any `perception` frame.
+- With `see_as: false`, the tab is disabled and no `see_as` frame is sent.
 
 ---
 
@@ -357,11 +374,6 @@ stop and say which.
 
 ## Open questions
 
-- **Importing the knowledge module from the server (T4).** ADR 0038's contract forbids the
-  pipeline and observe layers from importing a module; `server` is not listed, so importing
-  `modules.knowledge.queries` passes, but bypasses "only listed modules are imported". Should the
-  server call the queries through a registry the knowledge module fills, as briefings will in M3,
-  or is a direct import acceptable at the top layer?
 - **Priorities.** This draft makes recordings (T5, T13) P1, after live play and the three drawer
   tabs. ADR 0040 lists them in the first version; confirm they may slip if time runs short.
 

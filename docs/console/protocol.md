@@ -111,7 +111,8 @@ Asks for one character's perspective at one point of the session.
 | `actor` | string | the character's entity id |
 | `at` | integer or null | the `seq` of a `command_result` frame, whose snapshot is used; null for the latest |
 
-Works the same in a recording.
+Works the same in a recording. The server answers through the perspective provider (ADR 0040);
+when none is registered, `connected` has `see_as: false` and the request gets `not_available`.
 
 ## Server to browser
 
@@ -123,6 +124,7 @@ First frame on every connection; never in a trace file.
 | --- | --- | --- |
 | `source` | `"live"` or `"recording"` | in a recording, input is closed |
 | `path` | string or null | the trace file, for a recording |
+| `see_as` | boolean | false when no perspective provider is registered (ADR 0040); the console disables the tab |
 
 ### `hello`
 
@@ -277,11 +279,12 @@ models keep the author ids out.
 | --- | --- | --- |
 | `busy` | input arrived before `message_done` | no |
 | `bad_frame` | a browser frame did not validate | no |
-| `not_available` | `player_message` before M3 | no |
+| `not_available` | `player_message` before M3, or `see_as` with no perspective provider | no |
 | `read_only` | input while a recording is open | no |
 | `unknown_actor`, `unknown_seq` | a `see_as` names no character, or no `command_result` | no |
 | `agent_failed` | `AgentFailed` after its retry (ADR 0035); the narrator's in-fiction failure follows | yes |
 | `crash` | an unexpected exception; the message ends | yes |
+| `output_failed` | an observer output raised and was switched off for the session; `text` names it | either |
 
 ## Trace files
 
