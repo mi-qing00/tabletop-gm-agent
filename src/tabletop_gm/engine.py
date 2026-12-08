@@ -291,6 +291,7 @@ class Engine:
         dice: Dice,
         *,
         decided_by: str | None = None,
+        message: str | None = None,
     ) -> CommandResult:
         """Runs one command, whole or not at all.
 
@@ -308,15 +309,23 @@ class Engine:
             args: Its arguments besides `actor`.
             dice: The dice for this command.
             decided_by: The behaviour that chose it, if one did (ADR 0025).
+            message: The player message being handled, stamped on every
+                event, reactions' included (ADR 0040).
 
         Returns:
             The new state, events and resolutions; or, on a refusal, the
             original state object, no events and the refusal.
         """
         result = self._execute(
-            state, actor, command, args, dice, decided_by=decided_by
+            state,
+            actor,
+            command,
+            args,
+            dice,
+            decided_by=decided_by,
+            message=message,
         )
-        return self._play_scripted(result, dice)
+        return self._play_scripted(result, dice, message)
 
     def _execute(
         self,
@@ -327,6 +336,7 @@ class Engine:
         dice: Dice,
         *,
         decided_by: str | None = None,
+        message: str | None = None,
     ) -> CommandResult:
         """`execute` without playing scripted reaction turns after it."""
         loaded = self.ruleset.commands.get(command)
@@ -366,14 +376,16 @@ class Engine:
             return self._refuse(state, failed.reason, str(failed))
         addressed = addressee(authored, bound, state)
         if unmet is not None:
-            return self._unmet(state, command, actor, addressed, unmet, dice)
+            return self._unmet(
+                state, command, actor, addressed, unmet, dice, message
+            )
         refusal = self._policy(state, actor, authored, tree)
         if refusal is not None:
             return CommandResult(
                 state=state, refusal=refusal, turn=self.whose_turn(state)
             )
         return self._run(
-            state, authored, bound, addressed, tree, dice, decided_by
+            state, authored, bound, addressed, tree, dice, decided_by, message
         )
 
     def _unmet(
@@ -384,6 +396,7 @@ class Engine:
         addressed: str | None,
         unmet: Unmet,
         dice: Dice,
+        message: str | None = None,
     ) -> CommandResult:
         """Refuses a command whose requirement does not hold.
 
@@ -400,6 +413,7 @@ class Engine:
             addressed: Who the attempt addressed, if anyone.
             unmet: The requirement that failed.
             dice: Unused by bookkeeping, but every transaction has dice.
+            message: The player message being handled, if any.
 
         Returns:
             The refusal; if it addressed another character, with the state
@@ -409,7 +423,12 @@ class Engine:
         if not _addresses_someone(state, actor, addressed):
             return refused
         tx = CommandTransaction(
-            state, dice, self.versions, actor=actor, is_command=False
+            state,
+            dice,
+            self.versions,
+            actor=actor,
+            is_command=False,
+            message=message,
         )
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         ctx.record(
@@ -473,9 +492,12 @@ class Engine:
         tree: Node,
         dice: Dice,
         decided_by: str | None,
+        message: str | None = None,
     ) -> CommandResult:
         actor = args[ACTOR]
-        tx = CommandTransaction(state, dice, self.versions, actor=actor)
+        tx = CommandTransaction(
+            state, dice, self.versions, actor=actor, message=message
+        )
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         turns = ensure_turns(ctx)
         if turns is not None and turns.mode != COMBAT:
@@ -548,7 +570,9 @@ class Engine:
         if command.ends_turn or (used is not None and used.done):
             end_turn(ctx)
 
-    def end_turn(self, state: GameState, dice: Dice) -> CommandResult:
+    def end_turn(
+        self, state: GameState, dice: Dice, *, message: str | None = None
+    ) -> CommandResult:
         """Ends the current turn: the next character in order goes.
 
         A new round begins when the order wraps; mode changes and joining
@@ -558,14 +582,17 @@ class Engine:
         Args:
             state: The state before; never changed.
             dice: The dice, for initiative when someone joins.
+            message: The player message being handled, stamped on every
+                event (ADR 0040).
 
         Returns:
             The new state and its events.
         """
-        return self._play_scripted(self._end_turn(state, dice), dice)
+        ended = self._end_turn(state, dice, message=message)
+        return self._play_scripted(ended, dice, message)
 
     def _play_scripted(
-        self, result: CommandResult, dice: Dice
+        self, result: CommandResult, dice: Dice, message: str | None = None
     ) -> CommandResult:
         """Plays every scripted reaction turn that is now due (ADR 0033).
 
@@ -590,17 +617,22 @@ class Engine:
                 {TARGET: due.source} if takes_target else {},
                 dice,
                 decided_by=decided_by,
+                message=message,
             ).model_copy(update={"decided_by": decided_by})
             result = _merged(result, ran, reaction=ran)
             after = result.state.turn_order
             if after is not None and after.reacting == due:
                 ended = self._end_turn(
-                    result.state, dice, refused=ran.refusal
+                    result.state, dice, refused=ran.refusal, message=message
                 )
                 result = _merged(result, ended)
 
     def _end_turn(
-        self, state: GameState, dice: Dice, refused: Refusal | None = None
+        self,
+        state: GameState,
+        dice: Dice,
+        refused: Refusal | None = None,
+        message: str | None = None,
     ) -> CommandResult:
         """`end_turn` without playing scripted reaction turns after it.
 
@@ -609,6 +641,7 @@ class Engine:
             dice: The dice.
             refused: Why the scripted reaction this turn was for was
                 refused, if it was; recorded before the turn ends.
+            message: The player message being handled, if any.
         """
         turn = self.whose_turn(state)
         tx = CommandTransaction(
@@ -617,6 +650,7 @@ class Engine:
             self.versions,
             actor=turn.actor if turn else None,
             is_command=False,
+            message=message,
         )
         ctx = EffectContext.within(tx.context, self.ruleset, self._procedures)
         if ensure_turns(ctx) is not None and turn is not None:

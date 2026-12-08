@@ -93,6 +93,26 @@ source_modules = [
 ]
 forbidden_modules = ["tabletop_gm.agents"]
 
+# Design: observing is for the pipeline and agents; the game layers never
+# reach the clock or the observer (ADR 0040).
+[[tool.importlinter.contracts]]
+name = "Only the pipeline and agents import observe"
+type = "forbidden"
+source_modules = [
+    "tabletop_gm.core",
+    "tabletop_gm.ruleset",
+    "tabletop_gm.effects",
+    "tabletop_gm.procedures",
+    "tabletop_gm.consequences",
+    "tabletop_gm.validate",
+    "tabletop_gm.behaviours",
+    "tabletop_gm.engine",
+    "tabletop_gm.registry_lint",
+    "tabletop_gm.modules",
+    "tabletop_gm.context",
+]
+forbidden_modules = ["tabletop_gm.observe"]
+
 # Design: the engine runs modules through registries; only the loader in
 # ruleset.manifest imports one, by name (ADR 0038).
 [[tool.importlinter.contracts]]

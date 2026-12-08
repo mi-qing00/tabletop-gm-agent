@@ -47,6 +47,7 @@ class CommandTransaction:
         *,
         actor: str | None = None,
         is_command: bool = True,
+        message: str | None = None,
     ) -> None:
         """Starts a command on a copy of `state`.
 
@@ -57,6 +58,8 @@ class CommandTransaction:
             actor: Who acts, stamped on every event.
             is_command: Whether this runs a command and so gets the next
                 command id; False for bookkeeping such as ending a turn.
+            message: The player message being handled, stamped on every
+                event; None outside a message (ADR 0040).
         """
         self._original = state
         # Entities are frozen, so the deep copy shares them (ADR 0014).
@@ -73,6 +76,7 @@ class CommandTransaction:
             versions=versions or Versions(),
             command=command,
             actor=actor,
+            message=message,
         )
         self._closed = False
 

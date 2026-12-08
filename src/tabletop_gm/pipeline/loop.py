@@ -62,6 +62,8 @@ def run(
     dice: Dice,
     until: Callable[[GameState], bool] = _never,
     max_steps: int = MAX_STEPS,
+    *,
+    message: str | None = None,
 ) -> Ran:
     """Drives turns until the player must act again, or nobody can act.
 
@@ -85,6 +87,8 @@ def run(
         dice: The dice for every call.
         until: Checked before each step; the run also stops once it holds.
         max_steps: Calls into the engine allowed before giving up.
+        message: The player message being handled; every event the run
+            records carries it (ADR 0040).
 
     Returns:
         The final state, every result, and whether the player's turn is
@@ -119,6 +123,7 @@ def run(
                 choice.args,
                 dice,
                 decided_by=controller.decided_by,
+                message=message,
             ).model_copy(update={"decided_by": controller.decided_by})
             if _record(ran, result, engine, turn):
                 acted = False
@@ -129,7 +134,8 @@ def run(
         elif is_player and not _ends_on_nothing(engine, turn, acted):
             return ran
         if engine.whose_turn(ran.state) == turn:
-            _record(ran, engine.end_turn(ran.state, dice), engine, turn)
+            ended = engine.end_turn(ran.state, dice, message=message)
+            _record(ran, ended, engine, turn)
             acted = False
     raise LoopRanOut(f"the loop did not finish in {max_steps} steps")
 

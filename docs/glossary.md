@@ -204,6 +204,9 @@ accepted ADRs written earlier still use them.
 | **observer** | The interface the pipeline and agents report to; outputs to LangSmith, trace files and a live stream | `observe/` | |
 | **console** | The React app: game client plus inspector panels, live over a WebSocket (M4; ADR 0040) | | LangSmith |
 | **session** | One game from `start_session` on: a random UUID id, its own `sessions/<session id>/` folder of logs | `pipeline/session.py` | save |
+| **message id** | `m1`, `m2`, ... per session: names one player message; stamped on every event its handling records, and on its frames and call log lines | `Event.message`, `Session.next_message_id` | command id |
+| **clock** | Where a session takes times and its id; with `core/dice.py`, the only nondeterministic code (ADR 0040) | `observe/clock.py`, `Clock` | dice |
+| **event log** | A session's events, one per line, in order | `sessions/<session id>/events.jsonl` | trace file, call log |
 | **inspector** | The console's drawer beside the story column: "see as", numbers, state | `console/` | story column |
 | **perspective provider** | What answers `perceive`, `known_facts` and `self_knowledge`; the knowledge module registers one, and "see as" and briefings look it up | `ruleset/perspective.py`, `PERSPECTIVES` | see as |
 | **see as** | The world from one character's perspective: what `perceive`, `known_facts` and `self_knowledge` return for it | `see_as` frame | sight |

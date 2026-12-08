@@ -1,4 +1,5 @@
-"""Determinism: only core/dice.py may use randomness or the clock."""
+"""Determinism: only core/dice.py and observe/clock.py may use randomness
+or the clock (ADR 0006, ADR 0040)."""
 
 import re
 
@@ -11,10 +12,21 @@ FORBIDDEN = re.compile(
 )
 
 
-def test_no_randomness_or_clock_outside_dice():
+SANCTIONED = {
+    "src/tabletop_gm/core/dice.py",
+    "src/tabletop_gm/observe/clock.py",
+}
+
+
+def test_no_randomness_or_clock_outside_the_two_sanctioned_files():
     offenders = [
-        str(path.relative_to(ROOT))
+        path.relative_to(ROOT).as_posix()
         for path in (ROOT / "src").rglob("*.py")
-        if path.name != "dice.py" and FORBIDDEN.search(path.read_text())
+        if path.relative_to(ROOT).as_posix() not in SANCTIONED
+        and FORBIDDEN.search(path.read_text())
     ]
     assert offenders == []
+
+
+def test_the_sanctioned_files_exist():
+    assert all((ROOT / name).is_file() for name in SANCTIONED)
