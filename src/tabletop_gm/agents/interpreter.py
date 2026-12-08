@@ -15,17 +15,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.agents.call import Caller, call_role
+from tabletop_gm.agents.choices import choice_problem, resolve_args
 from tabletop_gm.agents.prompt import PromptConfig, build_prompt, load_prompt
 from tabletop_gm.briefing.renderers import offered_commands
-from tabletop_gm.briefing.sources import (
-    Sources,
-    resolve_fact_handle,
-    resolve_handle,
-)
-from tabletop_gm.core.entity import EntityType
-from tabletop_gm.effects.base import Refusal
-from tabletop_gm.ruleset.commands import ACTOR, CommandFile
-from tabletop_gm.ruleset.translate import UnknownLabel
+from tabletop_gm.briefing.sources import Sources
+from tabletop_gm.ruleset.commands import CommandFile
 
 INTERPRETER = "interpreter"
 """The role's name in `roles.yaml`."""
@@ -36,13 +30,6 @@ ACTION: Route = "action"
 QUESTION: Route = "question"
 META: Route = "meta"
 CLARIFY: Route = "clarify"
-
-FACT = "fact"
-"""A parameter that names a fact, by fact handle."""
-LOCATION = "location"
-TEXT = "text"
-ANY_ENTITY = "entity"
-"""Parameter types that are not one entity type."""
 
 
 class StepForm(BaseModel):
@@ -128,31 +115,6 @@ class Interpreted:
     value: str | None = None
 
 
-def _arg(
-    sources: Sources, name: str, param_type: str, value: str
-) -> str | Refusal:
-    """Resolves one argument, or says why it cannot be."""
-    if name == FACT:
-        return resolve_fact_handle(sources.view, value)
-    if param_type == TEXT:
-        return value
-    if param_type == LOCATION:
-        found = sources.view.places().get(value)
-        if found is None:
-            return Refusal(
-                reason="unknown_place", message=f"no place called '{value}'"
-            )
-        return found
-    entity = resolve_handle(sources.view, value)
-    if isinstance(entity, Refusal) or param_type == ANY_ENTITY:
-        return entity
-    if sources.state.get(entity).type != EntityType(param_type):
-        return Refusal(
-            reason="wrong_type", message=f"'{value}' is not a {param_type}"
-        )
-    return entity
-
-
 def _step_problem(
     sources: Sources, step: StepForm, offered: dict[str, CommandFile]
 ) -> str | None:
@@ -160,28 +122,9 @@ def _step_problem(
         return "each step needs either a command or the unmatched words"
     if step.command is None:
         return None
-    command = offered.get(step.command)
-    if command is None:
-        return f"'{step.command}' is not in your catalogue"
-    wanted = {p for p in command.params if p != ACTOR}
-    if set(step.args) != wanted:
-        return (
-            f"'{step.command}' takes {sorted(wanted)}, not {sorted(step.args)}"
-        )
-    for name, value in step.args.items():
-        found = _arg(sources, name, command.params[name], value)
-        if isinstance(found, Refusal):
-            return f"{step.command} {name}: {found.message}"
-    for label_set, label in step.labels.items():
-        if label_set not in sources.labels:
-            return f"'{label_set}' is not a label set you may choose"
-        try:
-            names = [o.name for o in sources.translator.options(label_set)]
-        except UnknownLabel:
-            return f"'{label_set}' is not a label set you may choose"
-        if label not in names:
-            return f"'{label}' is not one of {label_set}: {names}"
-    return None
+    return choice_problem(
+        sources, offered, step.command, step.args, step.labels
+    )
 
 
 def check_interpretation(form: Interpretation, sources: Sources) -> str | None:
@@ -230,11 +173,7 @@ def resolve_steps(
                 ResolvedStep(command=None, unmatched=step.unmatched)
             )
             continue
-        params = commands[step.command].command.params
-        args = {
-            name: str(_arg(sources, name, params[name], value))
-            for name, value in step.args.items()
-        }
+        args = resolve_args(sources, commands[step.command].command, step.args)
         resolved.append(
             ResolvedStep(
                 command=step.command,

@@ -501,21 +501,32 @@ def _reacting_to(sources: Sources) -> str:
         return ""
     who = _who(sources, reacting.source)
     cause = reacting.cause
+    said = _said(sources)
     if cause is None:
         if reacting.trigger == Trigger.ADDRESSED:
-            return _sentence(f"{who} has spoken to you.")
+            return _sentence(f"{who} has spoken to you.") + said
         return f"You saw {who} do harm."
     deed = _cause_words(sources, cause)
     if reacting.trigger != Trigger.ADDRESSED:
         return f"You saw {who} {deed}."
     if cause.refusal is None:
-        return _sentence(f"{who} turned to you to {deed}.")
+        return _sentence(f"{who} turned to you to {deed}.") + said
     story = _refusal_story(sources, cause)
     if story is not None:
-        return _sentence(f"{who} asked to {deed} {story}.")
-    return _sentence(
-        f"{who} tried to {deed}, but could not: {_words(cause.refusal)}."
+        return _sentence(f"{who} asked to {deed} {story}.") + said
+    return (
+        _sentence(
+            f"{who} tried to {deed}, but could not: {_words(cause.refusal)}."
+        )
+        + said
     )
+
+
+def _said(sources: Sources) -> str:
+    """The words spoken to the actor, quoted, when it is roleplay's turn."""
+    if not sources.player_words:
+        return ""
+    return f' They said: "{sources.player_words}"'
 
 
 def _arg(sources: Sources, value: str) -> str:

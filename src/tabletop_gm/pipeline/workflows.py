@@ -11,11 +11,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tabletop_gm.agents.interpreter import ACTION, META, ResolvedStep
+from tabletop_gm.agents.roleplay import RoleplayController
 from tabletop_gm.agents.styles import load_styles
 from tabletop_gm.behaviours import CommandChoice
+from tabletop_gm.briefing.sources import Sources
 from tabletop_gm.core.state import GameState
 from tabletop_gm.observe.protocol import Stopped, StopReason
-from tabletop_gm.pipeline.controllers import Controller
+from tabletop_gm.pipeline.briefs import sources_for
+from tabletop_gm.pipeline.controllers import (
+    GM_AGENT,
+    Controller,
+    behaviour_controllers,
+)
 from tabletop_gm.pipeline.loop import Attempt, Ran, run
 from tabletop_gm.pipeline.routes import (
     NOT_SUPPORTED_YET,
@@ -25,7 +32,8 @@ from tabletop_gm.pipeline.routes import (
     say_aside,
 )
 from tabletop_gm.pipeline.stub_agent import gm_controllers
-from tabletop_gm.pipeline.transcript import Step
+from tabletop_gm.pipeline.transcript import Line, Step
+from tabletop_gm.ruleset.persona import load_persona
 
 STOPPED_SHORT = "stopped_short"
 """A move event's flag: the mover ran out of movement first."""
@@ -149,28 +157,94 @@ class ActionRun:
         ran: The loop's run.
         attempts: Every chosen command and its result, in order.
         runner: The player's steps.
+        lines: What GM characters said, in order.
     """
 
     before: GameState
     ran: Ran
     attempts: list[Attempt]
     runner: StepRunner
+    lines: list[Line] = field(default_factory=list[Line])
+
+
+def words_to(runner: StepRunner, actor: str) -> str | None:
+    """What the player's last step said to a character, if it spoke.
+
+    Design: talk words travel with the workflow, not the engine; the
+    character spoken to hears them in its briefing (ADR 0034).
+
+    Args:
+        runner: The player's steps.
+        actor: The character who may have been spoken to.
+
+    Returns:
+        The words, or None.
+    """
+    if not runner.given:
+        return None
+    step, _ = runner.given[-1]
+    if step.words is None or actor not in step.args.values():
+        return None
+    return step.words
+
+
+def roleplay_for(
+    ctx: MessageContext, runner: StepRunner
+) -> RoleplayController | None:
+    """The roleplay agent for this message, if the session has roles.
+
+    Args:
+        ctx: The message.
+        runner: The player's steps, for words spoken to a character.
+
+    Returns:
+        The controller, or None without a caller.
+    """
+    session = ctx.session
+    caller = ctx.caller or session.caller
+    if caller is None:
+        return None
+
+    def brief(state: GameState, actor: str) -> Sources:
+        persona = load_persona(session.engine.world, state.get(actor))
+        return sources_for(
+            session,
+            actor,
+            state=state,
+            persona=persona,
+            player_words=words_to(runner, actor),
+        )
+
+    return RoleplayController(caller, brief, ctx.message_id)
 
 
 def controllers_for(
-    ctx: MessageContext, runner: StepRunner
+    ctx: MessageContext,
+    runner: StepRunner,
+    roleplay: RoleplayController | None = None,
 ) -> Mapping[str, Controller]:
     """Who answers for whom during this message.
 
     Args:
         ctx: The message.
         runner: The player's steps.
+        roleplay: Answers for `gm_agent` characters; without one (no
+            roles), the stand-in seller does (M2).
 
     Returns:
         GM characters' controllers and the player's.
     """
     session = ctx.session
-    gm = gm_controllers(session.state, session.engine.ruleset)
+    state = session.state
+    if roleplay is None:
+        gm = gm_controllers(state, session.engine.ruleset)
+    else:
+        agents = {
+            e.id: roleplay
+            for e in state.entities.values()
+            if e.controller == GM_AGENT
+        }
+        gm = {**behaviour_controllers(state, session.engine.ruleset), **agents}
     return {**gm, session.player: runner}
 
 
@@ -188,16 +262,19 @@ def run_steps(ctx: MessageContext) -> ActionRun:
     runner = StepRunner(
         session.player, list(ctx.interpreted.steps), _mode(before)
     )
+    roleplay = roleplay_for(ctx, runner)
     attempts: list[Attempt] = []
 
     def saw(attempt: Attempt) -> None:
         attempts.append(attempt)
         runner.saw(attempt)
+        if roleplay is not None and attempt.result.refusal is not None:
+            roleplay.refused(attempt.actor)
 
     ran = run(
         session.engine,
         before,
-        controllers_for(ctx, runner),
+        controllers_for(ctx, runner, roleplay),
         session.dice,
         message=ctx.message_id,
         observer=session.observer,
@@ -205,7 +282,11 @@ def run_steps(ctx: MessageContext) -> ActionRun:
         on_attempt=saw,
     )
     session.record(ran.results)
-    return ActionRun(before, ran, attempts, runner)
+    lines = [
+        Line(speaker=s.speaker, words=s.words, to=s.to)
+        for s in (roleplay.lines if roleplay is not None else ())
+    ]
+    return ActionRun(before, ran, attempts, runner, lines)
 
 
 def action_result(done: ActionRun) -> MessageResult:
@@ -244,6 +325,7 @@ def action_result(done: ActionRun) -> MessageResult:
         stopped=stopped,
         steps=steps,
         steps_left=left,
+        lines=done.lines,
     )
 
 

@@ -1,6 +1,5 @@
 # The roleplay agent's prompt, version v1 (ADR 0035).
-# Instruction blocks are written from M3 T11, after the briefing review.
-instructions: []
+instructions: [role.md, examples.md]
 rendering: prose
 briefing:
   - {block: persona}
@@ -13,3 +12,4 @@ briefing:
   - {block: reacting_to}
   - {block: catalogue}
   - {block: recent}
+reminder: "Reply with the form: at most one command from your catalogue, and your line."

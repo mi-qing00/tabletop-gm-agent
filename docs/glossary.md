@@ -155,6 +155,7 @@ accepted ADRs written earlier still use them.
 | **adjudicator** | The mechanical role that rules whether an unmatched step can be tried and how (M3b) | | interpreter |
 | **director** | The creative role that chooses stakes on success and failure from the consequence menu, before the roll (M3b) | | narrator |
 | **roleplay** | The creative role run once per triggered GM character, choosing from its pre-checked menu and speaking a line | `agents/roleplay.py`, controller `gm_agent` | behaviour |
+| **line** | Words a GM character says aloud, chosen by roleplay with its command; kept in the transcript and quoted verbatim by the narrator | `Line`, `Spoken`, `RoleplayReply.line` | narration, GM aside |
 | **narrator** | The creative role that portrays what happened, in a narration style; the in-fiction voice | `agents/narrator.py` | director |
 | **GM aside** | The out-of-fiction voice: the interpreter's question or note about the player's input, shown as is | `clarify` route | narrator |
 | **interruption** | Why a message's steps stopped early: refused, stopped short, mode changed, unmatched | `MessageResult` | refusal |

@@ -261,7 +261,8 @@ class Sources:
         ruleset: The ruleset, for commands and label sets.
         translator: Its labels.
         view: The actor's perspective.
-        player_words: The player's message, for the interpreter.
+        player_words: The player's message, for the interpreter; for
+            roleplay, the words the player's character said to it.
         recent: Transcript entries the actor witnessed, oldest first.
         persona: The actor's persona card, section to text, for roleplay.
         turn: Whose turn it is and what is left, as `TurnView`.
