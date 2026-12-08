@@ -5,6 +5,7 @@ the determinism rule allows only in `core/dice.py` and here. The game
 layers cannot import `observe`, so the engine still cannot reach a clock.
 """
 
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,6 +23,15 @@ def now() -> str:
     """
     stamp = datetime.now(UTC).isoformat(timespec="milliseconds")
     return stamp.removesuffix(_UTC_SUFFIX) + "Z"
+
+
+def monotonic() -> float:
+    """Returns seconds on a clock that only moves forward, for latencies.
+
+    Returns:
+        Seconds from an arbitrary start.
+    """
+    return time.monotonic()
 
 
 def new_session_uuid() -> str:
@@ -44,6 +54,10 @@ class Clock(Protocol):
         """Returns a new session id, as `new_session_uuid()` does."""
         ...
 
+    def monotonic(self) -> float:
+        """Returns seconds for latencies, as `monotonic()` does."""
+        ...
+
 
 class SystemClock:
     """The real clock and random session ids."""
@@ -63,6 +77,14 @@ class SystemClock:
             As `new_session_uuid()`.
         """
         return new_session_uuid()
+
+    def monotonic(self) -> float:
+        """Returns seconds for latencies.
+
+        Returns:
+            As `monotonic()`.
+        """
+        return monotonic()
 
 
 SYSTEM_CLOCK = SystemClock()
@@ -99,3 +121,11 @@ class FixedClock:
             `session`.
         """
         return self.session
+
+    def monotonic(self) -> float:
+        """Returns no time at all, so latencies are 0.
+
+        Returns:
+            0.0.
+        """
+        return 0.0

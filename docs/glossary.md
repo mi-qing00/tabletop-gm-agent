@@ -161,7 +161,10 @@ accepted ADRs written earlier still use them.
 | **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |
 | **knows** | What a GM character knows, for its roleplay briefing | `knows` | |
 | **story outline** | A world's secret objective, threats, arc stages and NPC motivations; read in parts by roles | | task plan |
-| **call log** | One JSON line per model call, separate from the event log | `agents/call_log.py` | event log |
+| **call log** | One JSON line per model call, separate from the event log: call id, message id, role, prompt version, provider, model, briefing hash, every attempt's reply, validity, attempts, latency, tokens; the prompt too with `--log-prompts` | `agents/call.py`, `sessions/<session id>/calls.jsonl` | event log |
+| **call id** | Names one agent call: `<message id>/agent<n>`, n from 1 per message; its run key | `Caller.next_call_id` | command id |
+| **agent failure** | A role call that gave no usable reply: `invalid_reply` (two unusable replies) or `model_unavailable` (the provider failed after its retry) | `AgentFailed.reason` | refusal |
+| **provider** | An API that answers roles, named in the roles file with the environment variable holding its key | `Provider`, `content/agents/roles.yaml` | model |
 | **recorded model** | A client that replays a call log instead of calling a provider | `RecordedModel` | `FakeModel` |
 
 ## Agents (M3)

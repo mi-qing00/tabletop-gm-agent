@@ -1,0 +1,33 @@
+# Agent roles: who answers each one and how (ADR 0034, ADR 0035).
+# Models are configuration: a role's provider, model and temperature change
+# here, never in code. Keys are never here: each provider names the
+# environment variable that holds its key, set in .env.
+providers:
+  zhipu:
+    type: openai_compatible
+    base_url: https://open.bigmodel.cn/api/paas/v4
+    key_env: ZHIPU_API_KEY
+    timeout_seconds: 60
+
+roles:
+  # Mechanical: strict, near 0 (ADR 0035).
+  interpreter:
+    provider: zhipu
+    model: glm-4-flash
+    temperature: 0.0
+    max_tokens: 400
+    version: v1
+  # Creative, bounded by its menu.
+  roleplay:
+    provider: zhipu
+    model: glm-4-flash
+    temperature: 0.7
+    max_tokens: 300
+    version: v1
+  # Creative: where the telling happens.
+  narrator:
+    provider: zhipu
+    model: glm-4-flash
+    temperature: 0.9
+    max_tokens: 600
+    version: v1

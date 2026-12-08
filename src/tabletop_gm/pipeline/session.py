@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tabletop_gm.agents.call import CALL_LOG, CallLog
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.state import GameState
 from tabletop_gm.engine import CommandResult, Engine
@@ -53,6 +54,7 @@ class Session:
         messages: How many messages have been numbered.
         grids: The player's location grid as last sent.
         transcript: What was said and narrated, per message.
+        call_log: Every agent call, with prompts if `log_prompts`.
     """
 
     id: str
@@ -68,11 +70,13 @@ class Session:
     messages: int = 0
     grids: GridWatch = field(init=False)
     transcript: Transcript = field(init=False)
+    call_log: CallLog = field(init=False)
 
     def __post_init__(self) -> None:
         """Starts the grid watch and the transcript; both empty."""
         self.grids = GridWatch(self.player)
         self.transcript = Transcript(self.folder / TRANSCRIPT_FILE)
+        self.call_log = CallLog(self.folder / CALL_LOG, self.log_prompts)
 
     @property
     def event_log(self) -> Path:

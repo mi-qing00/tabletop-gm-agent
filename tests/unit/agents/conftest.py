@@ -1,31 +1,8 @@
-from typing import Literal
-
 import pytest
-from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.agents.base import Agent
 from tabletop_gm.agents.blocks import BlockRenderer
 from tabletop_gm.agents.prompt import PromptConfig
 from tabletop_gm.core.registry import Registry
-
-
-class Choice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    command: Literal["talk", "attack"]
-    target: str
-
-
-class Chooser(Agent[Choice]):
-    """A test role: picks a command against someone in the scene."""
-
-    role = "chooser"
-    schema = Choice
-
-    def validate(self, output, view):
-        if output.target not in view["present"]:
-            return f"{output.target} is not here"
-        return None
 
 
 @pytest.fixture
