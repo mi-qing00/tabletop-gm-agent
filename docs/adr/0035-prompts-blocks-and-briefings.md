@@ -90,6 +90,6 @@ budget, chosen per session. Adding a style is adding data.
 - **The transcript** (what was said and narrated, per message) is game memory, kept in the
   session and saved as `sessions/<id>/transcript.jsonl`, independent of telemetry. Briefings read
   it through a view of what the actor witnessed.
-- **Briefings reach knowledge through the perspective provider** (`core/perspective.py`), which
+- **Briefings reach knowledge through the perspective provider** (`ruleset/perspective.py`), which
   the knowledge module registers; without it they fall back to plain sight.
 - **Over-budget blocks only warn** until cut rules are chosen from the size report.

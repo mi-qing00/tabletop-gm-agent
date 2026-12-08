@@ -42,7 +42,7 @@ modules       ...
 ```
 
 - `observe/` is imported by `pipeline` and `agents` only; the engine never imports it.
-- `core/perspective.py` holds the perspective-provider interface and its registry, so `briefing`
+- `ruleset/perspective.py` holds the perspective-provider interface and its registry, so `briefing`
   and (in M4) the server use knowledge without importing a module.
 
 ## Priorities
@@ -179,7 +179,8 @@ modules       ...
 
 **Build**
 
-- `core/perspective.py`: the `PerspectiveProvider` interface (`perceive`, `known_facts`,
+- `ruleset/perspective.py` (ADR 0040; in `ruleset` because `perceive` takes a `Translator`,
+  and every caller sits above `ruleset`): the `PerspectiveProvider` interface (`perceive`, `known_facts`,
   `self_knowledge`) and the `PERSPECTIVES` registry.
 - The knowledge module registers its queries as the provider.
 - With no provider registered, a fallback gives plain sight (`visible_from`): nouns, distance
