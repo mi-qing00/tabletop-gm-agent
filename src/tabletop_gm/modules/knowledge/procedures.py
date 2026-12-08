@@ -22,7 +22,7 @@ from tabletop_gm.core.state import DifferentLocations, GameState
 from tabletop_gm.effects.base import Refusal, lookup
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.resolution import Resolved
-from tabletop_gm.effects.tree import Leaf
+from tabletop_gm.effects.tree import Leaf, Resolve, Sequence
 from tabletop_gm.modules.knowledge.model import (
     READ,
     InspectRule,
@@ -47,6 +47,8 @@ from tabletop_gm.ruleset.translate import MARGIN
 
 INSPECT = "inspect"
 """The procedure behind the `inspect` command."""
+INSPECT_SKILL = "inspect_skill"
+"""One skill's roll within a look, each its own resolution."""
 READ_PROCEDURE = "read"
 """The procedure behind the `read` command."""
 DIFFICULTY = "difficulty"
@@ -84,12 +86,35 @@ class InspectParams(BaseModel):
     target: EntityRef
 
 
-class Inspect(Procedure[InspectParams]):
-    """One d20 per skill against the target's hidden `inspect` facts.
+def _hidden(
+    actor: Entity, target: Entity, skill: str | None = None
+) -> list[tuple[str, InspectSpec]]:
+    """The target's `inspect` facts the actor does not know, in order.
 
-    Design: one look rolls once for each distinct skill among the hidden
-    facts, in authored order; each roll reveals that skill's facts whose
-    difficulty it beats. A retry rolls again (ADR 0037 amendment).
+    Args:
+        actor: Who looks.
+        target: What is looked at.
+        skill: Only facts inspected with this skill; None for all.
+    """
+    found: list[tuple[str, InspectSpec]] = []
+    for ref, rule in _rules(target):
+        if not isinstance(rule.reveal, InspectRule):
+            continue
+        inspect = rule.reveal.inspect
+        if skill is not None and inspect.skill != skill:
+            continue
+        if not knows_rule(actor.id, target.id, rule):
+            found.append((ref, inspect))
+    return found
+
+
+class Inspect(Procedure[InspectParams]):
+    """A look: one `inspect_skill` roll per skill among hidden facts.
+
+    Design: one look rolls once for each distinct skill among the target's
+    hidden facts, in authored order. Each roll is its own resolution, so
+    its working is recorded; this procedure only delegates to them
+    (ADR 0026, ADR 0037 amendment).
     """
 
     Params = InspectParams
@@ -97,17 +122,84 @@ class Inspect(Procedure[InspectParams]):
     def resolve(
         self, ctx: EffectContext, params: InspectParams
     ) -> Resolved | Refusal:
-        """Rolls the look.
+        """Plans the look.
 
         Args:
             ctx: The command context.
             params: Validated parameters.
 
         Returns:
-            A success that reveals each fact a roll beats; a failure if no
-            roll beats any, or with no roll if nothing is left to find; or
-            `unknown_target`. The working shown is the first skill's roll
-            against its first fact.
+            One `inspect_skill` resolution per skill to roll; a failure
+            with no roll if nothing is left to find; or `unknown_target`.
+        """
+        actor = lookup(ctx, params.actor)
+        if isinstance(actor, Refusal):
+            return actor
+        target = lookup(ctx, params.target)
+        if isinstance(target, Refusal):
+            return target
+        skills = list(dict.fromkeys(i.skill for _, i in _hidden(actor, target)))
+        if not skills:
+            # Design: nothing is rolled and nothing found, as for a look
+            # that misses; no refusal says nothing is left (ADR 0037).
+            return Resolved(
+                resolution=Resolution(
+                    procedure=self.name,
+                    actor=actor.id,
+                    target=target.id,
+                    verdict=Verdict.FAILURE,
+                )
+            )
+        return Resolved(
+            resolution=None,
+            then=tuple(
+                Resolve(
+                    procedure=INSPECT_SKILL,
+                    params={
+                        "actor": actor.id,
+                        "target": target.id,
+                        "skill": skill,
+                    },
+                    on_success=Sequence(steps=[]),
+                    on_failure=Sequence(steps=[]),
+                )
+                for skill in skills
+            ),
+        )
+
+
+class InspectSkillParams(InspectParams):
+    """Parameters of `inspect_skill`.
+
+    Attributes:
+        skill: The skill rolled; only facts inspected with it count.
+    """
+
+    skill: str
+
+
+class InspectSkill(Procedure[InspectSkillParams]):
+    """One d20 with one skill against that skill's hidden facts.
+
+    Design: the roll reveals each of the skill's facts whose difficulty it
+    beats. The working recorded is the roll against the first of them, in
+    authored order (ADR 0037 amendment).
+    """
+
+    Params = InspectSkillParams
+
+    def resolve(
+        self, ctx: EffectContext, params: InspectSkillParams
+    ) -> Resolved | Refusal:
+        """Rolls for one skill.
+
+        Args:
+            ctx: The command context.
+            params: Validated parameters.
+
+        Returns:
+            A success that reveals each fact the roll beats, a failure if
+            it beats none, or `unknown_target`.
 
         Raises:
             ValueError: If the ruleset has no `inspect` difficulty formula.
@@ -118,81 +210,26 @@ class Inspect(Procedure[InspectParams]):
         target = lookup(ctx, params.target)
         if isinstance(target, Refusal):
             return target
-        by_skill: dict[str, list[tuple[str, InspectSpec]]] = {}
-        for ref, rule in _rules(target):
-            if isinstance(rule.reveal, InspectRule) and not knows_rule(
-                actor.id, target.id, rule
-            ):
-                inspect = rule.reveal.inspect
-                by_skill.setdefault(inspect.skill, []).append((ref, inspect))
-        base = Resolution(
-            procedure=self.name,
-            actor=actor.id,
-            target=target.id,
-            verdict=Verdict.FAILURE,
-        )
-        if not by_skill:
-            # Design: nothing is rolled and nothing found, as for a look
-            # that misses; no refusal says nothing is left (ADR 0037).
-            return Resolved(resolution=base)
-        rolls: list[int] = []
-        found: list[str] = []
-        workings: list[Working] = []
-        for skill, facts in by_skill.items():
-            natural = ctx.dice.d20()
-            rolls.append(natural)
-            for ref, working in self._look(
-                ctx, actor, target, skill, natural, facts
-            ):
-                workings.append(working)
-                verdict, _ = d20_verdict(
-                    natural, working.roll.value, working.difficulty.value
-                )
-                if verdict == Verdict.SUCCESS:
-                    found.append(ref)
-        shown = workings[0]
-        _, critical = d20_verdict(
-            rolls[0], shown.roll.value, shown.difficulty.value
-        )
-        return Resolved(
-            resolution=base.model_copy(
-                update={
-                    "verdict": Verdict.SUCCESS if found else Verdict.FAILURE,
-                    "critical": critical,
-                    "rolls": tuple(rolls),
-                    "working": shown,
-                    "margin": ctx.translator.to_label(
-                        MARGIN, shown.roll.value - shown.difficulty.value
-                    ),
-                }
-            ),
-            then=_reveals(found, actor.id),
-        )
-
-    def _look(
-        self,
-        ctx: EffectContext,
-        actor: Entity,
-        target: Entity,
-        skill: str,
-        natural: int,
-        facts: list[tuple[str, InspectSpec]],
-    ) -> list[tuple[str, Working]]:
-        """One skill's roll against each of its facts' difficulties."""
         formulas = ctx.ruleset.difficulty
         if formulas is None or formulas.inspect is None:
             raise ValueError(
                 f"ruleset '{ctx.ruleset.id}' has no inspect difficulty"
             )
         bonus = evaluate(
-            [SkillBonus(skill_bonus=SkillBonusBody(of="actor", skill=skill))],
+            [
+                SkillBonus(
+                    skill_bonus=SkillBonusBody(of="actor", skill=params.skill)
+                )
+            ],
             Bindings(actor=actor, target=target),
             ctx.ruleset,
             ctx.translator,
         )
+        natural = ctx.dice.d20()
         roll = Total.of(WorkingLine(term="d20", value=natural), *bonus.working)
-        results: list[tuple[str, Working]] = []
-        for ref, inspect in facts:
+        found: list[str] = []
+        workings: list[Working] = []
+        for ref, inspect in _hidden(actor, target, params.skill):
             bindings = Bindings(
                 actor=actor,
                 target=target,
@@ -201,8 +238,27 @@ class Inspect(Procedure[InspectParams]):
             difficulty = evaluate(
                 formulas.inspect, bindings, ctx.ruleset, ctx.translator
             )
-            results.append((ref, Working(roll=roll, difficulty=difficulty)))
-        return results
+            workings.append(Working(roll=roll, difficulty=difficulty))
+            verdict, _ = d20_verdict(natural, roll.value, difficulty.value)
+            if verdict == Verdict.SUCCESS:
+                found.append(ref)
+        shown = workings[0]
+        _, critical = d20_verdict(natural, roll.value, shown.difficulty.value)
+        return Resolved(
+            resolution=Resolution(
+                procedure=self.name,
+                actor=actor.id,
+                target=target.id,
+                verdict=Verdict.SUCCESS if found else Verdict.FAILURE,
+                critical=critical,
+                rolls=(natural,),
+                working=shown,
+                margin=ctx.translator.to_label(
+                    MARGIN, roll.value - shown.difficulty.value
+                ),
+            ),
+            then=_reveals(found, actor.id),
+        )
 
 
 class ReadParams(BaseModel):

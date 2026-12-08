@@ -226,6 +226,13 @@ def _run_resolve(node: Resolve, ctx: EffectContext, cause: str | None) -> _Ran:
     if isinstance(resolved, Refusal):
         raise TreeRefused(resolved, node)
     resolution = resolved.resolution
+    if resolution is None:
+        # Design: a delegating procedure records nothing itself; each
+        # resolution it hands back records its own (ADR 0026).
+        ran = _Ran()
+        for extra in resolved.then:
+            ran.add(_run(extra, ctx, cause))
+        return ran
     # Design: the log is append-only, so a resolution is two events: what
     # was rolled, recorded before what follows from it, and what that did,
     # recorded after (ADR 0005, ADR 0026).

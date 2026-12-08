@@ -22,8 +22,10 @@ from tabletop_gm.modules.knowledge.model import (
 )
 from tabletop_gm.modules.knowledge.procedures import (
     INSPECT,
+    INSPECT_SKILL,
     READ_PROCEDURE,
     Inspect,
+    InspectSkill,
     Read,
 )
 from tabletop_gm.modules.knowledge.requirements import KNOWS, Knows
@@ -54,6 +56,7 @@ def register() -> None:
     effect(REVEAL)(Reveal)
     effect(ASSIGN_HANDLE)(AssignHandle)
     procedure(INSPECT)(Inspect)
+    procedure(INSPECT_SKILL)(InspectSkill)
     procedure(READ_PROCEDURE)(Read)
     register_requirement(KNOWS, Knows())
     AFTER_COMMAND.add(SIGHT_HOOK, Hook(module=NAME, run=reveal_sight))

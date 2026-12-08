@@ -299,19 +299,40 @@ def test_reading_a_note_reveals_its_facts_once(engine, state):
     assert resolution.verdict == Verdict.FAILURE
 
 
-def test_inspect_rolls_once_per_skill_each_revealing_its_own_facts(
-    engine, state
-):
+def test_inspect_rolls_once_per_skill_each_its_own_resolution(engine, state):
     # Perception rolls 16 and beats its moderate 15; investigation rolls
     # 9 and does not, though one roll of 16 would have beaten both.
     result = run_command(
         engine, state, "pc.hero", "inspect", seed=SIXTEEN, target="feat.idol"
     )
 
-    [resolution] = result.resolutions
-    assert resolution.rolls == (16, 9)
+    glint, seam = result.resolutions
+    assert (glint.procedure, glint.rolls) == ("inspect_skill", (16,))
+    assert (seam.procedure, seam.rolls) == ("inspect_skill", (9,))
+    assert glint.verdict == Verdict.SUCCESS
+    assert seam.verdict == Verdict.FAILURE
+    assert glint.working is not None and seam.working is not None
+    assert glint.working.roll.working[1].term == "perception (actor)"
+    assert seam.working.roll.working[1].term == "investigation (actor)"
+    assert [e.effect for e in glint.effects] == ["reveal"]
+    assert seam.effects == ()
+    types = [e.type for e in result.events]
+    assert types.count("resolution") == 2
+    assert types.count("resolution_settled") == 2
     assert reveals(result) == [("feat.idol.glint", "pc.hero")]
     assert not knows(result.state, "pc.hero", "feat.idol.seam")
+
+
+def test_inspect_with_nothing_hidden_is_one_failure_without_a_roll(
+    engine, state
+):
+    result = run_command(engine, state, "pc.hero", "inspect", target="npc.odo")
+
+    [resolution] = result.resolutions
+    assert resolution.procedure == "inspect"
+    assert resolution.verdict == Verdict.FAILURE
+    assert resolution.rolls == ()
+    assert resolution.working is None
 
 
 def test_a_note_10_ft_away_is_out_of_reach(engine, state):
