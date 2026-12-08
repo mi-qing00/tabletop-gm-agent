@@ -58,6 +58,29 @@ class Perspective:
             found |= {f"{seen.entity}.{a}" for a in seen.disclosed}
         return found
 
+    def handles(self) -> dict[str, str]:
+        """Every handle the actor has for something where it is.
+
+        Returns:
+            Handle to entity id, for what it perceives here, visible or
+            remembered.
+        """
+        return {p.handle: p.entity for p in self.perception.entities}
+
+    def places(self) -> dict[str, str]:
+        """How the actor names its place and where its exits lead.
+
+        Returns:
+            Name to location id.
+        """
+        here = self.perception.here
+        if here is None:
+            return {}
+        found = {e.to: e.location for e in here.exits if e.to}
+        if here.name:
+            found[here.name] = here.location
+        return found
+
     def fact_handles(self) -> dict[str, str]:
         """Every fact handle a briefing shows the actor, to its ref.
 
@@ -89,8 +112,28 @@ class Perspective:
         return ref in self.refs()
 
 
+UNKNOWN_HANDLE = "unknown_handle"
+"""Refusal reason: a handle the actor has for nothing here."""
 UNKNOWN_FACT = "unknown_fact"
 """Refusal reason: a fact handle the actor was never shown."""
+
+
+def resolve_handle(view: Perspective, handle: str) -> str | Refusal:
+    """Maps a handle an agent passed back to the entity it names.
+
+    Args:
+        view: The actor's perspective.
+        handle: The handle, e.g. `goblin_2`.
+
+    Returns:
+        The entity's id, or an `unknown_handle` refusal.
+    """
+    found = view.handles().get(handle)
+    if found is None:
+        return Refusal(
+            reason=UNKNOWN_HANDLE, message=f"nothing here is called '{handle}'"
+        )
+    return found
 
 
 def resolve_fact_handle(view: Perspective, handle: str) -> str | Refusal:

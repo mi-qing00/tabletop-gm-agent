@@ -18,7 +18,12 @@ from tabletop_gm.core.entity import WIELDING, Controller, EntityType, Trigger
 from tabletop_gm.core.turns import Cause
 from tabletop_gm.engine import TurnView
 from tabletop_gm.procedures.turns import COMBAT_START
-from tabletop_gm.ruleset.commands import ACTOR, GM_USE, PLAYER_USE
+from tabletop_gm.ruleset.commands import (
+    ACTOR,
+    GM_USE,
+    PLAYER_USE,
+    CommandFile,
+)
 from tabletop_gm.ruleset.perspective import (
     KnownFact,
     Perceived,
@@ -423,27 +428,42 @@ def _self_knowledge(sources: Sources) -> str:
     return "\n\n".join(parts)
 
 
-def _catalogue(sources: Sources) -> str:
-    """The commands the actor may use now: its menu, for it, in this mode."""
+def offered_commands(sources: Sources) -> list[CommandFile]:
+    """The commands the actor may use now: its menu, for it, in this mode.
+
+    The catalogue lists exactly these, and a role's reply is checked
+    against them (ADR 0035 amendment).
+
+    Args:
+        sources: The briefing's sources.
+
+    Returns:
+        The commands, in menu order, or by name with no menu.
+    """
     me = sources.state.get(sources.actor)
     user = PLAYER_USE if me.controller == Controller.PLAYER else GM_USE
     turns = sources.state.turn_order
     mode = turns.mode if turns is not None else None
     names = me.menu if me.menu is not None else sorted(sources.ruleset.commands)
-    hints = param_hints()
-    lines: list[str] = []
+    found: list[CommandFile] = []
     for name in names:
         loaded = sources.ruleset.commands.get(name)
-        if loaded is None or not loaded.command.offered(user, mode):
-            continue
-        command = loaded.command
+        if loaded is not None and loaded.command.offered(user, mode):
+            found.append(loaded.command)
+    return found
+
+
+def _catalogue(sources: Sources) -> str:
+    hints = param_hints()
+    lines: list[str] = []
+    for command in offered_commands(sources):
         params = [
             f"{p}: {hints.hint(p, t)}"
             for p, t in command.params.items()
             if p != ACTOR
         ]
         filled = f" ({'; '.join(params)})" if params else ""
-        lines.append(f"{LIST}{name}: {command.description}{filled}")
+        lines.append(f"{LIST}{command.name}: {command.description}{filled}")
     return "\n".join(lines)
 
 

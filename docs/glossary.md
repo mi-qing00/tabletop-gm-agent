@@ -143,10 +143,11 @@ accepted ADRs written earlier still use them.
 | **role** | One agent job with its own prompt: interpreter, adjudicator, director, roleplay, narrator | `content/agents/roles.yaml` | |
 | **interpreter** | The mechanical role that reads the player's message, chooses a route and steps, or asks a question back. Also called the router | `agents/interpreter.py` | adjudicator |
 | **route** | Which workflow handles a message: `action`, `question`, `meta`, `clarify` | `pipeline/routes.py` | path, route (travel) |
-| **workflow** | The code a route runs | | |
+| **workflow** | The code a route runs; returns a `MessageResult` | `ROUTES`, `pipeline/routes.py` | |
 | **step** | One command (or unmatched intent) from a message, run in order | `Step` | turn |
 | **unmatched step** | Something the player wants that no command covers; refused in M3, adjudicated from M3b | `Step.unmatched` | |
 | **fast path** | A deterministic parser that matches obvious commands and skips the interpreter | `pipeline/fast_path.py` | |
+| **resolved step** | A step whose handles the pipeline has turned into author ids, ready for the engine | `ResolvedStep` | step |
 | **adjudicator** | The mechanical role that rules whether an unmatched step can be tried and how (M3b) | | interpreter |
 | **director** | The creative role that chooses stakes on success and failure from the consequence menu, before the roll (M3b) | | narrator |
 | **roleplay** | The creative role run once per triggered GM character, choosing from its pre-checked menu and speaking a line | `agents/roleplay.py`, controller `gm_agent` | behaviour |
