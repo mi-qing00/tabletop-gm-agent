@@ -41,6 +41,8 @@ class Event(BaseModel):
         caused_by: Id of the event this one follows from.
         rolls: Dice rolled for this event.
         versions: Versions in force when it happened.
+        message: Id of the player message whose handling recorded it, for
+            example "m3"; None outside a message (ADR 0040).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -57,3 +59,4 @@ class Event(BaseModel):
     caused_by: str | None = None
     rolls: list[int] = Field(default_factory=list[int])
     versions: Versions = Field(default_factory=Versions)
+    message: str | None = None

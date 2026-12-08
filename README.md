@@ -4,13 +4,13 @@ An LLM game master for tabletop role-playing games. Players can try anything; th
 decides whether it is possible, which roll applies and what follows. The model only **classifies
 and narrates**. A deterministic engine **owns the rules and the state**.
 
-> Status: the engine works on a grid (milestone 2.5). Given an actor and a command, `Engine.execute` resolves it
-> completely (rolls, rules, state changes, resolution labels) with no model involved. The engine
-> keeps the turn order (`whose_turn`, `end_turn`); a small loop in the pipeline asks each
-> character's controller, such as a scripted behaviour, what to do. GM characters are limited to
-> their menus, and triggers give them reaction turns. A scenario test plays the whole
-> v5 adventure this way and a golden replay checks every event. Agents, the adjudicator and the
-> pipeline come next (see the milestones below).
+> Status: agents play on the engine (milestone 3). A player's typed message goes to a fast
+> path or the interpreter, which picks a route; an action's steps run through the engine one by
+> one, GM characters played by the roleplay agent answer on their turns, and the narrator tells
+> what happened in the session's style. Questions to the GM get an out-of-character aside. The
+> engine still owns every rule and number (`Engine.execute`, `whose_turn`, `end_turn`); a
+> scenario test plays the whole v5 adventure and a golden replay checks every event. The
+> adjudicator for unauthored actions comes next (see the milestones below).
 
 ## Design in one picture
 
@@ -65,7 +65,7 @@ src/tabletop_gm/
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
-  context/        compact label-only views for each role
+  briefing/       perspectives rendered into briefing blocks
   pipeline/       controllers and the turn loop; the per-message pipeline (M4)
   observe/        event log storage, decision records, trace viewer
 content/
@@ -100,6 +100,36 @@ uv run gm-lint content/      # check the YAML content: prints "content OK"
 ```
 
 All six must pass before a commit; CI runs the same checks on every push and pull request.
+
+### Playing
+
+Keys live only in `.env` at the repository root, which git ignores; they are never printed or
+logged:
+
+```bash
+ZHIPU_API_KEY=...            # the provider in content/agents/roles.yaml
+LANGSMITH_API_KEY=...        # optional, for tracing
+LANGSMITH_TRACING=true       # optional: turns tracing on
+```
+
+```bash
+uv run python -m tabletop_gm.play --world thornfield --style simple
+```
+
+Type what your character does; the narration follows, and the GM's out-of-character asides are
+marked `[GM]`. `/quit` ends the session. Every session is saved in `sessions/<session id>/`:
+the event log, the transcript, the call log (`calls.jsonl`), the trace file the console opens,
+and `play.json` with the seed.
+
+- `--log-prompts` writes each call's full prompt into the call log, for debugging prompts.
+- `--style immersive` starts in the longer style; asking in play ("use the immersive style")
+  switches it.
+- `--replay <session id>` plays a saved session again from its transcript and call log, with
+  the same dice and no model call.
+
+LangSmith tracing is optional: `uv sync --extra tracing` installs its SDK; with
+`LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env`, every message, model call and engine
+call of a session is a run in the `LANGSMITH_PROJECT` project (default `tabletop-gm`).
 
 ## Editing content
 

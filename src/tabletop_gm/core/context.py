@@ -49,6 +49,8 @@ class CommandContext:
         events: Events recorded so far in this command.
         command: The command's id, e.g. "c7"; None outside a command.
         actor: Who acts, stamped on every event.
+        message: The player message being handled, stamped on every
+            event; None outside a message (ADR 0040).
         stop_moving: Asked at each square of a move; the engine sets it.
     """
 
@@ -58,6 +60,7 @@ class CommandContext:
     events: list[Event] = field(default_factory=list[Event])
     command: str | None = None
     actor: str | None = None
+    message: str | None = None
     stop_moving: StopMoving = field(default=never_stop)
 
     @property
@@ -98,6 +101,7 @@ class CommandContext:
             caused_by=caused_by,
             rolls=list(rolls),
             versions=self.versions,
+            message=self.message,
         )
         self.state.events_recorded += 1
         self.events.append(event)

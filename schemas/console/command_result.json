@@ -1,0 +1,131 @@
+{
+  "additionalProperties": false,
+  "description": "One call into the engine, with its full snapshot.\n\nAttributes:\n    call: `begin`, `execute` or `end_turn`.\n    command_id: The events' command id; None on a refusal and for\n        `begin`.\n    actor: Who acted; None for `begin` and `end_turn`.\n    command: The command's name, for `execute`.\n    args: Its arguments, for `execute`.\n    decided_by: The behaviour that chose it, if one did.\n    refusal: `reason`, `message`, `constraint`, `details`, if refused.\n    events: Every event, as `core/events.py` serialises it.\n    resolutions: Every resolution with its working.\n    reactions: The scripted reactions played after it, each with\n        these fields except `state` and `reactions`.\n    turn: Whose turn it is now, as `TurnView`.\n    state: The snapshot after the call and its reactions.",
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "args": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Args",
+      "type": "object"
+    },
+    "call": {
+      "enum": [
+        "begin",
+        "execute",
+        "end_turn"
+      ],
+      "title": "Call",
+      "type": "string"
+    },
+    "command": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Command"
+    },
+    "command_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Command Id"
+    },
+    "decided_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decided By"
+    },
+    "events": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "reactions": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Reactions",
+      "type": "array"
+    },
+    "refusal": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Refusal"
+    },
+    "resolutions": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Resolutions",
+      "type": "array"
+    },
+    "state": {
+      "additionalProperties": true,
+      "title": "State",
+      "type": "object"
+    },
+    "turn": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Turn"
+    }
+  },
+  "required": [
+    "call",
+    "state"
+  ],
+  "title": "CommandResultFrame",
+  "type": "object"
+}

@@ -8,3 +8,5 @@ saves/
 evals/reports/
 .DS_Store
 .import_linter_cache/
+sessions/
+test-results/

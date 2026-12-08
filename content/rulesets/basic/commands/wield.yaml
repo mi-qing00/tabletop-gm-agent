@@ -1,6 +1,7 @@
 # Draw a weapon one carries (ADR 0021).
 name: wield
 description: "take up a weapon you carry, ready to fight"
+synonyms: [draw, ready]
 cost: free
 params: {actor: character, item: item}
 tree:

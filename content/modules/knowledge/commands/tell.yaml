@@ -7,9 +7,11 @@ params: {actor: character, to: character, fact: text}
 requires:
   - requirement: {knows: {ref: {param: fact}}}
     refused_as: teller_does_not_know
+    story: "something they do not know"
   # Earshot: in the same location, within 30 ft.
   - requirement: {within: {of: {param: to}, feet: 30}}
     refused_as: out_of_earshot
+    story: "from out of earshot"
 addresses: {param: to}
 tree:
   type: effect

@@ -1,6 +1,7 @@
 # Walk to an exit and leave through it (ADR 0023, ADR 0029).
 name: go
 description: "leave this place by one of its exits"
+synonyms: [head, travel, leave]
 cost: move
 params: {actor: character, direction: text}
 tree:

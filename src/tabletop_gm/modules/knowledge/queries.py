@@ -1,11 +1,11 @@
-"""The query interface briefings read: the world from one character.
+"""Knowledge's perspective queries: the world from one character.
 
 Design: no prompt text in the engine. These return what a character knows,
 named by its handles, and never an author id or an entity's `notes`; the
-ids they carry for resolving are excluded from every dump (ADR 0037).
+ids they carry for resolving are excluded from every dump (ADR 0037). The
+models live in `ruleset/perspective.py`, and the module registers these
+queries there as the perspective provider (ADR 0040).
 """
-
-from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.core.entity import LOCATION, Attribute, Entity, EntityType
 from tabletop_gm.core.space.distance import NoPosition
@@ -23,148 +23,17 @@ from tabletop_gm.modules.knowledge.model import (
 )
 from tabletop_gm.modules.knowledge.sight import in_view
 from tabletop_gm.ruleset.content import ATTITUDE
+from tabletop_gm.ruleset.perspective import (
+    ExitView,
+    Here,
+    Known,
+    KnownFact,
+    Own,
+    Perceived,
+    Perception,
+    fact_handle,
+)
 from tabletop_gm.ruleset.translate import Translator
-
-
-class KnownFact(BaseModel):
-    """A fact a character knows.
-
-    Attributes:
-        text: The fact.
-        ref: Its reference, for resolving only; never dumped.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    text: str
-    ref: str = Field(exclude=True)
-
-
-class Perceived(BaseModel):
-    """Something a character knows is in its location.
-
-    Attributes:
-        handle: What the character calls it.
-        noun: What it is.
-        name: Its name, if known; None while a disclosed name is unknown.
-        facts: The facts the character knows about it.
-        disclosed: Disclosed attributes the character knows, with their
-            current values.
-        visible: Whether the character sees it now.
-        distance: The distance label, only while visible.
-        health: The health label, only while visible.
-        attitude: The attitude label, only while visible.
-        entity: Its id, for resolving only; never dumped.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    handle: str
-    noun: str | None
-    name: str | None
-    facts: tuple[KnownFact, ...] = ()
-    disclosed: dict[str, Attribute] = Field(
-        default_factory=dict[str, Attribute]
-    )
-    visible: bool
-    distance: str | None = None
-    health: str | None = None
-    attitude: str | None = None
-    entity: str = Field(exclude=True)
-
-
-class ExitView(BaseModel):
-    """A way out of the character's location.
-
-    Attributes:
-        direction: Its direction, e.g. `east`.
-        to: What the character knows of where it leads: its name if
-            known, else its noun.
-        location: The destination's id, for resolving only; never dumped.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    direction: str
-    to: str | None
-    location: str = Field(exclude=True)
-
-
-class Here(BaseModel):
-    """The character's current location, as it knows it.
-
-    Attributes:
-        name: Its name if known, else its noun.
-        facts: The facts the character knows about it.
-        exits: Its exits, by direction.
-        location: Its id, for resolving only; never dumped.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    name: str | None
-    facts: tuple[KnownFact, ...] = ()
-    exits: tuple[ExitView, ...] = ()
-    location: str = Field(exclude=True)
-
-
-class Perception(BaseModel):
-    """What a character knows of where it is (ADR 0037 amendment).
-
-    Attributes:
-        here: Its location; None if it is in none.
-        entities: What it knows is there, in order of first perception.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    here: Here | None
-    entities: tuple[Perceived, ...] = ()
-
-
-class Own(BaseModel):
-    """One of a character's own facts or disclosed attributes.
-
-    For that character's own briefing only: it includes what is never
-    revealed (ADR 0037 amendment).
-
-    Attributes:
-        text: The fact, for a fact.
-        attribute: The attribute, for a disclosed attribute.
-        value: Its current value, for a disclosed attribute.
-        reveal: How others may learn it: `sight`, `told`, `inspect`,
-            `read` or `never`.
-        ref: Its reference, for resolving only; never dumped.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    text: str | None = None
-    attribute: str | None = None
-    value: Attribute | None = None
-    reveal: str
-    ref: str = Field(exclude=True)
-
-
-class Known(BaseModel):
-    """A fact or disclosed attribute about something not present.
-
-    Attributes:
-        about: The handle of what it is about, else its noun or public
-            name; None for a standalone fact.
-        text: The fact, for a fact.
-        attribute: The attribute, for a disclosed attribute.
-        value: Its current value, for a disclosed attribute.
-        ref: Its reference, for resolving only; never dumped.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    about: str | None
-    text: str | None = None
-    attribute: str | None = None
-    value: Attribute | None = None
-    ref: str = Field(exclude=True)
 
 
 def knows(state: GameState, actor: str, ref: str) -> bool:
@@ -219,8 +88,31 @@ def _name(state: GameState, actor: str, entity: Entity) -> str | None:
     return entity.name if known else None
 
 
-def _label(state: GameState, actor: str, entity: Entity) -> str | None:
-    return _name(state, actor, entity) or entity.noun
+def called(state: GameState, actor: str, entity: Entity) -> str | None:
+    """Returns how a character refers to an entity or place.
+
+    Design: one way to name things, used for places, exits and what is
+    known elsewhere alike, so a place known by name is named the same
+    everywhere (ADR 0035 amendment).
+
+    Args:
+        state: The game state.
+        actor: The character.
+        entity: What it refers to.
+
+    Returns:
+        Its known name, else the character's handle for it, else its noun.
+    """
+    held = knowledge_state(state).handles_of(actor)
+    return _name(state, actor, entity) or held.get(entity.id) or entity.noun
+
+
+def _owner_handle(state: GameState, actor: str, entity: Entity) -> str | None:
+    """The owner part of a fact handle: None for the actor's own facts."""
+    if entity.id == actor:
+        return None
+    held = knowledge_state(state).handles_of(actor).get(entity.id)
+    return held or (entity.noun or str(entity.type)).replace(" ", "_")
 
 
 def _place_of(state: GameState, entity: Entity) -> str | None:
@@ -267,8 +159,13 @@ def perceive(
 def _known_facts_of(
     state: GameState, actor: str, entity: Entity
 ) -> tuple[KnownFact, ...]:
+    owner = _owner_handle(state, actor, entity)
     return tuple(
-        KnownFact(text=fact.text, ref=f"{entity.id}.{fact.id}")
+        KnownFact(
+            text=fact.text,
+            handle=fact_handle(owner, fact.id),
+            ref=f"{entity.id}.{fact.id}",
+        )
         for fact in knowledge_of(entity).facts
         if knows_rule(actor, entity.id, fact)
     )
@@ -278,13 +175,13 @@ def _here(state: GameState, actor: str, location: Entity) -> Here:
     exits = tuple(
         ExitView(
             direction=direction,
-            to=_label(state, actor, state.get(exit_.to)),
+            to=called(state, actor, state.get(exit_.to)),
             location=exit_.to,
         )
         for direction, exit_ in location.exits.items()
     )
     return Here(
-        name=_label(state, actor, location),
+        name=called(state, actor, location),
         facts=_known_facts_of(state, actor, location),
         exits=exits,
         location=location.id,
@@ -377,25 +274,25 @@ def _known(
 ) -> Known:
     if owner is None:
         assert isinstance(rule, Fact)
-        return Known(about=None, text=rule.text, ref=ref)
+        return Known(
+            about=None,
+            text=rule.text,
+            handle=fact_handle(None, rule.id),
+            ref=ref,
+        )
     entity = state.get(owner)
-    about = _about(state, actor, entity)
+    about = called(state, actor, entity)
+    part = ref.removeprefix(f"{owner}.")
+    handle = fact_handle(_owner_handle(state, actor, entity), part)
     if isinstance(rule, Fact):
-        return Known(about=about, text=rule.text, ref=ref)
-    attribute = ref.removeprefix(f"{owner}.")
+        return Known(about=about, text=rule.text, handle=handle, ref=ref)
     return Known(
         about=about,
-        attribute=attribute,
-        value=_value(entity, attribute),
+        attribute=part,
+        value=_value(entity, part),
+        handle=handle,
         ref=ref,
     )
-
-
-def _about(state: GameState, actor: str, entity: Entity) -> str | None:
-    held = knowledge_state(state).handles_of(actor)
-    if entity.id in held:
-        return held[entity.id]
-    return _label(state, actor, entity)
 
 
 def self_knowledge(state: GameState, actor: str) -> list[Own]:
@@ -414,7 +311,12 @@ def self_knowledge(state: GameState, actor: str) -> list[Own]:
     entity = state.get(actor)
     fields = knowledge_of(entity)
     own = [
-        Own(text=fact.text, reveal=_rule_name(fact), ref=f"{actor}.{fact.id}")
+        Own(
+            text=fact.text,
+            reveal=_rule_name(fact),
+            handle=fact_handle(None, fact.id),
+            ref=f"{actor}.{fact.id}",
+        )
         for fact in fields.facts
     ]
     own += [
@@ -422,6 +324,7 @@ def self_knowledge(state: GameState, actor: str) -> list[Own]:
             attribute=attribute,
             value=_value(entity, attribute),
             reveal=_rule_name(rule),
+            handle=fact_handle(None, attribute),
             ref=f"{actor}.{attribute}",
         )
         for attribute, rule in fields.disclose.items()
@@ -432,3 +335,46 @@ def self_knowledge(state: GameState, actor: str) -> list[Own]:
 def _rule_name(rule: KnowledgeRule) -> str:
     reveal = rule.reveal
     return "inspect" if isinstance(reveal, InspectRule) else reveal
+
+
+class KnowledgePerspective:
+    """The knowledge module's perspective provider (ADR 0040)."""
+
+    def perceive(
+        self, state: GameState, actor: str, translator: Translator
+    ) -> Perception:
+        """As the module's `perceive`.
+
+        Args:
+            state: The game state.
+            actor: The character.
+            translator: Its ruleset's labels.
+
+        Returns:
+            What the character knows of where it is.
+        """
+        return perceive(state, actor, translator)
+
+    def known_facts(self, state: GameState, actor: str) -> list[Known]:
+        """As the module's `known_facts`.
+
+        Args:
+            state: The game state.
+            actor: The character.
+
+        Returns:
+            What it has learned about things not present.
+        """
+        return known_facts(state, actor)
+
+    def self_knowledge(self, state: GameState, actor: str) -> list[Own]:
+        """As the module's `self_knowledge`.
+
+        Args:
+            state: The game state.
+            actor: The character.
+
+        Returns:
+            Its own facts and disclosed attributes.
+        """
+        return self_knowledge(state, actor)

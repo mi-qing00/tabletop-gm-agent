@@ -13,7 +13,9 @@ the shared lint registry (ADR 0033).
 import tabletop_gm.procedures as procedures
 from tabletop_gm.behaviours import BEHAVIOURS
 from tabletop_gm.core.entity import Controller, EntityType
+from tabletop_gm.effects.tree import BadTree, parse_tree
 from tabletop_gm.pipeline.controllers import AGENT_NAMES
+from tabletop_gm.procedures.base import branch_problems
 from tabletop_gm.ruleset import lint
 from tabletop_gm.ruleset.content import Ruleset, World
 from tabletop_gm.ruleset.lint_registry import lint_rule
@@ -47,6 +49,25 @@ def check_controller_names(ruleset: Ruleset, world: World) -> list[str]:
         and loaded.entity.controller is not None
         and loaded.entity.controller not in known
     ]
+
+
+@lint_rule("procedure_branches")
+def check_procedure_branches(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a `resolve` node whose branches do not fit its procedure.
+
+    A delegating procedure's node takes no branches; any other needs both
+    (ADR 0003, ADR 0026 amendment).
+    """
+    found: list[str] = []
+    for loaded in ruleset.commands.values():
+        try:
+            tree = parse_tree(loaded.command.tree)
+        except BadTree:
+            continue  # reported by the engine and the tree's own checks
+        found.extend(
+            f"{loaded.path}: {problem}" for problem in branch_problems(tree)
+        )
+    return found
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,0 +1,16 @@
+# Narration styles (ADR 0035): each is instruction blocks for the narrator
+# plus a length budget in words, chosen per session and switched by `meta`.
+# Adding a style is adding data. Instruction files are under
+# prompts/narrator/<version>/styles/.
+default: simple
+# Said in the fiction when an agent fails twice (ADR 0040, hook 8).
+fallback: "For a moment the world seems to hold its breath. What do you do?"
+styles:
+  simple:
+    description: "plain and short"
+    words: 60
+    instructions: [styles/simple.md]
+  immersive:
+    description: "sensory detail and body language"
+    words: 200
+    instructions: [styles/immersive.md]

@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass, field
 
 D20_SIDES = 20
+SEED_BITS = 32
+"""Size of a fresh session seed."""
 
 # "2d6+1": count, sides and an optional signed modifier.
 _NOTATION = re.compile(r"^(\d+)d(\d+)([+-]\d+)?$")
@@ -35,6 +37,18 @@ class NotationRoll:
     def total(self) -> int:
         """The dice plus the modifier."""
         return sum(self.dice) + self.modifier
+
+
+def fresh_seed() -> int:
+    """Picks a seed for a new session, to be saved so it can be replayed.
+
+    Design: randomness comes only from this module (ADR 0006); a session
+    keeps its seed, so a replay rolls the same dice.
+
+    Returns:
+        A seed from the operating system's randomness.
+    """
+    return random.SystemRandom().getrandbits(SEED_BITS)
 
 
 class DiceExhausted(RuntimeError):

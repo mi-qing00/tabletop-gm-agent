@@ -61,7 +61,9 @@ def lint(*entities: dict[str, Any]) -> list[str]:
 
 
 def odo(**fields: Any) -> dict[str, Any]:
-    return character("npc.odo", controller="gm_agent", menu=[], **fields)
+    return character(
+        "npc.odo", controller="gm_agent", menu=[], persona="odo.md", **fields
+    )
 
 
 LOOK = {"id": "look", "text": "a wiry trader", "reveal": "sight"}

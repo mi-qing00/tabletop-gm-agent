@@ -1,6 +1,7 @@
 # Strike someone engaged with you; damage comes from the procedure.
 name: attack
 description: "strike at someone within reach"
+synonyms: [hit, strike, stab]
 cost: action
 params: {actor: character, target: character}
 tree:

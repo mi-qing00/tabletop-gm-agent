@@ -2,6 +2,7 @@
 # narrator, and the one spoken to may react (ADR 0033).
 name: talk
 description: "speak to someone here"
+synonyms: ["talk to", "speak to", "speak with", greet]
 cost: free
 params: {actor: character, target: character}
 tree: {type: sequence, steps: []}

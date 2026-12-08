@@ -3,5 +3,6 @@
 name: refuse
 description: "turn someone down"
 cost: free
+for: gm
 params: {actor: character, target: character}
 tree: {type: sequence, steps: []}

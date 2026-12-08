@@ -46,14 +46,21 @@ class Resolve(BaseModel):
     """Settle an uncertain command with a procedure, then branch on it.
 
     Design: the stakes (both branches) are fixed before the dice roll
-    (ADR 0003). A missing critical branch falls back to the normal one.
+    (ADR 0003), so a procedure that settles the command itself needs both
+    `on_success` and `on_failure`; a delegating one, which hands back
+    resolutions of its own, takes neither (ADR 0026 amendment). Which is
+    which is a procedure's, so lint and the engine check it
+    (`procedures.base.branch_problems`). A missing critical branch falls
+    back to the normal one.
 
     Attributes:
         type: Always "resolve".
         procedure: The registered procedure, e.g. "check".
         params: The procedure's parameters, validated when it runs.
-        on_success: Runs on a success.
-        on_failure: Runs on a failure.
+        on_success: Runs on a success; None only for a delegating
+            procedure.
+        on_failure: Runs on a failure; None only for a delegating
+            procedure.
         on_critical_success: Runs on a critical success, if given.
         on_critical_failure: Runs on a critical failure, if given.
     """
@@ -65,8 +72,8 @@ class Resolve(BaseModel):
     procedure: str
     # Any: each procedure validates its own parameters with its Params model.
     params: dict[str, Any] = Field(default_factory=dict[str, Any])
-    on_success: "Node"
-    on_failure: "Node"
+    on_success: "Node | None" = None
+    on_failure: "Node | None" = None
     on_critical_success: "Node | None" = None
     on_critical_failure: "Node | None" = None
 

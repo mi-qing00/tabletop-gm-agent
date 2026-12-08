@@ -1,0 +1,78 @@
+{
+  "additionalProperties": false,
+  "description": "A run, closed, with everything known at the end.\n\nAttributes:\n    run_id: As in `run_started`.\n    parent_run_id: As in `run_started`.\n    run_type: As in `run_started`.\n    name: As in `run_started`.\n    start: As in `run_started`.\n    end: When it closed.\n    status: `error` when an exception closed it.\n    langsmith_url: The run in LangSmith; None when tracing is off.\n    data: By run type (see the protocol).",
+  "properties": {
+    "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+    },
+    "end": {
+      "title": "End",
+      "type": "string"
+    },
+    "langsmith_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Langsmith Url"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "parent_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Run Id"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "run_type": {
+      "enum": [
+        "chain",
+        "llm",
+        "tool"
+      ],
+      "title": "Run Type",
+      "type": "string"
+    },
+    "start": {
+      "title": "Start",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "parent_run_id",
+    "run_type",
+    "name",
+    "start",
+    "end",
+    "status"
+  ],
+  "title": "Run",
+  "type": "object"
+}

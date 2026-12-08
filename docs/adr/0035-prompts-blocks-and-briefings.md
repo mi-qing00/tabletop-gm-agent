@@ -80,3 +80,25 @@ budget, chosen per session. Adding a style is adding data.
   character, from what the player could know; written by the narrator role in an aside mode.
 - **Measure before cutting:** briefings are rendered as snapshots at chosen scenario moments with
   a size report; budgets only warn until cut rules are chosen from real sizes.
+
+## Amendment (2026-12-07): persona cards, transcript, perspective provider
+
+- **Persona cards** are Markdown files per GM character (`personas/<name>.md`) with fixed
+  sections: Who, Voice, Wants, Fears, Relationships. A core field `persona` points to the card,
+  required for characters run by `gm_agent`. Cards hold no secrets: secrets are facts with
+  `reveal: never`, which reach the character through `self_knowledge` (ADR 0037).
+- **The transcript** (what was said and narrated, per message) is game memory, kept in the
+  session and saved as `sessions/<id>/transcript.jsonl`, independent of telemetry. Briefings read
+  it through a view of what the actor witnessed.
+- **Briefings reach knowledge through the perspective provider** (`ruleset/perspective.py`), which
+  the knowledge module registers; without it they fall back to plain sight.
+- **Over-budget blocks only warn** until cut rules are chosen from the size report.
+
+## Amendment (2026-12-08): from the first briefing samples
+
+- **Catalogues list what applies:** commands declare who may use them (`for: player | gm | any`)
+  and in which modes; nothing is pre-filled. Cutting commands to fit a budget is never the fix.
+- **`in_view` collapses before it cuts:** characters first, same-noun entities share a line,
+  far unknown items collapse to a line of handles; characters are never collapsed.
+- **Facts carry handles** in briefings, so agents can name what they tell.
+- **A reaction names its cause** in story terms, including refused attempts.

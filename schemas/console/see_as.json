@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "description": "From the browser: one character's perspective at one point.\n\nAttributes:\n    actor: The character's entity id.\n    at: The `seq` of a `command_result`; None for the latest.",
+  "properties": {
+    "actor": {
+      "title": "Actor",
+      "type": "string"
+    },
+    "at": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "At"
+    }
+  },
+  "required": [
+    "actor"
+  ],
+  "title": "SeeAs",
+  "type": "object"
+}

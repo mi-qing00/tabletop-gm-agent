@@ -48,18 +48,31 @@ class Budget(BaseModel):
     actions: int = Field(ge=1)
 
 
+PER_MESSAGE = "per_message"
+"""A fully handled message ends the player's turn (freeform)."""
+UNTIL_SPENT = "until_spent"
+"""The player's turn waits for more messages until spent or ended (combat)."""
+
+PlayerTurn = Literal["per_message", "until_spent"]
+"""What a fully handled player message means for the turn (ADR 0032)."""
+
+
 class Mode(BaseModel):
     """One entry of modes.yaml.
 
     Attributes:
         order: The registered order strategy, e.g. "initiative".
         budget: What a turn may spend, or "none".
+        player_turn: When a player's turn ends: after each message
+            (`per_message`), or only on `end_turn` or a spent budget
+            (`until_spent`) (ADR 0032 amendment).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     order: str
     budget: Literal["none"] | Budget
+    player_turn: PlayerTurn
 
 
 @dataclass(frozen=True)

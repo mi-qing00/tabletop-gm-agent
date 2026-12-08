@@ -240,3 +240,13 @@ the session, `--log-prompts`, the perspective provider and hooks 1 to 9. **M4 bu
 - The project gains a Node toolchain and a second CI job.
 - Out of scope for the first version: several sessions per server, streamed narration, editing
   state from the console, and accounts.
+
+## Amendment (2026-12-08): from building the observer (M3 T4 to T8)
+
+- Outputs implement `write(envelope)`, `run_opened(envelope)` and
+  `run_closed(envelope, inputs, outputs)`: an agent call sets its inputs after its run opens, so
+  inputs reach an output with the outputs, at close.
+- Agent call runs are keyed `<message>/agent<n>`, so they never collide with command runs
+  (`<message>/call<n>`).
+- `Fanout` and the trace file learn the session id from the `hello` frame; every event records its
+  message id (`Event.message`).

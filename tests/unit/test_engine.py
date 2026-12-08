@@ -271,7 +271,7 @@ def test_attacking_a_neutral_creature_turns_it_hostile_until_defeated():
 
 
 def test_building_an_engine_with_a_misspelt_mode_order_fails():
-    misspelt = Mode(order="initiativ", budget="none")
+    misspelt = Mode(order="initiativ", budget="none", player_turn="per_message")
     ruleset = RULESET.model_copy(
         update={"modes": {**RULESET.modes, "combat": misspelt}}
     )

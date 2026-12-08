@@ -3,6 +3,7 @@
 name: flee
 description: "run away from someone or something here"
 cost: move
+for: gm
 params: {actor: character, away_from: entity}
 tree:
   type: effect

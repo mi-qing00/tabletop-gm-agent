@@ -2,6 +2,7 @@
 # (ADR 0029).
 name: retreat
 description: "move away from someone or something here"
+synonyms: ["back away from", "step back from"]
 cost: move
 params: {actor: character, away_from: entity}
 tree:

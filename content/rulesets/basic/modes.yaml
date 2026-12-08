@@ -2,6 +2,8 @@
 freeform:                      # exploration and social play
   order: player_led            # the player acts; triggered characters react
   budget: none                 # one message may run several commands
+  player_turn: per_message     # a handled message ends the turn; reactions follow
 combat:
   order: initiative            # d20 + dex; ties by dex score, then id
   budget: {movement: speed, actions: 1}
+  player_turn: until_spent     # waits for more messages until end_turn or spent

@@ -60,6 +60,7 @@ accepted ADRs written earlier still use them.
 | **harmful** | The category of effects and procedures that harm their target; policies apply. Formerly *hostile* (category) | `HARMFUL` | hostile |
 | **target** | The parameter naming who a harmful effect or procedure acts on | `target` | |
 | **procedure** | A dice rule: `check`, `attack`, `contest`, `save`, `initiative` | `@procedure`, `procedures/` | |
+| **delegating procedure** | A procedure that hands back resolutions instead of one of its own, such as `inspect` (one per skill); its `resolve` node has no branches | `delegates=True`, `branch_problems` | procedure |
 | **resolution** | The record of one procedure run: rolls, verdict, margin, effects, health before and after. Formerly *Outcome* | `Resolution`; events `resolution`, `resolution_settled` | command result |
 | **verdict** | `success` or `failure`. Formerly the `outcome` field | `Verdict` | |
 | **critical** | A natural 20 or 1 on an attack or check | `critical` | |
@@ -78,6 +79,8 @@ accepted ADRs written earlier still use them.
 | **command context** | What effects receive while a command runs: state, dice, events, ruleset | `CommandContext`, `EffectContext` | briefing |
 | **event** | One immutable log entry, id `e<n>`, with its `type`, `command`, `round`, `turn_of`, `actor` | `Event` | |
 | **event log** | All events, append-only | | |
+| **transcript** | Game memory: one entry per message with the player's words, route, steps, why they stopped, NPC lines, GM asides and narration; independent of telemetry (ADR 0035 amendment) | `pipeline/transcript.py`, `sessions/<session id>/transcript.jsonl` | trace, event log |
+| **transcript view** | The transcript entries one actor witnessed: it was in the player's location at the message's start or end, or words were addressed to it | `TranscriptView` | see as |
 | **message** | What the player typed; one or more commands (M4) | | command |
 | **round** | Everyone in the turn order goes once. Durations count rounds of the current combat and end with it | `round`, `until_round` | turn |
 | **turn** | One character's go; what it may spend is set by the mode | `whose_turn`, `end_turn` | round |
@@ -88,9 +91,12 @@ accepted ADRs written earlier still use them.
 | **turn view** | What `whose_turn` returns: actor, mode, round, feet and actions left | `TurnView` | turn order |
 | **controller** | What answers for a character: `player`, a registered behaviour, or an agent name such as `gm_agent` (M3). The entity's `controller` field names one | `controller:`, `Controller.choose`, `BehaviourController` | |
 | **command choice** | The command and arguments a controller picks | `CommandChoice` | ruling |
-| **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a turn when nothing is chosen or it is refused | `pipeline/loop.run` | |
+| **turn loop** | Asks whose turn it is, asks that character's controller, has the engine run the choice; ends a GM character's turn when nothing is chosen or it is refused, and a player's turn as the mode's player turn says | `pipeline/loop.run` | |
+| **player turn** | A mode's rule for when the player's turn ends: `per_message` (freeform) ends it once a message's commands are done, if one was carried out; `until_spent` (combat) only on `end_turn` or a spent budget. A refusal never ends it. Also the loop's report whether the player's turn is `new` or `continues` | `Mode.player_turn`, `Ran.player_turn` | turn |
+| **waiting** | A player controller's answer that it has nothing yet; the turn loop returns at once | `WAITING` | none (nothing more) |
 | **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
-| **replay** | Re-running with recorded dice | `Dice(replay=...)` | |
+| **replay** | Re-running with recorded dice; a session replay (`play --replay`) also plays the player's words again, rolls from the saved seed and answers every model call from the call log, calling no model | `Dice(replay=...)`, `pipeline/play.replay`, `RecordedModel` | |
+| **play file** | A played session's `play.json`: the world, starting style and dice seed a replay needs beside the transcript and call log | `PlayFile`, `sessions/<session id>/play.json` | trace file |
 | **golden replay** | A recorded scenario compared event by event | `tests/replay/golden/` | |
 
 ## Combat and space
@@ -138,25 +144,49 @@ accepted ADRs written earlier still use them.
 | **role** | One agent job with its own prompt: interpreter, adjudicator, director, roleplay, narrator | `content/agents/roles.yaml` | |
 | **interpreter** | The mechanical role that reads the player's message, chooses a route and steps, or asks a question back. Also called the router | `agents/interpreter.py` | adjudicator |
 | **route** | Which workflow handles a message: `action`, `question`, `meta`, `clarify` | `pipeline/routes.py` | path, route (travel) |
-| **workflow** | The code a route runs | | |
+| **workflow** | The code a route runs; returns a `MessageResult` | `ROUTES`, `pipeline/routes.py` | |
 | **step** | One command (or unmatched intent) from a message, run in order | `Step` | turn |
 | **unmatched step** | Something the player wants that no command covers; refused in M3, adjudicated from M3b | `Step.unmatched` | |
 | **fast path** | A deterministic parser that matches obvious commands and skips the interpreter | `pipeline/fast_path.py` | |
+| **synonym** | Another verb or verb phrase a player may type for a command, for the fast path | `synonyms:` in a command file | |
+| **step runner** | The player's controller for one message: gives its steps in order and stops at the first refusal or interruption | `StepRunner` | |
+| **attempt** | One command a controller chose, with the engine's result, refused or not | `Attempt`, `run(on_attempt=)` | command result |
+| **narration style** | How the narrator tells things, as instruction blocks plus a length in words; chosen per session, switched by `meta` | `content/agents/styles.yaml`, `Style` | rendering |
+| **resolved step** | A step whose handles the pipeline has turned into author ids, ready for the engine | `ResolvedStep` | step |
 | **adjudicator** | The mechanical role that rules whether an unmatched step can be tried and how (M3b) | | interpreter |
 | **director** | The creative role that chooses stakes on success and failure from the consequence menu, before the roll (M3b) | | narrator |
 | **roleplay** | The creative role run once per triggered GM character, choosing from its pre-checked menu and speaking a line | `agents/roleplay.py`, controller `gm_agent` | behaviour |
+| **line** | Words a GM character says aloud, chosen by roleplay with its command; kept in the transcript and quoted verbatim by the narrator | `Line`, `Spoken`, `RoleplayReply.line` | narration, GM aside |
 | **narrator** | The creative role that portrays what happened, in a narration style; the in-fiction voice | `agents/narrator.py` | director |
 | **GM aside** | The out-of-fiction voice: the interpreter's question or note about the player's input, shown as is | `clarify` route | narrator |
+| **aside mode** | The narrator answering a `question` route out of character, from what the player could know; spoken as a GM aside with `reason: question` | `answer_aside`, `narrator/v1/aside.yaml` | narration |
+| **faithfulness check** | The checks on a narration or aside, each retried once: no mechanics numbers, every line quoted verbatim, no name or handle the player does not know | `narration_problem` | validation |
+| **fallback** | The in-fiction line said when an agent fails twice (hook 8) | `fallback` in `styles.yaml` | GM aside |
 | **interruption** | Why a message's steps stopped early: refused, stopped short, mode changed, unmatched | `MessageResult` | refusal |
 | **narration style** | A preset of instruction blocks and a length budget: `simple`, `immersive` | `content/agents/styles.yaml` | |
 | **instruction block** | A versioned, static part of a role's system message | `content/agents/prompts/<role>/<version>/` | briefing block |
 | **briefing block** | A part of the user message rendered from the state for one call, with a token budget | `briefing/` | instruction block |
-| **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | | menu |
+| **rendering** | How a role's briefing blocks are written: `structured` sections for mechanical roles, `prose` for creative ones (ADR 0035 amendment) | `Rendering`, `prompt.yaml` | narration style |
+| **size report** | Tokens per briefing block, per role, per moment, from the briefing samples; over-budget blocks are flagged, not cut | `test-results/briefings/size_report.md` | |
+| **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | `catalogue` block | menu |
+| **parameter hint** | How the command catalogue says to fill one parameter, by parameter name or else by type | `content/agents/catalogue.yaml` | |
+| **story number** | A number the actor may be told because it is disclosed, such as coins or a told price; every other number (hit points, armour, difficulties, modifiers, rolls) is a mechanics number and never reaches a briefing | | |
+| **briefing sample** | Every role's rendered prompt at one moment of a scenario, for review | `python -m tabletop_gm.briefings`, `test-results/briefings/<moment>/<role>.md` | snapshot (a state) |
+| **moment** | A point in a scenario, named, given as how many messages have been played | `--at name=messages` | turn |
+| **stress room** | A copy of the scenario's start with ten more characters and fifteen more items where the player stands, to size blocks at their worst | `crowd` | |
+| **fact handle** | How a briefing names a fact or disclosed attribute so an agent can pass it back: `sword.price`, or `lair` for the actor's own; resolved to a ref, refusing one the actor was never shown | `fact_handle`, `resolve_fact_handle` | ref |
+| **offered** | Whether a catalogue lists a command to an actor: it is `for` that actor (`player`, `gm` or `any`) and allowed in the current mode | `CommandFile.offered`, `for:`, `modes:` | menu |
+| **cause** | The command or refused attempt that fired a reaction, kept with it so the reacting character is told what it reacts to | `Cause`, `Reaction.cause` | trigger |
+| **collapse** | How `in_view` fits its budget without dropping anything: alike unknown things share a line, then far unknown items shrink to a line of handles; characters never collapse | `_fit_in_view` | cut |
+| **happened** | One command of a message as the narrator is told it: actor, command, arguments as handles, refusal, result | `Happened` | event |
 | **form** | A role's structured reply, a Pydantic model sent as a function-calling schema | `Interpretation`, ... | |
-| **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |
+| **persona** | A GM character's persona card: Markdown with the sections Who, Voice, Wants, Fears and Relationships, for its roleplay briefing; never secrets, which are `never` facts | `persona:`, `ruleset/persona.py`, `<world>/personas/` | notes |
 | **knows** | What a GM character knows, for its roleplay briefing | `knows` | |
 | **story outline** | A world's secret objective, threats, arc stages and NPC motivations; read in parts by roles | | task plan |
-| **call log** | One JSON line per model call, separate from the event log | `agents/call_log.py` | event log |
+| **call log** | One JSON line per model call, separate from the event log: call id, message id, role, prompt version, provider, model, briefing hash, every attempt's reply, validity, attempts, latency, tokens; the prompt too with `--log-prompts` | `agents/call.py`, `sessions/<session id>/calls.jsonl` | event log |
+| **call id** | Names one agent call: `<message id>/agent<n>`, n from 1 per message; its run key | `Caller.next_call_id` | command id |
+| **agent failure** | A role call that gave no usable reply: `invalid_reply` (two unusable replies) or `model_unavailable` (the provider failed after its retry) | `AgentFailed.reason` | refusal |
+| **provider** | An API that answers roles, named in the roles file with the environment variable holding its key | `Provider`, `content/agents/roles.yaml` | model |
 | **recorded model** | A client that replays a call log instead of calling a provider | `RecordedModel` | `FakeModel` |
 
 ## Agents (M3)
@@ -201,10 +231,16 @@ accepted ADRs written earlier still use them.
 | **observer** | The interface the pipeline and agents report to; outputs to LangSmith, trace files and a live stream | `observe/` | |
 | **console** | The React app: game client plus inspector panels, live over a WebSocket (M4; ADR 0040) | | LangSmith |
 | **session** | One game from `start_session` on: a random UUID id, its own `sessions/<session id>/` folder of logs | `pipeline/session.py` | save |
+| **message id** | `m1`, `m2`, ... per session: names one player message; stamped on every event its handling records, and on its frames and call log lines | `Event.message`, `Session.next_message_id` | command id |
+| **clock** | Where a session takes times and its id; with `core/dice.py`, the only nondeterministic code (ADR 0040) | `observe/clock.py`, `Clock` | dice |
+| **event log** | A session's events, one per line, in order | `sessions/<session id>/events.jsonl` | trace file, call log |
 | **inspector** | The console's drawer beside the story column: "see as", numbers, state | `console/` | story column |
 | **perspective provider** | What answers `perceive`, `known_facts` and `self_knowledge`; the knowledge module registers one, and "see as" and briefings look it up | `ruleset/perspective.py`, `PERSPECTIVES` | see as |
 | **see as** | The world from one character's perspective: what `perceive`, `known_facts` and `self_knowledge` return for it | `see_as` frame | sight |
 | **frame** | One JSON object between the console's server and browser, in the envelope `{type, seq, message_id?, payload}` | `observe/protocol.py` | message, event |
+| **envelope** | A frame's wrapping: `type`, `seq`, `message_id` and the payload; numbered only by `Fanout` | `Envelope` | frame |
+| **output** | Where `Fanout` sends envelopes: the trace file, the live stream (M4), LangSmith; one that raises is switched off with an `output_failed` error | `Output`, `TraceFile` | observer |
+| **run key** | Our name for a run, unique in a session (a message id, `<m>/workflow`, a call id, `<m>/call<n>`); the run id is `uuid5(session id, run key)` | `Fanout.run_id` | run id |
 | **snapshot** | The full game state carried by one `command_result` frame | | save |
 | **trace file** | A session's frames, one per line, opened by the console as a recording | `sessions/<session id>/trace.jsonl` | event log, call log |
 | **recording** | A trace file opened in the console, read-only; shows what happened, not a re-run | | replay |

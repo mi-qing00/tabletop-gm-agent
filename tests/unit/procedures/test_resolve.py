@@ -5,7 +5,8 @@ from tabletop_gm.core.resolution import Verdict
 from tabletop_gm.core.transaction import CommandTransaction
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.effects.interpreter import TreeRefused, resolutions_in, run
-from tabletop_gm.effects.tree import BadTree, parse_tree
+from tabletop_gm.effects.tree import parse_tree
+from tabletop_gm.procedures.base import branch_problems
 from tests.unit.effects.helpers import entity, make_state
 from tests.unit.procedures.helpers import RULES, context, resolve
 
@@ -58,9 +59,12 @@ def test_a_tree_with_no_procedure_runner_refuses_resolve_nodes():
     assert refused.value.refusal.reason == "unknown_procedure"
 
 
-def test_a_resolve_node_needs_both_branches():
+def test_a_settling_procedure_needs_both_branches():
+    # Design: the stakes are fixed before the roll (ADR 0003); branches are
+    # optional in the tree only for a delegating procedure (ADR 0026).
     tree = resolve("automatic", actor="pc.hero")
     del tree["on_failure"]
 
-    with pytest.raises(BadTree, match="on_failure"):
-        parse_tree(tree)
+    [problem] = branch_problems(parse_tree(tree))
+
+    assert "'automatic' needs both on_success and on_failure" in problem

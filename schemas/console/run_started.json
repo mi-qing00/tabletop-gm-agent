@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "description": "A run has opened.\n\nAttributes:\n    run_id: `uuid5(session id, run key)`.\n    parent_run_id: The enclosing open run; None for a message's root.\n    run_type: `chain`, `llm` or `tool`.\n    name: `message`, `workflow`, the agent's role or a command's name.\n    start: When it opened.",
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "parent_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Run Id"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "run_type": {
+      "enum": [
+        "chain",
+        "llm",
+        "tool"
+      ],
+      "title": "Run Type",
+      "type": "string"
+    },
+    "start": {
+      "title": "Start",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "parent_run_id",
+    "run_type",
+    "name",
+    "start"
+  ],
+  "title": "RunStarted",
+  "type": "object"
+}

@@ -1,0 +1,12 @@
+# The narrator's aside mode, version v1 (ADR 0035 amendment): a question to
+# the GM, answered out of character from what the player could know.
+instructions: [aside.md]
+rendering: prose
+briefing:
+  - {block: player_words}
+  - {block: here}
+  - {block: in_view}
+  - {block: known_elsewhere}
+  - {block: self}
+  - {block: recent}
+reminder: "Reply with the form: your answer as `text`."

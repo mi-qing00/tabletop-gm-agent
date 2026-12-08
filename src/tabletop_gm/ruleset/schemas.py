@@ -29,6 +29,9 @@ SCHEMA_DIR = Path("schemas")
 CONTENT_DIR = Path("content")
 """The content folder whose rulesets get their own entity schemas."""
 
+PROTOCOL_FOLDER = "console"
+"""The subfolder of protocol schemas, which this module leaves alone."""
+
 _INDENT = 2
 
 
@@ -119,8 +122,12 @@ def stale_schemas(folder: Path, content: Path = CONTENT_DIR) -> list[str]:
         name order; empty when the folder is up to date.
     """
     expected = content_schemas(content)
+    # schemas/console/ holds the console protocol's schemas, which
+    # observe/schemas.py writes and checks (ADR 0040).
     on_disk = {
-        path.relative_to(folder).as_posix() for path in folder.rglob("*.json")
+        path.relative_to(folder).as_posix()
+        for path in folder.rglob("*.json")
+        if path.relative_to(folder).parts[0] != PROTOCOL_FOLDER
     }
     stale = {
         name

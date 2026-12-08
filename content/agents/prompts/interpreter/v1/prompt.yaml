@@ -1,0 +1,15 @@
+# The interpreter's prompt, version v1 (ADR 0035).
+instructions: [role.md, conventions.md, examples.md]
+rendering: structured
+labels: [circumstance]
+briefing:
+  - {block: player_words}
+  - {block: last_narration}
+  - {block: here}
+  - {block: in_view}
+  - {block: known_elsewhere}
+  - {block: self}
+  - {block: catalogue}
+  - {block: choice_labels}
+  - {block: recent}
+reminder: "Reply with the interpretation form: route, then steps or question."

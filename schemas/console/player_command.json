@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "description": "From the browser: one command for the player character.\n\nAttributes:\n    command: The command's name.\n    args: Its arguments besides the actor, as author ids.",
+  "properties": {
+    "args": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Args",
+      "type": "object"
+    },
+    "command": {
+      "title": "Command",
+      "type": "string"
+    }
+  },
+  "required": [
+    "command"
+  ],
+  "title": "PlayerCommand",
+  "type": "object"
+}

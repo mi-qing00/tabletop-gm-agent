@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "MessageInput": {
+      "additionalProperties": false,
+      "description": "What arrived to start a message.\n\nAttributes:\n    kind: `message` (typed words) or `command` (a developer command).\n    text: The words, for a message.\n    command: The command's name, for a command.\n    args: Its arguments as author ids, for a command.",
+      "properties": {
+        "args": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Args"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "kind": {
+          "enum": [
+            "message",
+            "command"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "MessageInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Always a message's first frame.\n\nAttributes:\n    input: What arrived.\n    message_id: The message's id; it goes into the envelope, not the\n        payload, and every frame up to `message_done` carries it.",
+  "properties": {
+    "input": {
+      "$ref": "#/$defs/MessageInput"
+    }
+  },
+  "required": [
+    "input"
+  ],
+  "title": "MessageStarted",
+  "type": "object"
+}

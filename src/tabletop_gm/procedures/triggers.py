@@ -12,7 +12,7 @@ from tabletop_gm.core.events import Event
 from tabletop_gm.core.space.distance import NoPosition, distance_between
 from tabletop_gm.core.space.sight import sees
 from tabletop_gm.core.state import DifferentLocations, GameState
-from tabletop_gm.core.turns import Reaction
+from tabletop_gm.core.turns import Cause, Reaction
 from tabletop_gm.effects.context import EffectContext
 from tabletop_gm.procedures.participation import can_act
 from tabletop_gm.procedures.turns import harmful_targets_in, was_harmful
@@ -46,6 +46,7 @@ def fired(
     actor: str,
     addressed: str | None,
     events: list[Event],
+    cause: Cause | None = None,
 ) -> list[Reaction]:
     """Returns the reactions a command fired, nearest to the actor first.
 
@@ -55,6 +56,7 @@ def fired(
         addressed: Who the command addressed, worked out before it ran
             (`addressee`); None if nobody.
         events: The command's events; none for a refused attempt.
+        cause: The command or attempt, kept with each reaction.
 
     Returns:
         At most one reaction per GM character, its first trigger in the
@@ -86,6 +88,7 @@ def fired(
                         trigger=trigger,
                         response=response,
                         source=actor,
+                        cause=cause,
                     )
                 )
                 break
