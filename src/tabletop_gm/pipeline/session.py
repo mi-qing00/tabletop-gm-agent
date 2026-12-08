@@ -6,11 +6,13 @@ keeps its files together in `sessions/<session id>/`.
 """
 
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tabletop_gm.agents.call import CALL_LOG, CallLog
+from tabletop_gm.agents.call import CALL_LOG, Caller, CallLog
+from tabletop_gm.agents.model import FormClient
+from tabletop_gm.agents.roles import Roles
 from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.state import GameState
 from tabletop_gm.engine import CommandResult, Engine
@@ -55,6 +57,10 @@ class Session:
         grids: The player's location grid as last sent.
         transcript: What was said and narrated, per message.
         call_log: Every agent call, with prompts if `log_prompts`.
+        roles: Who answers each agent role; None when no agent plays.
+        clients: A model client per provider name in `roles`.
+        caller: Calls roles for this session, writing its call log;
+            None without `roles`.
     """
 
     id: str
@@ -71,12 +77,26 @@ class Session:
     grids: GridWatch = field(init=False)
     transcript: Transcript = field(init=False)
     call_log: CallLog = field(init=False)
+    roles: Roles | None = None
+    clients: Mapping[str, FormClient] = field(
+        default_factory=dict[str, FormClient]
+    )
+    caller: Caller | None = field(init=False)
 
     def __post_init__(self) -> None:
         """Starts the grid watch and the transcript; both empty."""
         self.grids = GridWatch(self.player)
         self.transcript = Transcript(self.folder / TRANSCRIPT_FILE)
         self.call_log = CallLog(self.folder / CALL_LOG, self.log_prompts)
+        self.caller = None
+        if self.roles is not None:
+            self.caller = Caller(
+                roles=self.roles,
+                clients=self.clients,
+                log=self.call_log,
+                observer=self.observer,
+                clock=self.clock,
+            )
 
     @property
     def event_log(self) -> Path:
@@ -117,6 +137,8 @@ def start_session(
     clock: Clock = SYSTEM_CLOCK,
     seed: int | None = None,
     git_commit: str | None = None,
+    roles: Roles | None = None,
+    clients: Mapping[str, FormClient] | None = None,
 ) -> Session:
     """Starts a session: loads the world and runs `Engine.begin`.
 
@@ -133,6 +155,8 @@ def start_session(
         clock: Gives the session id and times; injectable for tests.
         seed: The dice's seed; None for a random one.
         git_commit: The commit to report; found with git if None.
+        roles: Who answers each agent role; None for no agents.
+        clients: A client per provider; built from `roles` if None.
 
     Returns:
         The session, at the start of play.
@@ -156,6 +180,8 @@ def start_session(
         style=style,
         log_prompts=log_prompts,
         clock=clock,
+        roles=roles,
+        clients=_clients(roles, clients),
     )
     session.event_log.touch()
     session.record([began])
@@ -192,3 +218,14 @@ def current_commit() -> str | None:
     except (OSError, subprocess.CalledProcessError):
         return None
     return done.stdout.strip() or None
+
+
+def _clients(
+    roles: Roles | None, clients: Mapping[str, FormClient] | None
+) -> Mapping[str, FormClient]:
+    """The given clients, or one real client per provider in `roles`."""
+    if clients is not None:
+        return clients
+    if roles is None:
+        return {}
+    return {name: p.client() for name, p in roles.providers.items()}

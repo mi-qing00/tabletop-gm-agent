@@ -38,6 +38,7 @@ END_TURN = "end_turn"
 NO_MESSAGE = "none"
 """Stands for the message id in run keys when there is no message."""
 
+
 class NoController(LookupError):
     """It is the turn of a character nobody answers for."""
 
@@ -67,6 +68,23 @@ def _never(_: GameState) -> bool:
     return False
 
 
+@dataclass(frozen=True)
+class Attempt:
+    """One command a controller chose, and what the engine made of it.
+
+    Attributes:
+        actor: Who chose it.
+        command: The command's name.
+        args: Its arguments besides the actor.
+        result: The engine's result; refused or not.
+    """
+
+    actor: str
+    command: str
+    args: Mapping[str, str]
+    result: CommandResult
+
+
 def run(
     engine: Engine,
     state: GameState,
@@ -78,6 +96,7 @@ def run(
     message: str | None = None,
     observer: Observer | None = None,
     grids: GridWatch | None = None,
+    on_attempt: Callable[[Attempt], None] | None = None,
 ) -> Ran:
     """Drives turns until the player must act again, or nobody can act.
 
@@ -107,6 +126,8 @@ def run(
             engine call (hook 5); `NullObserver` if None.
         grids: The player's grid as last sent; a `location` frame follows
             any call that changes it. None sends none.
+        on_attempt: Told of every chosen command and its result, in
+            order, before the next controller is asked.
 
     Returns:
         The final state, every result, and whether the player's turn is
@@ -142,6 +163,10 @@ def run(
                 choice.args,
                 controller.decided_by,
             )
+            if on_attempt is not None:
+                on_attempt(
+                    Attempt(turn.actor, choice.command, choice.args, result)
+                )
             if _record(ran, result, engine, turn):
                 acted = False
             elif is_player and result.refusal is None:

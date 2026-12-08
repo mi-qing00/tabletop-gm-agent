@@ -148,6 +148,9 @@ accepted ADRs written earlier still use them.
 | **unmatched step** | Something the player wants that no command covers; refused in M3, adjudicated from M3b | `Step.unmatched` | |
 | **fast path** | A deterministic parser that matches obvious commands and skips the interpreter | `pipeline/fast_path.py` | |
 | **synonym** | Another verb or verb phrase a player may type for a command, for the fast path | `synonyms:` in a command file | |
+| **step runner** | The player's controller for one message: gives its steps in order and stops at the first refusal or interruption | `StepRunner` | |
+| **attempt** | One command a controller chose, with the engine's result, refused or not | `Attempt`, `run(on_attempt=)` | command result |
+| **narration style** | How the narrator tells things, as instruction blocks plus a length in words; chosen per session, switched by `meta` | `content/agents/styles.yaml`, `Style` | rendering |
 | **resolved step** | A step whose handles the pipeline has turned into author ids, ready for the engine | `ResolvedStep` | step |
 | **adjudicator** | The mechanical role that rules whether an unmatched step can be tried and how (M3b) | | interpreter |
 | **director** | The creative role that chooses stakes on success and failure from the consequence menu, before the roll (M3b) | | narrator |

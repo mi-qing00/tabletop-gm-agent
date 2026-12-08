@@ -27,14 +27,18 @@ class Step(_Record):
     """One command a message ran or meant to run.
 
     Attributes:
-        command: The command's name.
+        command: The command's name; None for an unmatched step.
         args: Its arguments besides the actor, as author ids.
         refusal: The refusal's reason, if it was refused.
+        unmatched: The player's words, for a step no command covers.
+        words: What the player's character said, for a step that speaks.
     """
 
-    command: str
+    command: str | None = None
     args: dict[str, str] = Field(default_factory=dict[str, str])
     refusal: str | None = None
+    unmatched: str | None = None
+    words: str | None = None
 
 
 class Line(_Record):

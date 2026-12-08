@@ -54,6 +54,8 @@ class StepForm(BaseModel):
             direction, a fact handle or a few words.
         labels: Label set to the label chosen, from the sets offered.
         unmatched: The player's words for this step, when no command fits.
+        words: For a step that speaks, such as `talk`: what the
+            character says, in the player's words.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -62,6 +64,7 @@ class StepForm(BaseModel):
     args: dict[str, str] = Field(default_factory=dict[str, str])
     labels: dict[str, str] = Field(default_factory=dict[str, str])
     unmatched: str | None = None
+    words: str | None = None
 
 
 class Interpretation(BaseModel):
@@ -95,6 +98,7 @@ class ResolvedStep:
         unmatched: The player's words, for an unmatched step.
         handles: The arguments as the interpreter gave them, for the
             transcript and the narrator.
+        words: What the character says, for a step that speaks.
     """
 
     command: str | None
@@ -102,6 +106,7 @@ class ResolvedStep:
     labels: dict[str, str] = field(default_factory=dict[str, str])
     unmatched: str | None = None
     handles: dict[str, str] = field(default_factory=dict[str, str])
+    words: str | None = None
 
 
 @dataclass(frozen=True)
@@ -236,6 +241,7 @@ def resolve_steps(
                 args=args,
                 labels=dict(step.labels),
                 handles=dict(step.args),
+                words=step.words,
             )
         )
     return tuple(resolved)

@@ -27,14 +27,14 @@ class MessageContext:
 
     Attributes:
         session: The session.
-        caller: The session's role caller.
+        caller: The session's role caller; None if it has no roles.
         message_id: The message's id.
         text: What the player typed.
         interpreted: The route and its steps.
     """
 
     session: Session
-    caller: Caller
+    caller: Caller | None
     message_id: str
     text: str
     interpreted: Interpreted
@@ -45,6 +45,7 @@ class MessageResult:
     """What a workflow did, for `message_done` and the transcript.
 
     Attributes:
+        route: The route that handled the message.
         player_turn: `new` if the player's turn moved on, else `continues`.
         stopped: Why steps stopped early, if they did.
         steps: The steps run, refused ones included.
@@ -54,6 +55,7 @@ class MessageResult:
         narration: The narrator's text.
     """
 
+    route: str | None = None
     player_turn: PlayerTurn = CONTINUES
     stopped: Stopped | None = None
     steps: list[Step] = field(default_factory=list[Step])
