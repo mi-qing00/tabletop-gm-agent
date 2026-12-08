@@ -28,6 +28,7 @@ from tabletop_gm.modules.knowledge.procedures import (
     InspectSkill,
     Read,
 )
+from tabletop_gm.modules.knowledge.queries import KnowledgePerspective
 from tabletop_gm.modules.knowledge.requirements import KNOWS, Knows
 from tabletop_gm.modules.knowledge.sight import (
     ASSIGN_HANDLE,
@@ -37,6 +38,7 @@ from tabletop_gm.modules.knowledge.sight import (
 from tabletop_gm.procedures.base import procedure
 from tabletop_gm.ruleset.lint_registry import LINT_RULES, module_rule
 from tabletop_gm.ruleset.manifest import Module
+from tabletop_gm.ruleset.perspective import register_perspective
 
 LINT = {
     "knowledge_fact_ids": check_fact_ids,
@@ -52,7 +54,10 @@ SIGHT_HOOK = "knowledge.sight"
 
 
 def register() -> None:
-    """Adds knowledge's effects, procedures, requirement, hook and lints."""
+    """Adds knowledge's effects, procedures, requirement, hook and lints.
+
+    Also registers its queries as the perspective provider (ADR 0040).
+    """
     effect(REVEAL)(Reveal)
     effect(ASSIGN_HANDLE)(AssignHandle)
     procedure(INSPECT, delegates=True)(Inspect)
@@ -62,6 +67,7 @@ def register() -> None:
     AFTER_COMMAND.add(SIGHT_HOOK, Hook(module=NAME, run=reveal_sight))
     for name, rule in LINT.items():
         LINT_RULES.add(name, module_rule(NAME, rule))
+    register_perspective(NAME, KnowledgePerspective())
 
 
 MODULE = Module(

@@ -68,6 +68,8 @@ name = "Engine layers point one way"
 type = "layers"
 layers = [
     "tabletop_gm.pipeline",
+    "tabletop_gm.agents",
+    "tabletop_gm.briefing",
     "tabletop_gm.engine | tabletop_gm.behaviours",
     "tabletop_gm.modules",
     "tabletop_gm.procedures | tabletop_gm.consequences | tabletop_gm.validate",
@@ -109,7 +111,7 @@ source_modules = [
     "tabletop_gm.engine",
     "tabletop_gm.registry_lint",
     "tabletop_gm.modules",
-    "tabletop_gm.context",
+    "tabletop_gm.briefing",
 ]
 forbidden_modules = ["tabletop_gm.observe"]
 
@@ -124,7 +126,7 @@ source_modules = [
     "tabletop_gm.pipeline",
     "tabletop_gm.registry_lint",
     "tabletop_gm.agents",
-    "tabletop_gm.context",
+    "tabletop_gm.briefing",
     "tabletop_gm.observe",
 ]
 forbidden_modules = ["tabletop_gm.modules"]

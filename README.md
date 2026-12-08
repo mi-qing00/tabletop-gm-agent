@@ -65,7 +65,7 @@ src/tabletop_gm/
   consequences/   harm, shift_attitude, ... (registry in place)
   validate/       policy precedence (policy_for); ruling validation next
   agents/         Agent base class, prompt blocks and builder, reply parser, model port
-  context/        compact label-only views for each role
+  briefing/       perspectives rendered into briefing blocks
   pipeline/       controllers and the turn loop; the per-message pipeline (M4)
   observe/        event log storage, decision records, trace viewer
 content/
