@@ -81,3 +81,25 @@ def scripted(*replies: str, session: Session | None = None):
         ),
     )
     return caller, model
+
+
+class ByForm:
+    """A form client that answers each form from its own script.
+
+    Each form's replies are given in order; once its script runs out,
+    the form's last reply repeats. Lets a long session be scripted per
+    role, without counting every call.
+    """
+
+    def __init__(self, **scripts: list[str]) -> None:
+        self.scripts = {
+            name: list(replies) for name, replies in scripts.items()
+        }
+        self.sent: list[tuple[str, list]] = []
+
+    def reply_form(self, messages, form, sampling):
+        name = form.__name__
+        script = self.scripts[name]
+        raw = script.pop(0) if len(script) > 1 else script[0]
+        self.sent.append((name, list(messages)))
+        return FakeModel([raw]).reply_form(messages, form, sampling)

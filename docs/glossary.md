@@ -95,7 +95,8 @@ accepted ADRs written earlier still use them.
 | **player turn** | A mode's rule for when the player's turn ends: `per_message` (freeform) ends it once a message's commands are done, if one was carried out; `until_spent` (combat) only on `end_turn` or a spent budget. A refusal never ends it. Also the loop's report whether the player's turn is `new` or `continues` | `Mode.player_turn`, `Ran.player_turn` | turn |
 | **waiting** | A player controller's answer that it has nothing yet; the turn loop returns at once | `WAITING` | none (nothing more) |
 | **pipeline** | The top layer: runs the turn loop and asks controllers (M4) | `pipeline/` | engine |
-| **replay** | Re-running with recorded dice | `Dice(replay=...)` | |
+| **replay** | Re-running with recorded dice; a session replay (`play --replay`) also plays the player's words again, rolls from the saved seed and answers every model call from the call log, calling no model | `Dice(replay=...)`, `pipeline/play.replay`, `RecordedModel` | |
+| **play file** | A played session's `play.json`: the world, starting style and dice seed a replay needs beside the transcript and call log | `PlayFile`, `sessions/<session id>/play.json` | trace file |
 | **golden replay** | A recorded scenario compared event by event | `tests/replay/golden/` | |
 
 ## Combat and space
