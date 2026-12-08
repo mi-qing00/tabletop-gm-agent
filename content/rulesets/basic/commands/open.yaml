@@ -1,5 +1,6 @@
 name: open
 description: "open a door, gate or lid"
+synonyms: [unbar, unlock]
 cost: action
 params: {actor: character, target: feature}
 tree:

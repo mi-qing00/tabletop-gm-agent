@@ -99,7 +99,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    requires: Requirements checked, in order, after the arguments and\n        before anything runs; the first unmet one refuses the command.\n    addresses: Who an attempt speaks to, for the `addressed` trigger;\n        None means the `target` argument, if there is one.\n    tree: The effect-tree template, with binding terms as values.\n    used_by: Who may use it, written `for:`; catalogues list a command\n        only to those it is for (ADR 0035 amendment).\n    modes: The modes it is offered in; None for every mode.",
+  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    requires: Requirements checked, in order, after the arguments and\n        before anything runs; the first unmet one refuses the command.\n    addresses: Who an attempt speaks to, for the `addressed` trigger;\n        None means the `target` argument, if there is one.\n    tree: The effect-tree template, with binding terms as values.\n    used_by: Who may use it, written `for:`; catalogues list a command\n        only to those it is for (ADR 0035 amendment).\n    modes: The modes it is offered in; None for every mode.\n    synonyms: Other verbs or verb phrases a player may type for it,\n        for the fast path (ADR 0034).",
   "properties": {
     "addresses": {
       "anyOf": [
@@ -184,6 +184,14 @@
         "$ref": "#/$defs/Requires"
       },
       "title": "Requires",
+      "type": "array"
+    },
+    "synonyms": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Synonyms",
       "type": "array"
     },
     "tree": {

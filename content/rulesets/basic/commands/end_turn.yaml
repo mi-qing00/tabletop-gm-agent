@@ -1,6 +1,7 @@
 # End your combat turn now (ADR 0024).
 name: end_turn
 description: "finish your turn in the fight"
+synonyms: ["end my turn", wait]
 cost: free
 modes: [combat]
 ends_turn: true

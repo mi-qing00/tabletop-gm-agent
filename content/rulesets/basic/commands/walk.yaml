@@ -2,6 +2,7 @@
 # (ADR 0029).
 name: walk
 description: "move closer to someone or something here"
+synonyms: ["walk to", approach, "go to", "move to"]
 cost: move
 params: {actor: character, toward: entity}
 tree:

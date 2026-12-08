@@ -4,6 +4,7 @@
 # Retries are allowed.
 name: inspect
 description: "look closely at something or someone for what is hidden"
+synonyms: [examine, search, "look at"]
 cost: action
 params: {actor: character, target: entity}
 tree:

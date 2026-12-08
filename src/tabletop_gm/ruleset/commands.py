@@ -263,6 +263,8 @@ class CommandFile(BaseModel):
         used_by: Who may use it, written `for:`; catalogues list a command
             only to those it is for (ADR 0035 amendment).
         modes: The modes it is offered in; None for every mode.
+        synonyms: Other verbs or verb phrases a player may type for it,
+            for the fast path (ADR 0034).
     """
 
     # Design: `for` is a Python keyword, so the field is `used_by` and the
@@ -284,6 +286,7 @@ class CommandFile(BaseModel):
     tree: dict[str, Any]
     used_by: CommandUser = Field(default=ANY_USE, alias="for")
     modes: tuple[str, ...] | None = None
+    synonyms: tuple[str, ...] = ()
 
     def offered(self, user: CommandUser, mode: str | None) -> bool:
         """Whether a catalogue lists this command.
