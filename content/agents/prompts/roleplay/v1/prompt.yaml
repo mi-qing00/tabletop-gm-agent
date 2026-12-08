@@ -1,0 +1,15 @@
+# The roleplay agent's prompt, version v1 (ADR 0035).
+# Instruction blocks are written from M3 T11, after the briefing review.
+instructions: []
+rendering: prose
+briefing:
+  - {block: persona}
+  - {block: self}
+  - {block: self_knowledge}
+  - {block: here}
+  - {block: in_view}
+  - {block: known_elsewhere}
+  - {block: last_narration}
+  - {block: reacting_to}
+  - {block: catalogue}
+  - {block: recent}

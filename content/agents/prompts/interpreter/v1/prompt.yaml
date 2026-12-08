@@ -1,0 +1,14 @@
+# The interpreter's prompt, version v1 (ADR 0035).
+# Instruction blocks are written from M3 T11, after the briefing review.
+instructions: []
+rendering: structured
+briefing:
+  - {block: player_words}
+  - {block: last_narration}
+  - {block: here}
+  - {block: in_view}
+  - {block: known_elsewhere}
+  - {block: self}
+  - {block: catalogue}
+  - {block: choice_labels}
+  - {block: recent}

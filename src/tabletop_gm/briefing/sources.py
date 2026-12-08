@@ -8,11 +8,11 @@ the pipeline, above this layer.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Protocol
 
 from tabletop_gm.core.state import GameState
-from tabletop_gm.engine import CommandResult
+from tabletop_gm.engine import CommandResult, TurnView
 from tabletop_gm.ruleset.content import Ruleset
 from tabletop_gm.ruleset.perspective import (
     Known,
@@ -38,6 +38,34 @@ class Perspective:
     perception: Perception
     known: list[Known]
     own: list[Own]
+
+    def refs(self) -> set[str]:
+        """Every fact and disclosed attribute the actor knows, by ref.
+
+        For code that resolves, never for rendering: refs are author ids.
+
+        Returns:
+            The refs, `<entity id>.<fact or attribute>`.
+        """
+        found = {k.ref for k in self.known} | {o.ref for o in self.own}
+        here = self.perception.here
+        if here is not None:
+            found |= {f.ref for f in here.facts}
+        for seen in self.perception.entities:
+            found |= {f.ref for f in seen.facts}
+            found |= {f"{seen.entity}.{a}" for a in seen.disclosed}
+        return found
+
+    def knows(self, ref: str) -> bool:
+        """Whether the actor knows a fact or disclosed attribute.
+
+        Args:
+            ref: The reference, e.g. `item.sword.price`.
+
+        Returns:
+            True if it is among what the actor perceives or knows.
+        """
+        return ref in self.refs()
 
 
 def perspective_of(
@@ -116,6 +144,26 @@ class StepLeft:
 
 
 @dataclass(frozen=True)
+class Happened:
+    """One command of this message, as the narrator is told it.
+
+    Attributes:
+        actor: Who acted.
+        command: The command's name.
+        args: Its arguments besides the actor, as author ids; rendered
+            as handles.
+        refusal: The refusal's reason, if it was refused.
+        result: The engine's result, for resolutions and changes.
+    """
+
+    actor: str
+    command: str
+    args: dict[str, str]
+    refusal: str | None = None
+    result: CommandResult | None = None
+
+
+@dataclass(frozen=True)
 class Sources:
     """Everything a briefing block may read, for one actor and call.
 
@@ -127,11 +175,12 @@ class Sources:
         player_words: The player's message, for the interpreter.
         recent: Transcript entries the actor witnessed, oldest first.
         persona: The actor's persona card, for roleplay (T11).
-        results: What this message's engine calls returned, in order.
-        before: The state before this message, for what changed.
+        turn: Whose turn it is and what is left, as `TurnView`.
+        happened: This message's commands, in order.
+        before_view: The actor's perspective before this message, for
+            what it learned.
+        lines: What GM characters said this message, verbatim.
         steps_left: Steps that did not run, and why.
-        speaker_handles: The actor's handle for each speaker it knows,
-            for quoting lines without author ids.
     """
 
     state: GameState
@@ -141,10 +190,11 @@ class Sources:
     player_words: str | None = None
     recent: Sequence[Witnessed] = ()
     persona: str | None = None
-    results: Sequence[CommandResult] = ()
-    before: GameState | None = None
+    turn: TurnView | None = None
+    happened: Sequence[Happened] = ()
+    before_view: Perspective | None = None
+    lines: Sequence[SpokenLine] = ()
     steps_left: Sequence[StepLeft] = ()
-    speaker_handles: dict[str, str] = field(default_factory=dict[str, str])
 
     @property
     def actor(self) -> str:

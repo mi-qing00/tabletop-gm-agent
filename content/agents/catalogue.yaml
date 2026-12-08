@@ -1,0 +1,14 @@
+# How a role's catalogue tells it to fill each parameter (ADR 0035
+# amendment). Never a list of targets: the role combines commands with
+# handles from its briefing and the player's words.
+types:
+  character: "someone here, by handle"
+  item: "an item here or carried, by handle"
+  feature: "a door, gate or other fixture here, by handle"
+  entity: "someone or something here, by handle"
+  location: "a place, by name"
+  text: "a few words"
+# A parameter named here is described this way whatever its type.
+params:
+  direction: "an exit's direction, as the place's exits list it"
+  fact: "something you know, as you know it"

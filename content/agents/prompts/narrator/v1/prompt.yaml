@@ -1,0 +1,9 @@
+# The narrator's prompt, version v1 (ADR 0035).
+# Instruction blocks are written from M3 T11, after the briefing review.
+instructions: []
+rendering: prose
+briefing:
+  - {block: here}
+  - {block: in_view}
+  - {block: results}
+  - {block: recent}

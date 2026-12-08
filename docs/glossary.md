@@ -158,7 +158,13 @@ accepted ADRs written earlier still use them.
 | **briefing block** | A part of the user message rendered from the state for one call, with a token budget | `briefing/` | instruction block |
 | **rendering** | How a role's briefing blocks are written: `structured` sections for mechanical roles, `prose` for creative ones (ADR 0035 amendment) | `Rendering`, `prompt.yaml` | narration style |
 | **size report** | Tokens per briefing block, per role, per moment, from the briefing snapshots; over-budget blocks are flagged, not cut | `test-results/briefings/size_report.md` | |
-| **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | | menu |
+| **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | `catalogue` block | menu |
+| **parameter hint** | How the command catalogue says to fill one parameter, by parameter name or else by type | `content/agents/catalogue.yaml` | |
+| **story number** | A number the actor may be told because it is disclosed, such as coins or a told price; every other number (hit points, armour, difficulties, modifiers, rolls) is a mechanics number and never reaches a briefing | | |
+| **briefing snapshot** | Every role's rendered prompt at one moment of a scenario, for review | `python -m tabletop_gm.briefings`, `test-results/briefings/<moment>/<role>.md` | snapshot (a state) |
+| **moment** | A point in a scenario, named, given as how many messages have been played | `--at name=messages` | turn |
+| **stress room** | A copy of the scenario's start with ten more characters and fifteen more items where the player stands, to size blocks at their worst | `crowd` | |
+| **happened** | One command of a message as the narrator is told it: actor, command, arguments as handles, refusal, result | `Happened` | event |
 | **form** | A role's structured reply, a Pydantic model sent as a function-calling schema | `Interpretation`, ... | |
 | **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |
 | **knows** | What a GM character knows, for its roleplay briefing | `knows` | |
