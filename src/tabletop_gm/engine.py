@@ -22,7 +22,7 @@ from tabletop_gm.core.events import Event, Versions
 from tabletop_gm.core.resolution import Resolution
 from tabletop_gm.core.state import GameState, UnknownEntity
 from tabletop_gm.core.transaction import CommandTransaction
-from tabletop_gm.core.turns import Used
+from tabletop_gm.core.turns import Cause, Used
 from tabletop_gm.effects.base import EFFECTS, HARMFUL, TARGET, Refusal
 from tabletop_gm.effects.commands import instantiate
 from tabletop_gm.effects.context import EffectContext
@@ -377,7 +377,7 @@ class Engine:
         addressed = addressee(authored, bound, state)
         if unmet is not None:
             return self._unmet(
-                state, command, actor, addressed, unmet, dice, message
+                state, command, args, actor, addressed, unmet, dice, message
             )
         refusal = self._policy(state, actor, authored, tree)
         if refusal is not None:
@@ -392,6 +392,7 @@ class Engine:
         self,
         state: GameState,
         command: str,
+        args: Mapping[str, str],
         actor: str,
         addressed: str | None,
         unmet: Unmet,
@@ -409,6 +410,7 @@ class Engine:
         Args:
             state: The state before; never changed.
             command: The command's name.
+            args: Its arguments besides the actor.
             actor: Who attempted it.
             addressed: Who the attempt addressed, if anyone.
             unmet: The requirement that failed.
@@ -440,7 +442,8 @@ class Engine:
                 "addressee": addressed,
             },
         )
-        queue_reactions(ctx, fired(state, actor, addressed, []))
+        cause = Cause(command=command, args=dict(args), refusal=unmet.reason)
+        queue_reactions(ctx, fired(state, actor, addressed, [], cause))
         committed = tx.commit()
         return CommandResult(
             state=committed.state,
@@ -532,7 +535,13 @@ class Engine:
             )
         # Design: triggers are checked after each command, before its
         # turn can end, so reaction turns follow it (ADR 0032, ADR 0033).
-        reactions = fired(ctx.state, actor, addressed, list(ctx.events))
+        cause = Cause(
+            command=command.name,
+            args={k: v for k, v in args.items() if k != ACTOR},
+        )
+        reactions = fired(
+            ctx.state, actor, addressed, list(ctx.events), cause
+        )
         queue_reactions(ctx, reactions)
         self._spend(ctx, command, actor)
         apply_mode_rules(

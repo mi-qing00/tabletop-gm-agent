@@ -31,12 +31,14 @@ class KnownFact(BaseModel):
 
     Attributes:
         text: The fact.
+        handle: What an agent passes to name it, e.g. `sword.look`.
         ref: Its reference, for resolving only; never dumped.
     """
 
     model_config = ConfigDict(frozen=True)
 
     text: str
+    handle: str
     ref: str = Field(exclude=True)
 
 
@@ -134,6 +136,7 @@ class Own(BaseModel):
         value: Its current value, for a disclosed attribute.
         reveal: How others may learn it: `sight`, `told`, `inspect`,
             `read` or `never`.
+        handle: What the character passes to name it, e.g. `lair`.
         ref: Its reference, for resolving only; never dumped.
     """
 
@@ -143,6 +146,7 @@ class Own(BaseModel):
     attribute: str | None = None
     value: Attribute | None = None
     reveal: str
+    handle: str
     ref: str = Field(exclude=True)
 
 
@@ -150,11 +154,13 @@ class Known(BaseModel):
     """A fact or disclosed attribute about something not present.
 
     Attributes:
-        about: The handle of what it is about, else its noun or public
-            name; None for a standalone fact.
+        about: What the character calls what it is about, as everywhere
+            else: its known name, else its handle or noun; None for a
+            standalone fact.
         text: The fact, for a fact.
         attribute: The attribute, for a disclosed attribute.
         value: Its current value, for a disclosed attribute.
+        handle: What an agent passes to name it, e.g. `trader.lair`.
         ref: Its reference, for resolving only; never dumped.
     """
 
@@ -164,7 +170,29 @@ class Known(BaseModel):
     text: str | None = None
     attribute: str | None = None
     value: Attribute | None = None
+    handle: str
     ref: str = Field(exclude=True)
+
+
+FACT_SEPARATOR = "."
+"""Joins an entity's handle and a fact's id in a fact handle."""
+
+
+def fact_handle(owner: str | None, part: str) -> str:
+    """Returns the handle of a fact or disclosed attribute.
+
+    Design: short and readable, so an agent can name what it tells; the
+    actor's own facts need no owner (ADR 0035 amendment).
+
+    Args:
+        owner: The handle of what it is about; None for the actor itself
+            or for a standalone fact.
+        part: The fact's id or the attribute's name.
+
+    Returns:
+        `<owner>.<part>`, or `<part>` with no owner.
+    """
+    return part if owner is None else f"{owner}{FACT_SEPARATOR}{part}"
 
 
 class PerspectiveProvider(Protocol):

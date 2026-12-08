@@ -8,6 +8,7 @@ params: {actor: character, item: item}
 requires:
   - requirement: {knows: {subject: {param: item}, attribute: price}}
     refused_as: price_unknown
+    story: "without knowing its price"
 addresses: {holder_of: {param: item}}
 tree:
   type: sequence

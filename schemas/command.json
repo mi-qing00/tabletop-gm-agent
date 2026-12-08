@@ -65,7 +65,7 @@
     },
     "Requires": {
       "additionalProperties": false,
-      "description": "A requirement a command checks before it runs (ADR 0023, 0037).\n\nAttributes:\n    requirement: A requirement whose values may be binding terms,\n        e.g. `{knows: {subject: {param: item}, attribute: price}}`.\n    refused_as: The refusal reason when it does not hold, e.g.\n        \"price_unknown\".",
+      "description": "A requirement a command checks before it runs (ADR 0023, 0037).\n\nAttributes:\n    requirement: A requirement whose values may be binding terms,\n        e.g. `{knows: {subject: {param: item}, attribute: price}}`.\n    refused_as: The refusal reason when it does not hold, e.g.\n        \"price_unknown\".\n    story: How the refusal reads in the story, after the attempt,\n        e.g. \"without knowing its price\"; for briefings (ADR 0035\n        amendment).",
       "properties": {
         "refused_as": {
           "pattern": "^[a-z][a-z0-9_]*$",
@@ -76,6 +76,18 @@
           "additionalProperties": true,
           "title": "Requirement",
           "type": "object"
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Story"
         }
       },
       "required": [
@@ -87,7 +99,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    requires: Requirements checked, in order, after the arguments and\n        before anything runs; the first unmet one refuses the command.\n    addresses: Who an attempt speaks to, for the `addressed` trigger;\n        None means the `target` argument, if there is one.\n    tree: The effect-tree template, with binding terms as values.",
+  "description": "One file in a ruleset's commands/ folder.\n\nAttributes:\n    name: The command's name, e.g. \"buy\".\n    description: Shown to models.\n    cost: What it spends in a combat turn (ADR 0024).\n    grants_move: Spending it gives a second move (a dash).\n    ends_turn: Taking it ends the actor's combat turn.\n    params: Parameter types by name; must include `actor`.\n    requires: Requirements checked, in order, after the arguments and\n        before anything runs; the first unmet one refuses the command.\n    addresses: Who an attempt speaks to, for the `addressed` trigger;\n        None means the `target` argument, if there is one.\n    tree: The effect-tree template, with binding terms as values.\n    used_by: Who may use it, written `for:`; catalogues list a command\n        only to those it is for (ADR 0035 amendment).\n    modes: The modes it is offered in; None for every mode.",
   "properties": {
     "addresses": {
       "anyOf": [
@@ -116,10 +128,35 @@
       "title": "Ends Turn",
       "type": "boolean"
     },
+    "for": {
+      "default": "any",
+      "enum": [
+        "player",
+        "gm",
+        "any"
+      ],
+      "title": "For",
+      "type": "string"
+    },
     "grants_move": {
       "default": false,
       "title": "Grants Move",
       "type": "boolean"
+    },
+    "modes": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Modes"
     },
     "name": {
       "title": "Name",

@@ -62,3 +62,11 @@ def test_a_taken_copy_id_in_content_is_reported_naming_the_file(tmp_path):
     [problem] = lint(content)
 
     assert "cave.yaml: layout[1] id 'npc.odo' is already taken" in problem
+
+
+def test_a_command_offered_in_an_unknown_mode_is_reported(tmp_path):
+    content = copy_content(tmp_path)
+    dash = content / "rulesets/basic/commands/dash.yaml"
+    dash.write_text(dash.read_text().replace("[combat]", "[combta]"))
+    [problem] = lint(content)
+    assert "dash.yaml" in problem and "mode 'combta'" in problem

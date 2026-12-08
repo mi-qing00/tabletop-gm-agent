@@ -9,7 +9,7 @@ ADR 0035 and its amendment).
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from tabletop_gm.briefing.sources import Sources
@@ -57,18 +57,26 @@ class BriefingBlock:
     structured: Render
     prose: Render
 
-    def render(self, sources: Sources, rendering: Rendering) -> str:
+    def render(
+        self,
+        sources: Sources,
+        rendering: Rendering,
+        budget: int | None = None,
+    ) -> str:
         """Renders the block.
 
         Args:
             sources: What it is rendered from.
             rendering: `structured` or `prose`.
+            budget: Its budget for this role; its own if None. A block
+                may collapse what it says to fit (ADR 0035 amendment).
 
         Returns:
             The text; empty when there is nothing to say.
         """
         chosen = self.structured if rendering == STRUCTURED else self.prose
-        return chosen(sources).strip()
+        fitted = replace(sources, budget=budget or self.budget)
+        return chosen(fitted).strip()
 
 
 BRIEFING_BLOCKS: Registry[BriefingBlock] = Registry("briefing block")

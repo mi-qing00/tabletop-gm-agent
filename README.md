@@ -101,6 +101,9 @@ uv run gm-lint content/      # check the YAML content: prints "content OK"
 
 All six must pass before a commit; CI runs the same checks on every push and pull request.
 
+LangSmith tracing is optional: `uv sync --extra tracing` installs its SDK, and tracing turns on
+when `LANGSMITH_API_KEY` is set in `.env`.
+
 ## Editing content
 
 Content is strict YAML: a repeated key is an error, and only `true` and `false` are booleans

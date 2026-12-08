@@ -2,6 +2,7 @@
 # Instruction blocks are written from M3 T11, after the briefing review.
 instructions: []
 rendering: structured
+labels: [circumstance]
 briefing:
   - {block: player_words}
   - {block: last_narration}

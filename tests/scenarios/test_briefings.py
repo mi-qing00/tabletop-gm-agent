@@ -8,10 +8,13 @@ import re
 import pytest
 
 from tabletop_gm.agents.prompt import load_prompt
+from tabletop_gm.briefing.blocks import BRIEFING_BLOCKS, STRUCTURED
+from tabletop_gm.briefing.sources import resolve_fact_handle
 from tabletop_gm.briefings import (
     DEFAULT_MOMENTS,
     INTERPRETER,
     NARRATOR,
+    ROLEPLAY,
     ROLES,
     SIZE_REPORT,
     STRESS,
@@ -19,6 +22,7 @@ from tabletop_gm.briefings import (
     Briefed,
     render,
 )
+from tabletop_gm.effects.base import Refusal
 
 AUTHOR_ID = re.compile(r"\b(?:pc|npc|item|loc|feat|tpl)\.\w+")
 """What an author id looks like."""
@@ -113,3 +117,117 @@ def test_the_size_report_covers_every_briefing(briefed, out):
             assert f"| {b.moment} | {b.role} |" in report
             assert f"| {size.name} |" in report
     assert (out / STRESS / f"{INTERPRETER}.md").exists()
+
+
+def _one(briefed, moment: str, role: str) -> Briefed:
+    [found] = [b for b in briefed if b.moment == moment and b.role == role]
+    return found
+
+
+# --- T10a: from the review of the first samples --------------------------
+
+
+def test_the_freeform_catalogue_lists_only_what_the_traveler_may_use(
+    briefed,
+):
+    square = _block(
+        _one(briefed, "square", INTERPRETER).prompt.user, "Commands"
+    )
+
+    listed = {line[2:].split(":")[0] for line in square.splitlines()}
+    assert "walk" in listed and "buy" in listed
+    assert not listed & {"refuse", "flee", "dash", "end_turn"}
+
+
+def test_combat_offers_the_combat_commands(briefed):
+    combat = _block(
+        _one(briefed, "combat", INTERPRETER).prompt.user, "Commands"
+    )
+
+    assert "- dash:" in combat and "- end_turn:" in combat
+
+
+def test_no_block_is_over_budget_anywhere(briefed):
+    for b in briefed:
+        assert b.prompt.over_budget == [], (b.moment, b.role)
+
+
+def test_the_stress_room_keeps_every_handle_in_view(briefed):
+    for b in briefed:
+        if b.moment != STRESS:
+            continue
+        in_view = _block(b.prompt.user, "In view")
+        for seen in b.sources.view.perception.entities:
+            carried = b.sources.state.holder_of(seen.entity) == b.sources.actor
+            if seen.visible and not carried:
+                assert seen.handle in in_view, (b.role, seen.handle)
+
+
+def test_far_unknown_items_collapse_when_over_budget(briefed):
+    stress = _one(briefed, STRESS, INTERPRETER).sources
+    block = BRIEFING_BLOCKS.get("in_view")
+    tight = 150
+
+    text = block.render(stress, STRUCTURED, tight)
+
+    assert "- also far: " in text
+    for seen in stress.view.perception.entities:
+        if seen.visible:
+            assert seen.handle in text
+    for line in text.splitlines():
+        if line.startswith("- also"):
+            assert "villager" not in line  # characters never collapse
+
+
+def test_the_traveler_does_not_see_what_it_carries_in_view(briefed):
+    combat = _one(briefed, "combat", INTERPRETER).prompt.user
+
+    assert "sword" not in _block(combat, "In view")
+    assert "wielding: sword (price: 10 [sword.price])" in combat
+
+
+def test_odo_is_told_the_refused_buy_and_can_name_the_price(briefed):
+    odo = _one(briefed, "odo", ROLEPLAY)
+
+    reacting = _block(odo.prompt.user, "Why you act now")
+    assert "asked to buy your sword without knowing its price" in reacting
+    assert "[sword.price]" in odo.prompt.user
+    assert resolve_fact_handle(odo.sources.view, "sword.price") == (
+        "item.sword.price"
+    )
+
+
+def test_a_fact_handle_the_teller_does_not_know_is_refused(briefed):
+    traveler = _one(briefed, "square", INTERPRETER).sources.view
+
+    refused = resolve_fact_handle(traveler, "sword.price")
+
+    assert isinstance(refused, Refusal)
+    assert refused.reason == "unknown_fact"
+
+
+def test_a_place_known_by_name_is_named_the_same_everywhere(briefed):
+    combat = _one(briefed, "combat", INTERPRETER)
+    view = combat.sources.view
+    [west] = view.perception.here.exits
+
+    assert west.to == "the road past the eastern gate"
+    about_road = [
+        k.about for k in view.known if k.ref.startswith(f"{west.location}.")
+    ]
+    assert about_road and set(about_road) == {west.to}
+    assert f"exit west: {west.to}" in combat.prompt.user
+    assert f"- {west.to}: " in _block(combat.prompt.user, "Known elsewhere")
+
+
+def test_self_knowledge_is_grouped(briefed):
+    odo = _block(
+        _one(briefed, "odo", ROLEPLAY).prompt.user, "What you know of yourself"
+    )
+
+    seen, known, secrets = odo.strip().split("\n\n")
+    assert seen.startswith("How others see you:")
+    assert known.startswith("What you know:") and "[lair]" in known
+    assert (
+        secrets.startswith("Your secrets") and "map of the village" in secrets
+    )

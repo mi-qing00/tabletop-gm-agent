@@ -123,6 +123,26 @@ Totals = Annotated[
 """Initiative totals by character: read-only, serialised as a dict."""
 
 
+class Cause(BaseModel):
+    """The command or attempt that fired a trigger.
+
+    Design: kept with the reaction so the reacting character can be told
+    what it reacts to, even when that came in an earlier message (ADR 0035
+    amendment).
+
+    Attributes:
+        command: The command's name.
+        args: Its arguments besides the actor.
+        refusal: The refusal's reason, for a refused attempt.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    command: str
+    args: dict[str, str] = Field(default_factory=dict[str, str])
+    refusal: str | None = None
+
+
 class Reaction(BaseModel):
     """A reaction turn owed to a GM character whose trigger fired (ADR 0033).
 
@@ -131,6 +151,7 @@ class Reaction(BaseModel):
         trigger: What fired, e.g. "addressed".
         response: What its `reacts_to` says: a command name or `agent`.
         source: Who acted to fire it.
+        cause: What the source did, if known.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -139,6 +160,7 @@ class Reaction(BaseModel):
     trigger: str
     response: str
     source: str
+    cause: Cause | None = None
 
 
 class TurnOrder(BaseModel):

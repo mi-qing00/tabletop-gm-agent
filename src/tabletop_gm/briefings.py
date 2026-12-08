@@ -46,7 +46,7 @@ SCENARIOS = Path("tests/scenarios")
 WORLDS = Path("content/worlds")
 """Where worlds live."""
 OUT = Path("test-results/briefings")
-"""Where snapshots are written."""
+"""Where briefing samples are written."""
 SIZE_REPORT = "size_report.md"
 """The size report's file name, in `OUT`."""
 INTERPRETER = "interpreter"
@@ -86,7 +86,7 @@ DEFAULT_MOMENTS: Mapping[str, Mapping[str, int]] = {
 """Messages played before each moment, by scenario (M3 plan, T10)."""
 FIXED_TIME = "2026-01-01T00:00:00.000Z"
 FIXED_SESSION = "briefings"
-"""The clock the review session runs on, so snapshots are stable."""
+"""The clock the review session runs on, so samples are stable."""
 
 
 class ScenarioStep(BaseModel):
@@ -169,8 +169,9 @@ class Briefed:
         role: The role.
         actor: Whom it was rendered for, an author id; for the file
             name of roleplay sections only, never inside a briefing.
-        heading: What the snapshot calls it.
+        heading: What the sample calls it.
         prompt: The built prompt.
+        sources: What it was rendered from, for tests.
     """
 
     moment: str
@@ -178,6 +179,7 @@ class Briefed:
     actor: str
     heading: str
     prompt: Prompt
+    sources: Sources
 
 
 def player_words(state: GameState, step: ScenarioStep, ruleset: Ruleset) -> str:
@@ -357,27 +359,25 @@ def brief_moment(
             **more,  # pyright: ignore[reportArgumentType]
         )
 
-    out: list[Briefed] = []
+    def brief(role: str, actor: str, heading: str, src: Sources) -> Briefed:
+        prompt = build_prompt(load_prompt(role, VERSION), src)
+        return Briefed(moment, role, actor, heading, prompt, src)
+
     upcoming = played[count] if count < len(played) else None
-    config = load_prompt(INTERPRETER, VERSION)
-    out.append(
-        Briefed(
-            moment,
+    out = [
+        brief(
             INTERPRETER,
             player,
             "the player's character",
-            build_prompt(
-                config,
-                sources(
-                    player,
-                    state,
-                    player_words=upcoming.words if upcoming else None,
-                ),
+            sources(
+                player,
+                state,
+                player_words=upcoming.words if upcoming else None,
             ),
         )
-    )
+    ]
     last = played[count - 1] if count else None
-    config = load_prompt(ROLEPLAY, VERSION)
+    done = happened(last, player) if last else ()
     here = state.location_of(player)
     agents = [
         a
@@ -387,39 +387,20 @@ def brief_moment(
     for actor in agents:
         at = last.reacted.get(actor, state) if last else state
         out.append(
-            Briefed(
-                moment,
+            brief(
                 ROLEPLAY,
                 actor,
                 f"a GM character ({state.get(actor).noun})",
-                build_prompt(
-                    config,
-                    sources(
-                        actor,
-                        at,
-                        happened=happened(last, player) if last else (),
-                    ),
-                ),
+                sources(actor, at, happened=done),
             )
         )
-    config = load_prompt(NARRATOR, VERSION)
+    before = perspective_of(last.before, player, tr) if last else None
     out.append(
-        Briefed(
-            moment,
+        brief(
             NARRATOR,
             player,
             "the last message",
-            build_prompt(
-                config,
-                sources(
-                    player,
-                    state,
-                    happened=happened(last, player) if last else (),
-                    before_view=perspective_of(last.before, player, tr)
-                    if last
-                    else None,
-                ),
-            ),
+            sources(player, state, happened=done, before_view=before),
         )
     )
     return out
@@ -477,7 +458,7 @@ def crowd(state: GameState, location: str) -> GameState:
     return crowded
 
 
-def write_snapshots(briefed: Sequence[Briefed], out: Path) -> None:
+def write_samples(briefed: Sequence[Briefed], out: Path) -> None:
     """Writes one file per moment and role.
 
     Args:
@@ -550,7 +531,7 @@ def scenario_path(name: str, root: Path = SCENARIOS) -> Path:
 def render(
     name: str, moments: Mapping[str, int], out: Path = OUT
 ) -> list[Briefed]:
-    """Plays a scenario and writes the snapshots and size report.
+    """Plays a scenario and writes the briefing samples and size report.
 
     Args:
         name: The scenario's short name.
@@ -585,7 +566,7 @@ def render(
             )
             crowded = [began.state, *states[1:]]
             briefed += brief_moment(session, played, STRESS, 0, crowded)
-    write_snapshots(briefed, out)
+    write_samples(briefed, out)
     (out / SIZE_REPORT).write_text(size_report(briefed), encoding="utf-8")
     return briefed
 

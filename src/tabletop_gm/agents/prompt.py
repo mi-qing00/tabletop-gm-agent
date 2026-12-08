@@ -10,7 +10,7 @@ cut, until cut rules are chosen from the size report.
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -68,6 +68,8 @@ class PromptConfig(BaseModel):
         rendering: `structured` or `prose`, for every briefing block.
         briefing: The briefing blocks, in order, with toggles.
         reminder: An optional one-line reminder of the form, last.
+        labels: The choice label sets the role may choose from, for its
+            `choice_labels` block (ADR 0035 amendment).
         texts: The instruction blocks' contents, in order; read in by
             `load_prompt`.
     """
@@ -78,6 +80,7 @@ class PromptConfig(BaseModel):
     rendering: Rendering = STRUCTURED
     briefing: list[BlockToggle]
     reminder: str | None = None
+    labels: list[str] = Field(default_factory=list[str])
     texts: list[str] = Field(default_factory=list[str], exclude=True)
 
     @property
@@ -192,15 +195,18 @@ def render_briefing(
     Returns:
         Each block, its text and its budget, in the YAML's order.
     """
+    # The role, not the caller, says which label sets it may choose.
+    sources = replace(sources, labels=tuple(config.labels))
     rendered: list[tuple[BriefingBlock, str, int]] = []
     for toggle in config.briefing:
         enabled = (overrides or {}).get(toggle.block, toggle.enabled)
         if not enabled:
             continue
         block = blocks.get(toggle.block)
-        text = block.render(sources, config.rendering)
+        budget = toggle.budget or block.budget
+        text = block.render(sources, config.rendering, budget)
         if text:
-            rendered.append((block, text, toggle.budget or block.budget))
+            rendered.append((block, text, budget))
     return rendered
 
 

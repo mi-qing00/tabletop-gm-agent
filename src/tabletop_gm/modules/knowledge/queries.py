@@ -31,6 +31,7 @@ from tabletop_gm.ruleset.perspective import (
     Own,
     Perceived,
     Perception,
+    fact_handle,
 )
 from tabletop_gm.ruleset.translate import Translator
 
@@ -87,8 +88,31 @@ def _name(state: GameState, actor: str, entity: Entity) -> str | None:
     return entity.name if known else None
 
 
-def _label(state: GameState, actor: str, entity: Entity) -> str | None:
-    return _name(state, actor, entity) or entity.noun
+def called(state: GameState, actor: str, entity: Entity) -> str | None:
+    """Returns how a character refers to an entity or place.
+
+    Design: one way to name things, used for places, exits and what is
+    known elsewhere alike, so a place known by name is named the same
+    everywhere (ADR 0035 amendment).
+
+    Args:
+        state: The game state.
+        actor: The character.
+        entity: What it refers to.
+
+    Returns:
+        Its known name, else the character's handle for it, else its noun.
+    """
+    held = knowledge_state(state).handles_of(actor)
+    return _name(state, actor, entity) or held.get(entity.id) or entity.noun
+
+
+def _owner_handle(state: GameState, actor: str, entity: Entity) -> str | None:
+    """The owner part of a fact handle: None for the actor's own facts."""
+    if entity.id == actor:
+        return None
+    held = knowledge_state(state).handles_of(actor).get(entity.id)
+    return held or (entity.noun or str(entity.type)).replace(" ", "_")
 
 
 def _place_of(state: GameState, entity: Entity) -> str | None:
@@ -135,8 +159,13 @@ def perceive(
 def _known_facts_of(
     state: GameState, actor: str, entity: Entity
 ) -> tuple[KnownFact, ...]:
+    owner = _owner_handle(state, actor, entity)
     return tuple(
-        KnownFact(text=fact.text, ref=f"{entity.id}.{fact.id}")
+        KnownFact(
+            text=fact.text,
+            handle=fact_handle(owner, fact.id),
+            ref=f"{entity.id}.{fact.id}",
+        )
         for fact in knowledge_of(entity).facts
         if knows_rule(actor, entity.id, fact)
     )
@@ -146,13 +175,13 @@ def _here(state: GameState, actor: str, location: Entity) -> Here:
     exits = tuple(
         ExitView(
             direction=direction,
-            to=_label(state, actor, state.get(exit_.to)),
+            to=called(state, actor, state.get(exit_.to)),
             location=exit_.to,
         )
         for direction, exit_ in location.exits.items()
     )
     return Here(
-        name=_label(state, actor, location),
+        name=called(state, actor, location),
         facts=_known_facts_of(state, actor, location),
         exits=exits,
         location=location.id,
@@ -245,25 +274,25 @@ def _known(
 ) -> Known:
     if owner is None:
         assert isinstance(rule, Fact)
-        return Known(about=None, text=rule.text, ref=ref)
+        return Known(
+            about=None,
+            text=rule.text,
+            handle=fact_handle(None, rule.id),
+            ref=ref,
+        )
     entity = state.get(owner)
-    about = _about(state, actor, entity)
+    about = called(state, actor, entity)
+    part = ref.removeprefix(f"{owner}.")
+    handle = fact_handle(_owner_handle(state, actor, entity), part)
     if isinstance(rule, Fact):
-        return Known(about=about, text=rule.text, ref=ref)
-    attribute = ref.removeprefix(f"{owner}.")
+        return Known(about=about, text=rule.text, handle=handle, ref=ref)
     return Known(
         about=about,
-        attribute=attribute,
-        value=_value(entity, attribute),
+        attribute=part,
+        value=_value(entity, part),
+        handle=handle,
         ref=ref,
     )
-
-
-def _about(state: GameState, actor: str, entity: Entity) -> str | None:
-    held = knowledge_state(state).handles_of(actor)
-    if entity.id in held:
-        return held[entity.id]
-    return _label(state, actor, entity)
 
 
 def self_knowledge(state: GameState, actor: str) -> list[Own]:
@@ -282,7 +311,12 @@ def self_knowledge(state: GameState, actor: str) -> list[Own]:
     entity = state.get(actor)
     fields = knowledge_of(entity)
     own = [
-        Own(text=fact.text, reveal=_rule_name(fact), ref=f"{actor}.{fact.id}")
+        Own(
+            text=fact.text,
+            reveal=_rule_name(fact),
+            handle=fact_handle(None, fact.id),
+            ref=f"{actor}.{fact.id}",
+        )
         for fact in fields.facts
     ]
     own += [
@@ -290,6 +324,7 @@ def self_knowledge(state: GameState, actor: str) -> list[Own]:
             attribute=attribute,
             value=_value(entity, attribute),
             reveal=_rule_name(rule),
+            handle=fact_handle(None, attribute),
             ref=f"{actor}.{attribute}",
         )
         for attribute, rule in fields.disclose.items()

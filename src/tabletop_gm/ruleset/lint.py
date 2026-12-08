@@ -214,6 +214,19 @@ def check_menu_commands(ruleset: Ruleset, world: World) -> list[str]:
     return found
 
 
+@lint_rule("command_modes")
+def check_command_modes(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a command offered in a mode the ruleset does not have."""
+    del world
+    return [
+        f"{loaded.path}: '{loaded.command.name}' is offered in mode "
+        f"'{mode}', which modes.yaml does not define"
+        for loaded in ruleset.commands.values()
+        for mode in loaded.command.modes or ()
+        if mode not in ruleset.modes
+    ]
+
+
 @lint_rule("ruleset_mismatch")
 def check_ruleset_matches(ruleset: Ruleset, world: World) -> list[str]:
     """Reports a world that names a different ruleset from the loaded one."""

@@ -213,6 +213,9 @@ class Requires(BaseModel):
             e.g. `{knows: {subject: {param: item}, attribute: price}}`.
         refused_as: The refusal reason when it does not hold, e.g.
             "price_unknown".
+        story: How the refusal reads in the story, after the attempt,
+            e.g. "without knowing its price"; for briefings (ADR 0035
+            amendment).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -221,6 +224,7 @@ class Requires(BaseModel):
     # values, since a module may register the requirement's type.
     requirement: dict[str, Any]
     refused_as: str = Field(pattern=NAME.pattern)
+    story: str | None = None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -232,6 +236,13 @@ class Requires(BaseModel):
 _REQUIREMENT: TypeAdapter[Requirement] = TypeAdapter(Requirement)
 _STAND_IN = "bound.value"
 """Stands for a binding's value when a requirement is checked before play."""
+
+
+CommandUser = Literal["player", "gm", "any"]
+"""Who may use a command: the player's character, GM characters, or both."""
+PLAYER_USE: CommandUser = "player"
+GM_USE: CommandUser = "gm"
+ANY_USE: CommandUser = "any"
 
 
 class CommandFile(BaseModel):
@@ -249,9 +260,16 @@ class CommandFile(BaseModel):
         addresses: Who an attempt speaks to, for the `addressed` trigger;
             None means the `target` argument, if there is one.
         tree: The effect-tree template, with binding terms as values.
+        used_by: Who may use it, written `for:`; catalogues list a command
+            only to those it is for (ADR 0035 amendment).
+        modes: The modes it is offered in; None for every mode.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # Design: `for` is a Python keyword, so the field is `used_by` and the
+    # YAML key, its alias, is `for` (ADR 0035 amendment).
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", populate_by_name=True
+    )
 
     name: str
     description: str
@@ -264,6 +282,22 @@ class CommandFile(BaseModel):
     # Any: a template, parsed into an effect tree once its bindings have
     # values (see effects/commands.py).
     tree: dict[str, Any]
+    used_by: CommandUser = Field(default=ANY_USE, alias="for")
+    modes: tuple[str, ...] | None = None
+
+    def offered(self, user: CommandUser, mode: str | None) -> bool:
+        """Whether a catalogue lists this command.
+
+        Args:
+            user: `player` or `gm`.
+            mode: The current mode; None outside any.
+
+        Returns:
+            True if it is for this user and offered in this mode.
+        """
+        for_user = self.used_by in (ANY_USE, user)
+        in_mode = self.modes is None or mode in self.modes
+        return for_user and in_mode
 
     @model_validator(mode="after")
     def _check(self) -> Self:

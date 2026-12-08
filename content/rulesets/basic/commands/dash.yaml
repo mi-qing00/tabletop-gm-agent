@@ -2,6 +2,7 @@
 name: dash
 description: "use your action to move again this turn"
 cost: action
+modes: [combat]
 grants_move: true
 params: {actor: character}
 tree: {type: sequence, steps: []}

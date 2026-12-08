@@ -12,12 +12,14 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from tabletop_gm.core.state import GameState
+from tabletop_gm.effects.base import Refusal
 from tabletop_gm.engine import CommandResult, TurnView
 from tabletop_gm.ruleset.content import Ruleset
 from tabletop_gm.ruleset.perspective import (
     Known,
     Own,
     Perception,
+    fact_handle,
     perspective,
 )
 from tabletop_gm.ruleset.translate import Translator
@@ -56,6 +58,25 @@ class Perspective:
             found |= {f"{seen.entity}.{a}" for a in seen.disclosed}
         return found
 
+    def fact_handles(self) -> dict[str, str]:
+        """Every fact handle a briefing shows the actor, to its ref.
+
+        Returns:
+            Handle to ref, e.g. `sword.price` to `item.sword.price`.
+        """
+        found = {k.handle: k.ref for k in self.known}
+        found |= {o.handle: o.ref for o in self.own}
+        here = self.perception.here
+        if here is not None:
+            found |= {f.handle: f.ref for f in here.facts}
+        for seen in self.perception.entities:
+            found |= {f.handle: f.ref for f in seen.facts}
+            found |= {
+                fact_handle(seen.handle, a): f"{seen.entity}.{a}"
+                for a in seen.disclosed
+            }
+        return found
+
     def knows(self, ref: str) -> bool:
         """Whether the actor knows a fact or disclosed attribute.
 
@@ -66,6 +87,31 @@ class Perspective:
             True if it is among what the actor perceives or knows.
         """
         return ref in self.refs()
+
+
+UNKNOWN_FACT = "unknown_fact"
+"""Refusal reason: a fact handle the actor was never shown."""
+
+
+def resolve_fact_handle(view: Perspective, handle: str) -> str | Refusal:
+    """Maps a fact handle an agent passed back to its ref.
+
+    Design: agents name facts by handle, never by ref; one the teller does
+    not know resolves to nothing (ADR 0035 amendment, ADR 0037).
+
+    Args:
+        view: The teller's perspective.
+        handle: The handle, e.g. `sword.price`.
+
+    Returns:
+        The ref, e.g. `item.sword.price`, or an `unknown_fact` refusal.
+    """
+    ref = view.fact_handles().get(handle)
+    if ref is None:
+        return Refusal(
+            reason=UNKNOWN_FACT, message=f"you know nothing called '{handle}'"
+        )
+    return ref
 
 
 def perspective_of(
@@ -181,6 +227,9 @@ class Sources:
             what it learned.
         lines: What GM characters said this message, verbatim.
         steps_left: Steps that did not run, and why.
+        labels: The choice label sets the role may choose from.
+        budget: The budget of the block being rendered, in tokens; set
+            by the block, for blocks that fit themselves to it.
     """
 
     state: GameState
@@ -195,6 +244,8 @@ class Sources:
     before_view: Perspective | None = None
     lines: Sequence[SpokenLine] = ()
     steps_left: Sequence[StepLeft] = ()
+    labels: Sequence[str] = ()
+    budget: int | None = None
 
     @property
     def actor(self) -> str:

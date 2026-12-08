@@ -157,13 +157,17 @@ accepted ADRs written earlier still use them.
 | **instruction block** | A versioned, static part of a role's system message | `content/agents/prompts/<role>/<version>/` | briefing block |
 | **briefing block** | A part of the user message rendered from the state for one call, with a token budget | `briefing/` | instruction block |
 | **rendering** | How a role's briefing blocks are written: `structured` sections for mechanical roles, `prose` for creative ones (ADR 0035 amendment) | `Rendering`, `prompt.yaml` | narration style |
-| **size report** | Tokens per briefing block, per role, per moment, from the briefing snapshots; over-budget blocks are flagged, not cut | `test-results/briefings/size_report.md` | |
+| **size report** | Tokens per briefing block, per role, per moment, from the briefing samples; over-budget blocks are flagged, not cut | `test-results/briefings/size_report.md` | |
 | **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | `catalogue` block | menu |
 | **parameter hint** | How the command catalogue says to fill one parameter, by parameter name or else by type | `content/agents/catalogue.yaml` | |
 | **story number** | A number the actor may be told because it is disclosed, such as coins or a told price; every other number (hit points, armour, difficulties, modifiers, rolls) is a mechanics number and never reaches a briefing | | |
-| **briefing snapshot** | Every role's rendered prompt at one moment of a scenario, for review | `python -m tabletop_gm.briefings`, `test-results/briefings/<moment>/<role>.md` | snapshot (a state) |
+| **briefing sample** | Every role's rendered prompt at one moment of a scenario, for review | `python -m tabletop_gm.briefings`, `test-results/briefings/<moment>/<role>.md` | snapshot (a state) |
 | **moment** | A point in a scenario, named, given as how many messages have been played | `--at name=messages` | turn |
 | **stress room** | A copy of the scenario's start with ten more characters and fifteen more items where the player stands, to size blocks at their worst | `crowd` | |
+| **fact handle** | How a briefing names a fact or disclosed attribute so an agent can pass it back: `sword.price`, or `lair` for the actor's own; resolved to a ref, refusing one the actor was never shown | `fact_handle`, `resolve_fact_handle` | ref |
+| **offered** | Whether a catalogue lists a command to an actor: it is `for` that actor (`player`, `gm` or `any`) and allowed in the current mode | `CommandFile.offered`, `for:`, `modes:` | menu |
+| **cause** | The command or refused attempt that fired a reaction, kept with it so the reacting character is told what it reacts to | `Cause`, `Reaction.cause` | trigger |
+| **collapse** | How `in_view` fits its budget without dropping anything: alike unknown things share a line, then far unknown items shrink to a line of handles; characters never collapse | `_fit_in_view` | cut |
 | **happened** | One command of a message as the narrator is told it: actor, command, arguments as handles, refusal, result | `Happened` | event |
 | **form** | A role's structured reply, a Pydantic model sent as a function-calling schema | `Interpretation`, ... | |
 | **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |

@@ -2,6 +2,7 @@
 name: end_turn
 description: "finish your turn in the fight"
 cost: free
+modes: [combat]
 ends_turn: true
 params: {actor: character}
 tree: {type: sequence, steps: []}

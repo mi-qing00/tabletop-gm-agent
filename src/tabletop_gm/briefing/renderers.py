@@ -6,21 +6,25 @@ actor's handles. None ever renders an author id or a mechanics number
 actor knows, such as coins or a told price, may appear.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from functools import cache
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from tabletop_gm.briefing.blocks import briefing_block
+from tabletop_gm.briefing.blocks import briefing_block, tokens
 from tabletop_gm.briefing.sources import Happened, Sources
-from tabletop_gm.core.entity import WIELDING, Trigger
+from tabletop_gm.core.entity import WIELDING, Controller, EntityType, Trigger
+from tabletop_gm.core.turns import Cause
 from tabletop_gm.engine import TurnView
-from tabletop_gm.procedures.triggers import REACTION_QUEUED
 from tabletop_gm.procedures.turns import COMBAT_START
-from tabletop_gm.ruleset.commands import ACTOR
-from tabletop_gm.ruleset.perspective import KnownFact, Perceived
-from tabletop_gm.ruleset.translate import LabelType
+from tabletop_gm.ruleset.commands import ACTOR, GM_USE, PLAYER_USE
+from tabletop_gm.ruleset.perspective import (
+    KnownFact,
+    Perceived,
+    fact_handle,
+)
+from tabletop_gm.ruleset.translate import DISTANCE
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
 CATALOGUE_FILE = Path("content/agents/catalogue.yaml")
@@ -31,8 +35,12 @@ SOMETHING = "something"
 """How a briefing names what the actor has no word for."""
 SECRET = "never"
 """The reveal rule of a fact no one else ever learns."""
+SIGHT = "sight"
+"""The reveal rule of a fact anyone who sees its owner learns."""
 NAME = "name"
 """The disclosed attribute that is a name; `self` says it once."""
+UNPLACED = 1 << 30
+"""Sorts after every distance band."""
 LIST = "- "
 """Starts a line of a structured list."""
 
@@ -106,19 +114,46 @@ def handle_of(sources: Sources, entity_id: str | None) -> str:
     return (found.noun if found else None) or SOMETHING
 
 
+def _who(sources: Sources, entity_id: str) -> str:
+    """Names a character in a sentence: its known name, else `the <handle>`."""
+    for seen in sources.view.perception.entities:
+        if seen.entity == entity_id and seen.name:
+            return seen.name
+    return f"the {handle_of(sources, entity_id)}"
+
+
+def _sentence(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
 def _words(reason: str) -> str:
     return reason.replace("_", " ")
 
 
+def _tagged(text: str, handle: str) -> str:
+    """A fact as shown, with the handle an agent names it by."""
+    return f"{text} [{handle}]"
+
+
 def _facts(facts: Iterable[KnownFact]) -> list[str]:
-    return [f.text for f in facts]
+    return [_tagged(f.text, f.handle) for f in facts]
+
+
+def _disclosed(seen: Perceived, prose: bool) -> list[str]:
+    return [
+        _tagged(
+            f"its {k} is {v}" if prose else f"{k}: {v}",
+            fact_handle(seen.handle, k),
+        )
+        for k, v in seen.disclosed.items()
+    ]
 
 
 def _seen_line(seen: Perceived) -> str:
     # The handle already says the noun; a known name adds to it.
     labels = [x for x in (seen.distance, seen.health, seen.attitude) if x]
     parts = [seen.handle, *([seen.name] if seen.name else []), *labels]
-    parts += [f"{k}: {v}" for k, v in seen.disclosed.items()]
+    parts += _disclosed(seen, prose=False)
     parts += _facts(seen.facts)
     return " | ".join(parts)
 
@@ -129,13 +164,136 @@ def _seen_prose(seen: Perceived) -> str:
         x for x in (seen.distance, seen.health, seen.attitude) if x
     )
     text = f"{called} ({seen.handle})" + (f", {labels}" if labels else "")
-    known = [*_facts(seen.facts)]
-    known += [f"its {k} is {v}" for k, v in seen.disclosed.items()]
+    known = [*_facts(seen.facts), *_disclosed(seen, prose=True)]
     return text + (": " + "; ".join(known) if known else "") + "."
 
 
+# --- In view: order, grouping and collapsing (ADR 0035 amendment) --------
+
+
+def _is_character(sources: Sources, seen: Perceived) -> bool:
+    return sources.state.get(seen.entity).type == EntityType.CHARACTER
+
+
+def _knows_nothing(seen: Perceived) -> bool:
+    return not seen.facts and not seen.disclosed
+
+
+def _nearness(sources: Sources, label: str | None) -> int:
+    """Orders distance labels nearest first, by the band's lower bound."""
+    bands = sources.ruleset.labels.get(DISTANCE)
+    band = bands.labels.get(label) if bands and label else None
+    if band is None:
+        return UNPLACED
+    return band.min or 0
+
+
 def _visible(sources: Sources) -> list[Perceived]:
-    return [p for p in sources.view.perception.entities if p.visible]
+    """What the actor sees, but not what it carries, which `self` lists."""
+    seen = [
+        p
+        for p in sources.view.perception.entities
+        if p.visible and sources.state.holder_of(p.entity) != sources.actor
+    ]
+    # Characters first, then items and features, nearest first.
+    return sorted(
+        seen,
+        key=lambda p: (
+            not _is_character(sources, p),
+            _nearness(sources, p.distance),
+        ),
+    )
+
+
+Row = tuple[Perceived, ...]
+"""One line of `in_view`: one entity, or several alike."""
+
+
+def _rows(sources: Sources) -> list[Row]:
+    """Groups things with the same noun of which nothing is known.
+
+    Characters are never grouped; each keeps its own line.
+    """
+    rows: list[list[Perceived]] = []
+    groups: dict[tuple[str | None, ...], list[Perceived]] = {}
+    for seen in _visible(sources):
+        if _is_character(sources, seen) or not _knows_nothing(seen):
+            rows.append([seen])
+            continue
+        key = (seen.noun, seen.name, seen.distance)
+        if key not in groups:
+            groups[key] = []
+            rows.append(groups[key])
+        groups[key].append(seen)
+    return [tuple(row) for row in rows]
+
+
+def _row_line(row: Row) -> str:
+    if len(row) == 1:
+        return _seen_line(row[0])
+    first = row[0]
+    handles = ", ".join(p.handle for p in row)
+    parts = [handles, *([first.name] if first.name else [])]
+    return " | ".join([*parts, *([first.distance] if first.distance else [])])
+
+
+def _row_prose(row: Row) -> str:
+    if len(row) == 1:
+        return _seen_prose(row[0])
+    first = row[0]
+    called = first.name or f"a {first.noun or SOMETHING}"
+    handles = ", ".join(p.handle for p in row)
+    near = f", {first.distance}" if first.distance else ""
+    return f"{called} ({handles}){near}."
+
+
+def _collapsible(sources: Sources, row: Row, band: str) -> bool:
+    return all(
+        not _is_character(sources, p)
+        and _knows_nothing(p)
+        and p.distance == band
+        for p in row
+    )
+
+
+def _fit_in_view(
+    sources: Sources,
+    line: Callable[[Row], str],
+    also: Callable[[str, Sequence[str]], str],
+    joiner: str,
+) -> str:
+    """Renders `in_view`, collapsing far unknown items to fit the budget.
+
+    Design: collapse before cutting; every handle stays, and characters
+    are never collapsed (ADR 0035 amendment).
+    """
+    rows = _rows(sources)
+    collapsed: list[str] = []
+
+    def text() -> str:
+        return joiner.join([*(line(r) for r in rows), *collapsed])
+
+    bands = sources.ruleset.labels.get(DISTANCE)
+    farthest_first = sorted(
+        bands.labels if bands else (),
+        key=lambda b: -_nearness(sources, b),
+    )
+    for band in farthest_first:
+        if sources.budget is None or tokens(text()) <= sources.budget:
+            break
+        gone = [r for r in rows if _collapsible(sources, r, band)]
+        if gone:
+            rows = [r for r in rows if r not in gone]
+            collapsed.append(also(band, [p.handle for r in gone for p in r]))
+    return text()
+
+
+def _also_line(band: str, handles: Sequence[str]) -> str:
+    return f"{LIST}also {band}: {', '.join(handles)}"
+
+
+def _also_prose(band: str, handles: Sequence[str]) -> str:
+    return f"Also {band}: {', '.join(handles)}."
 
 
 # --- Blocks --------------------------------------------------------------
@@ -167,7 +325,7 @@ def _here_prose(sources: Sources) -> str:
     text = f"You are in {here.name or 'an unknown place'}."
     facts = _facts(here.facts)
     if facts:
-        text += " " + "; ".join(facts).capitalize() + "."
+        text += " " + _sentence("; ".join(facts)) + "."
     if here.exits:
         ways = ", ".join(
             f"{e.direction} to {e.to or 'somewhere'}" for e in here.exits
@@ -177,11 +335,13 @@ def _here_prose(sources: Sources) -> str:
 
 
 def _in_view(sources: Sources) -> str:
-    return "\n".join(LIST + _seen_line(p) for p in _visible(sources))
+    return _fit_in_view(
+        sources, lambda r: LIST + _row_line(r), _also_line, "\n"
+    )
 
 
 def _in_view_prose(sources: Sources) -> str:
-    return " ".join(_seen_prose(p) for p in _visible(sources))
+    return _fit_in_view(sources, _row_prose, _also_prose, " ")
 
 
 def _known_elsewhere(sources: Sources) -> str:
@@ -189,7 +349,7 @@ def _known_elsewhere(sources: Sources) -> str:
     for known in sources.view.known:
         about = known.about or "the world"
         said = known.text or f"{known.attribute}: {known.value}"
-        lines.append(f"{LIST}{about}: {said}")
+        lines.append(f"{LIST}{about}: {_tagged(said, known.handle)}")
     return "\n".join(lines)
 
 
@@ -207,6 +367,16 @@ def _turn_words(turn: TurnView | None, actor: str) -> list[str]:
     return words
 
 
+def _carried(sources: Sources, item: str) -> str:
+    """A carried item, with what the actor knows of its numbers."""
+    handle = handle_of(sources, item)
+    for seen in sources.view.perception.entities:
+        if seen.entity == item and seen.disclosed:
+            known = "; ".join(_disclosed(seen, prose=False))
+            return f"{handle} ({known})"
+    return handle
+
+
 def _self(sources: Sources) -> str:
     me = sources.state.get(sources.actor)
     lines = [f"you are {me.name}"]
@@ -215,12 +385,12 @@ def _self(sources: Sources) -> str:
         lines.append(f"health: {health}")
     wielding = me.relations.get(WIELDING)
     if wielding:
-        lines.append(f"wielding: {handle_of(sources, wielding)}")
-    held = [handle_of(sources, i) for i in me.inventory if i != wielding]
+        lines.append(f"wielding: {_carried(sources, wielding)}")
+    held = [_carried(sources, i) for i in me.inventory if i != wielding]
     if held:
         lines.append("carrying: " + ", ".join(held))
     lines += [
-        f"{own.attribute}: {own.value}"
+        _tagged(f"{own.attribute}: {own.value}", own.handle)
         for own in sources.view.own
         if own.attribute not in (None, NAME)
     ]
@@ -229,22 +399,42 @@ def _self(sources: Sources) -> str:
 
 
 def _self_knowledge(sources: Sources) -> str:
-    lines: list[str] = []
+    seen: list[str] = []
+    known: list[str] = []
+    secrets: list[str] = []
     for own in sources.view.own:
         said = own.text or f"your {own.attribute} is {own.value}"
-        secret = " (a secret: never told)" if own.reveal == SECRET else ""
-        lines.append(f"{LIST}{said}{secret}")
-    return "\n".join(lines)
+        line = LIST + _tagged(said, own.handle)
+        if own.reveal == SIGHT:
+            seen.append(line)
+        elif own.reveal == SECRET:
+            secrets.append(line)
+        else:
+            known.append(line)
+    parts = [
+        "\n".join([heading, *lines])
+        for heading, lines in (
+            ("How others see you:", seen),
+            ("What you know:", known),
+            ("Your secrets, never told:", secrets),
+        )
+        if lines
+    ]
+    return "\n\n".join(parts)
 
 
 def _catalogue(sources: Sources) -> str:
+    """The commands the actor may use now: its menu, for it, in this mode."""
     me = sources.state.get(sources.actor)
+    user = PLAYER_USE if me.controller == Controller.PLAYER else GM_USE
+    turns = sources.state.turn_order
+    mode = turns.mode if turns is not None else None
     names = me.menu if me.menu is not None else sorted(sources.ruleset.commands)
     hints = param_hints()
     lines: list[str] = []
     for name in names:
         loaded = sources.ruleset.commands.get(name)
-        if loaded is None:
+        if loaded is None or not loaded.command.offered(user, mode):
             continue
         command = loaded.command
         params = [
@@ -259,9 +449,7 @@ def _catalogue(sources: Sources) -> str:
 
 def _choice_labels(sources: Sources) -> str:
     lines: list[str] = []
-    for name, label_set in sources.ruleset.labels.items():
-        if label_set.type != LabelType.CHOICE:
-            continue
+    for name in sources.labels:
         options = sources.translator.options(name)
         lines.append(
             f"{name}: "
@@ -274,44 +462,53 @@ def _persona(sources: Sources) -> str:
     return sources.persona or ""
 
 
+def _refusal_story(sources: Sources, cause: Cause) -> str | None:
+    """How a refused attempt reads in the story, from its command file."""
+    loaded = sources.ruleset.commands.get(cause.command)
+    for requires in loaded.command.requires if loaded else ():
+        if requires.refused_as == cause.refusal:
+            return requires.story
+    return None
+
+
 def _reacting_to(sources: Sources) -> str:
     turns = sources.state.turn_order
     reacting = turns.reacting if turns is not None else None
     if reacting is None or reacting.character != sources.actor:
         return ""
-    who = handle_of(sources, reacting.source)
-    # The cause is the command that queued this reaction; it may have
-    # come in an earlier message, and then only the trigger is told.
-    cause = next(
-        (
-            h
-            for h in reversed(sources.happened)
-            if h.result is not None
-            and any(
-                e.type == REACTION_QUEUED
-                and e.data.get("character") == sources.actor
-                for e in h.result.events
-            )
-        ),
-        None,
+    who = _who(sources, reacting.source)
+    cause = reacting.cause
+    if cause is None:
+        if reacting.trigger == Trigger.ADDRESSED:
+            return _sentence(f"{who} has spoken to you.")
+        return f"You saw {who} do harm."
+    deed = _cause_words(sources, cause)
+    if reacting.trigger != Trigger.ADDRESSED:
+        return f"You saw {who} {deed}."
+    if cause.refusal is None:
+        return _sentence(f"{who} turned to you to {deed}.")
+    story = _refusal_story(sources, cause)
+    if story is not None:
+        return _sentence(f"{who} asked to {deed} {story}.")
+    return _sentence(
+        f"{who} tried to {deed}, but could not: {_words(cause.refusal)}."
     )
-    if reacting.trigger == Trigger.ADDRESSED:
-        text = f"The {who} has spoken to you"
-    else:
-        text = f"You saw the {who} do harm"
-    if cause is not None:
-        text += f": they {_deed(sources, cause, past=True)}"
-    return text + "."
 
 
 def _arg(sources: Sources, value: str) -> str:
     """Names an argument: an entity by handle, a ref as its thing's."""
     if value in sources.state.entities:
-        return handle_of(sources, value)
+        held = sources.state.holder_of(value) == sources.actor
+        return ("your " if held else "") + handle_of(sources, value)
     owner, _, part = value.rpartition(".")
     if owner in sources.state.entities:
         return f"{handle_of(sources, owner)}'s {_words(part)}"
     return _words(value)
+
+
+def _cause_words(sources: Sources, cause: Cause) -> str:
+    args = [_arg(sources, v) for v in cause.args.values()]
+    return " ".join([_words(cause.command), *args])
 
 
 def _deed(sources: Sources, done: Happened, past: bool = False) -> str:
@@ -357,9 +554,8 @@ def _results(sources: Sources) -> str:
         if result and any(e.type == COMBAT_START for e in result.events):
             lines.append("  combat started")
     lines += [
-        f'{LIST}{line_speaker}: "{line.words}"'
+        f'{LIST}{handle_of(sources, line.speaker)}: "{line.words}"'
         for line in sources.lines
-        for line_speaker in [handle_of(sources, line.speaker)]
     ]
     lines += _learned(sources)
     lines += [
@@ -379,18 +575,21 @@ def _learned(sources: Sources) -> list[str]:
     lines: list[str] = []
     for seen in sources.view.perception.entities:
         lines += [
-            f"{LIST}learned about {seen.handle}: {f.text}"
+            f"{LIST}learned about {seen.handle}: {_tagged(f.text, f.handle)}"
             for f in seen.facts
             if f.ref not in old
         ]
         lines += [
-            f"{LIST}learned: {seen.handle}'s {k} is {v}"
+            f"{LIST}learned: "
+            + _tagged(
+                f"{seen.handle}'s {k} is {v}", fact_handle(seen.handle, k)
+            )
             for k, v in seen.disclosed.items()
             if f"{seen.entity}.{k}" not in old
         ]
     lines += [
         f"{LIST}learned about {k.about or 'the world'}: "
-        + (k.text or f"{k.attribute} is {k.value}")
+        + _tagged(k.text or f"{k.attribute} is {k.value}", k.handle)
         for k in sources.view.known
         if k.ref not in old
     ]
