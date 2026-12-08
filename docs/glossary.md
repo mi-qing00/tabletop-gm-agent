@@ -79,6 +79,8 @@ accepted ADRs written earlier still use them.
 | **command context** | What effects receive while a command runs: state, dice, events, ruleset | `CommandContext`, `EffectContext` | briefing |
 | **event** | One immutable log entry, id `e<n>`, with its `type`, `command`, `round`, `turn_of`, `actor` | `Event` | |
 | **event log** | All events, append-only | | |
+| **transcript** | Game memory: one entry per message with the player's words, route, steps, why they stopped, NPC lines, GM asides and narration; independent of telemetry (ADR 0035 amendment) | `pipeline/transcript.py`, `sessions/<session id>/transcript.jsonl` | trace, event log |
+| **transcript view** | The transcript entries one actor witnessed: it was in the player's location at the message's start or end, or words were addressed to it | `TranscriptView` | see as |
 | **message** | What the player typed; one or more commands (M4) | | command |
 | **round** | Everyone in the turn order goes once. Durations count rounds of the current combat and end with it | `round`, `until_round` | turn |
 | **turn** | One character's go; what it may spend is set by the mode | `whose_turn`, `end_turn` | round |

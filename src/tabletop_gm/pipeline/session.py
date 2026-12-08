@@ -22,6 +22,7 @@ from tabletop_gm.pipeline.frames import (
     location_frame,
     player_of,
 )
+from tabletop_gm.pipeline.transcript import TRANSCRIPT_FILE, Transcript
 from tabletop_gm.ruleset.content import initial_state, load_ruleset, load_world
 
 SESSIONS = Path("sessions")
@@ -51,6 +52,7 @@ class Session:
         clock: Where times come from.
         messages: How many messages have been numbered.
         grids: The player's location grid as last sent.
+        transcript: What was said and narrated, per message.
     """
 
     id: str
@@ -65,10 +67,12 @@ class Session:
     clock: Clock = SYSTEM_CLOCK
     messages: int = 0
     grids: GridWatch = field(init=False)
+    transcript: Transcript = field(init=False)
 
     def __post_init__(self) -> None:
-        """Starts watching the player's grid; nothing is sent yet."""
+        """Starts the grid watch and the transcript; both empty."""
         self.grids = GridWatch(self.player)
+        self.transcript = Transcript(self.folder / TRANSCRIPT_FILE)
 
     @property
     def event_log(self) -> Path:
