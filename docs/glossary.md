@@ -156,6 +156,8 @@ accepted ADRs written earlier still use them.
 | **narration style** | A preset of instruction blocks and a length budget: `simple`, `immersive` | `content/agents/styles.yaml` | |
 | **instruction block** | A versioned, static part of a role's system message | `content/agents/prompts/<role>/<version>/` | briefing block |
 | **briefing block** | A part of the user message rendered from the state for one call, with a token budget | `briefing/` | instruction block |
+| **rendering** | How a role's briefing blocks are written: `structured` sections for mechanical roles, `prose` for creative ones (ADR 0035 amendment) | `Rendering`, `prompt.yaml` | narration style |
+| **size report** | Tokens per briefing block, per role, per moment, from the briefing snapshots; over-budget blocks are flagged, not cut | `test-results/briefings/size_report.md` | |
 | **command catalogue** | The commands a role may use, with what each does and how to fill its parameters; never pre-filled targets | | menu |
 | **form** | A role's structured reply, a Pydantic model sent as a function-calling schema | `Interpretation`, ... | |
 | **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |

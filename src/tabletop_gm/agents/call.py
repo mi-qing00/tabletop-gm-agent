@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from tabletop_gm.agents.model import (
     FormClient,
@@ -90,6 +90,7 @@ class CallLine(BaseModel):
         tokens_in: Prompt tokens over all attempts.
         tokens_out: Reply tokens over all attempts.
         prompt: The first attempt's messages; only with `log_prompts`.
+        over_budget: Briefing blocks over their budget (ADR 0035).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -110,6 +111,7 @@ class CallLine(BaseModel):
     tokens_in: int
     tokens_out: int
     prompt: list[dict[str, str]] | None = None
+    over_budget: list[str] = Field(default_factory=list[str])
 
 
 @dataclass
@@ -209,6 +211,7 @@ def call_role[M: BaseModel](
     messages: Sequence[Message],
     message_id: str | None = None,
     check: Callable[[M], str | None] | None = None,
+    over_budget: Sequence[str] = (),
 ) -> M:
     """Calls a role for a form, validates it and logs the call.
 
@@ -223,6 +226,7 @@ def call_role[M: BaseModel](
         message_id: The player message the call serves.
         check: Checks the parsed form against the briefing, for example
             that every handle is one the briefing gave.
+        over_budget: Briefing blocks over budget, for the call log.
 
     Returns:
         The validated form.
@@ -273,6 +277,7 @@ def call_role[M: BaseModel](
                 if caller.log.log_prompts
                 else None
             ),
+            over_budget=list(over_budget),
         )
         caller.log.write(line)
         run.set(
