@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "description": "The narrator's text, in the fiction.\n\nAttributes:\n    text: The narration.\n    style: The style it was written in.",
+  "properties": {
+    "style": {
+      "title": "Style",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text",
+    "style"
+  ],
+  "title": "Narration",
+  "type": "object"
+}

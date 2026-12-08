@@ -5,6 +5,7 @@ and has the engine run the choice; the engine never calls a controller.
 """
 
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -12,7 +13,14 @@ from tabletop_gm.core.dice import Dice
 from tabletop_gm.core.entity import Controller as ControlledBy
 from tabletop_gm.core.state import GameState
 from tabletop_gm.engine import CommandResult, Engine, TurnView
+from tabletop_gm.observe.observer import NullObserver, Observer, OpenRun
+from tabletop_gm.observe.protocol import CommandResultFrame
 from tabletop_gm.pipeline.controllers import WAITING, Controller
+from tabletop_gm.pipeline.frames import (
+    GridWatch,
+    command_result_frame,
+    location_frame,
+)
 from tabletop_gm.procedures.turns import TURN_START
 from tabletop_gm.ruleset.modes import UNTIL_SPENT
 
@@ -25,6 +33,10 @@ CONTINUES = "continues"
 
 PlayerTurn = Literal["new", "continues"]
 """Whether the player's turn moved on during a run (ADR 0040 protocol)."""
+END_TURN = "end_turn"
+"""The run name of an `end_turn` call (ADR 0040, hook 5)."""
+NO_MESSAGE = "none"
+"""Stands for the message id in run keys when there is no message."""
 
 class NoController(LookupError):
     """It is the turn of a character nobody answers for."""
@@ -64,6 +76,8 @@ def run(
     max_steps: int = MAX_STEPS,
     *,
     message: str | None = None,
+    observer: Observer | None = None,
+    grids: GridWatch | None = None,
 ) -> Ran:
     """Drives turns until the player must act again, or nobody can act.
 
@@ -89,6 +103,10 @@ def run(
         max_steps: Calls into the engine allowed before giving up.
         message: The player message being handled; every event the run
             records carries it (ADR 0040).
+        observer: Gets a `tool` run and a `command_result` frame for every
+            engine call (hook 5); `NullObserver` if None.
+        grids: The player's grid as last sent; a `location` frame follows
+            any call that changes it. None sends none.
 
     Returns:
         The final state, every result, and whether the player's turn is
@@ -99,6 +117,7 @@ def run(
         LoopRanOut: If the run did not finish within `max_steps` calls.
     """
     ran = Ran(state=state)
+    calls = _Calls(engine, dice, message, observer or NullObserver(), grids)
     # Whether the player has had a command carried out in the current turn.
     acted = False
     for _ in range(max_steps):
@@ -116,15 +135,13 @@ def run(
         if choice is WAITING:
             return ran
         if choice is not None:
-            result = engine.execute(
+            result = calls.execute(
                 ran.state,
                 turn.actor,
                 choice.command,
                 choice.args,
-                dice,
-                decided_by=controller.decided_by,
-                message=message,
-            ).model_copy(update={"decided_by": controller.decided_by})
+                controller.decided_by,
+            )
             if _record(ran, result, engine, turn):
                 acted = False
             elif is_player and result.refusal is None:
@@ -134,10 +151,109 @@ def run(
         elif is_player and not _ends_on_nothing(engine, turn, acted):
             return ran
         if engine.whose_turn(ran.state) == turn:
-            ended = engine.end_turn(ran.state, dice, message=message)
-            _record(ran, ended, engine, turn)
+            _record(ran, calls.end_turn(ran.state), engine, turn)
             acted = False
     raise LoopRanOut(f"the loop did not finish in {max_steps} steps")
+
+
+@dataclass
+class _Calls:
+    """Calls into the engine, each inside a `tool` run (ADR 0040, hook 5).
+
+    Attributes:
+        engine: The engine.
+        dice: The dice.
+        message: The message being handled, if any.
+        observer: Where runs and frames go.
+        grids: The player's grid as last sent, if watched.
+        count: Engine calls made so far; numbers the run keys from 1.
+    """
+
+    engine: Engine
+    dice: Dice
+    message: str | None
+    observer: Observer
+    grids: GridWatch | None
+    count: int = 0
+
+    def execute(
+        self,
+        state: GameState,
+        actor: str,
+        command: str,
+        args: Mapping[str, str],
+        decided_by: str | None,
+    ) -> CommandResult:
+        """Runs one command inside its run.
+
+        Args:
+            state: The state before.
+            actor: Who acts.
+            command: The command's name.
+            args: Its arguments besides the actor.
+            decided_by: The behaviour that chose it, if one did.
+
+        Returns:
+            The engine's result, naming who decided.
+        """
+        with self._run(command) as opened:
+            result = self.engine.execute(
+                state,
+                actor,
+                command,
+                args,
+                self.dice,
+                decided_by=decided_by,
+                message=self.message,
+            ).model_copy(update={"decided_by": decided_by})
+            frame = command_result_frame(
+                "execute", result, actor=actor, command=command, args=args
+            )
+            self._report(opened, frame, result)
+        self._send_grid(result)
+        return result
+
+    def end_turn(self, state: GameState) -> CommandResult:
+        """Ends the current turn inside its run.
+
+        Args:
+            state: The state before.
+
+        Returns:
+            The engine's result.
+        """
+        with self._run(END_TURN) as opened:
+            result = self.engine.end_turn(
+                state, self.dice, message=self.message
+            )
+            frame = command_result_frame(END_TURN, result)
+            self._report(opened, frame, result)
+        self._send_grid(result)
+        return result
+
+    def _run(self, name: str) -> AbstractContextManager[OpenRun]:
+        self.count += 1
+        key = f"{self.message or NO_MESSAGE}/call{self.count}"
+        return self.observer.run("tool", name, key)
+
+    def _report(
+        self, opened: OpenRun, frame: CommandResultFrame, result: CommandResult
+    ) -> None:
+        seq = self.observer.emit(frame)
+        refusal = result.refusal
+        opened.set(
+            data={
+                "command_result_seq": seq,
+                "refusal_reason": refusal.reason if refusal else None,
+            }
+        )
+
+    def _send_grid(self, result: CommandResult) -> None:
+        if self.grids is None:
+            return
+        grid = self.grids.changed(result.state)
+        if grid is not None:
+            self.observer.emit(location_frame(grid))
 
 
 def _record(

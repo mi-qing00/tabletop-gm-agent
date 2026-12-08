@@ -1,0 +1,15 @@
+{
+  "additionalProperties": false,
+  "description": "From the browser: the player's words.\n\nAttributes:\n    text: What the player typed.",
+  "properties": {
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "PlayerMessage",
+  "type": "object"
+}

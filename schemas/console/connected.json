@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "description": "First on every connection; never in a trace file.\n\nAttributes:\n    source: `live`, or `recording` with input closed.\n    path: The trace file, for a recording.\n    see_as: False when no perspective provider is registered.",
+  "properties": {
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Path"
+    },
+    "see_as": {
+      "title": "See As",
+      "type": "boolean"
+    },
+    "source": {
+      "enum": [
+        "live",
+        "recording"
+      ],
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source",
+    "see_as"
+  ],
+  "title": "Connected",
+  "type": "object"
+}

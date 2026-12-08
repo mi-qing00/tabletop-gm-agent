@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "description": "The session's identity: `seq` 1 and a trace file's first line.\n\nAttributes:\n    protocol: The protocol version.\n    session: The session id.\n    versions: `ruleset`, `world`, `prompts`, as events carry them.\n    git_commit: The commit the session ran from; None if unknown.\n    player: The player character's entity id.\n    style: The narration style; None before one is chosen.\n    started_at: The session's start time.",
+  "properties": {
+    "git_commit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Git Commit"
+    },
+    "player": {
+      "title": "Player",
+      "type": "string"
+    },
+    "protocol": {
+      "default": 1,
+      "title": "Protocol",
+      "type": "integer"
+    },
+    "session": {
+      "title": "Session",
+      "type": "string"
+    },
+    "started_at": {
+      "title": "Started At",
+      "type": "string"
+    },
+    "style": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Style"
+    },
+    "versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Versions",
+      "type": "object"
+    }
+  },
+  "required": [
+    "session",
+    "versions",
+    "git_commit",
+    "player",
+    "style",
+    "started_at"
+  ],
+  "title": "Hello",
+  "type": "object"
+}

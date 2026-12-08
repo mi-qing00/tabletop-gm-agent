@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "description": "What travels: a frame's payload with its type, `seq` and message.\n\nAttributes:\n    type: The frame's type.\n    seq: 1, 2, 3, ... per session, no gaps.\n    message_id: The player message the frame belongs to; None outside\n        a message.\n    payload: The frame's fields.",
+  "properties": {
+    "message_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Message Id"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    },
+    "seq": {
+      "title": "Seq",
+      "type": "integer"
+    },
+    "type": {
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "seq",
+    "payload"
+  ],
+  "title": "Envelope",
+  "type": "object"
+}

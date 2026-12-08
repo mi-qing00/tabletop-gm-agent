@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "description": "Something failed.\n\nAttributes:\n    code: One of `ErrorCode`.\n    text: A sentence for the developer.",
+  "properties": {
+    "code": {
+      "enum": [
+        "busy",
+        "bad_frame",
+        "not_available",
+        "read_only",
+        "unknown_actor",
+        "unknown_seq",
+        "agent_failed",
+        "crash",
+        "output_failed"
+      ],
+      "title": "Code",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "text"
+  ],
+  "title": "Error",
+  "type": "object"
+}

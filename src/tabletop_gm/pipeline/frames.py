@@ -5,6 +5,7 @@ engine; the pipeline, which sees both, fills them.
 """
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from tabletop_gm.core.entity import Controller as ControlledBy
@@ -132,3 +133,38 @@ def _command_id(result: CommandResult) -> str | None:
     return next(
         (e.command for e in result.events if e.type == COMMAND), None
     )
+
+
+@dataclass
+class GridWatch:
+    """Remembers the player's grid as last sent (ADR 0040, hook 5).
+
+    Attributes:
+        player: The player character's id.
+        last: The grid last sent; None before the first.
+    """
+
+    player: str
+    last: Grid | None = None
+
+    def changed(self, state: GameState) -> Grid | None:
+        """Returns the player's grid if it differs from the last sent.
+
+        A different location or a changed grid (a door opened) counts; the
+        returned grid becomes the last sent.
+
+        Args:
+            state: The state now.
+
+        Returns:
+            The new grid, or None if nothing changed or the player is in no
+            location.
+        """
+        location = state.location_of(self.player)
+        if location is None:
+            return None
+        grid = Grid.build(state, location)
+        if grid == self.last:
+            return None
+        self.last = grid
+        return grid

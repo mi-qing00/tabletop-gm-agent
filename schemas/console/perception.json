@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "description": "The answer to `see_as`; for the inspector only, never an agent.\n\nAttributes:\n    actor: The character.\n    at: The `seq` of the `command_result` whose snapshot was used.\n    here: The `Here` record, with the location id.\n    entities: Each `Perceived`, with the entity id.\n    known_facts: Each `Known`, with the ref.\n    self_knowledge: Each `Own`, with the ref.",
+  "properties": {
+    "actor": {
+      "title": "Actor",
+      "type": "string"
+    },
+    "at": {
+      "title": "At",
+      "type": "integer"
+    },
+    "entities": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Entities",
+      "type": "array"
+    },
+    "here": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Here"
+    },
+    "known_facts": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Known Facts",
+      "type": "array"
+    },
+    "self_knowledge": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Self Knowledge",
+      "type": "array"
+    }
+  },
+  "required": [
+    "actor",
+    "at",
+    "here",
+    "entities",
+    "known_facts",
+    "self_knowledge"
+  ],
+  "title": "Perception",
+  "type": "object"
+}

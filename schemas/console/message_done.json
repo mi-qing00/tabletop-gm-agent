@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "Stopped": {
+      "additionalProperties": false,
+      "description": "Why steps stopped early, and which were not run.\n\nAttributes:\n    reason: `refused`, `stopped_short`, `mode_changed` or `unmatched`.\n    steps_left: The steps not run, as the workflow described them.",
+      "properties": {
+        "reason": {
+          "enum": [
+            "refused",
+            "stopped_short",
+            "mode_changed",
+            "unmatched"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "steps_left": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Steps Left",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "Stopped",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Always a message's last frame, exactly once.\n\nAttributes:\n    turn: Whose turn it is now, as `TurnView`.\n    player_turn: `new` or `continues` (ADR 0032 amendment).\n    stopped: Why steps stopped early, if they did.",
+  "properties": {
+    "player_turn": {
+      "enum": [
+        "new",
+        "continues"
+      ],
+      "title": "Player Turn",
+      "type": "string"
+    },
+    "stopped": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Stopped"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "turn": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Turn"
+    }
+  },
+  "required": [
+    "turn",
+    "player_turn"
+  ],
+  "title": "MessageDone",
+  "type": "object"
+}

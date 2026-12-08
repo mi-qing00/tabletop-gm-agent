@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "description": "The GM speaking outside the fiction.\n\nAttributes:\n    text: What the GM says.\n    reason: `clarify`, `question`, `meta` or `unreadable`.",
+  "properties": {
+    "reason": {
+      "enum": [
+        "clarify",
+        "question",
+        "meta",
+        "unreadable"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text",
+    "reason"
+  ],
+  "title": "GmAside",
+  "type": "object"
+}

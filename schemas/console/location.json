@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "CoverSquare": {
+      "additionalProperties": false,
+      "description": "The cover label on one square.\n\nAttributes:\n    square: The square.\n    cover: `half` or `three_quarters`.",
+      "properties": {
+        "cover": {
+          "title": "Cover",
+          "type": "string"
+        },
+        "square": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Square",
+          "type": "array"
+        }
+      },
+      "required": [
+        "square",
+        "cover"
+      ],
+      "title": "CoverSquare",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A location's grid, sent on entering it and when it changes.\n\nAttributes:\n    location: The location's entity id.\n    bounds: `[x, y, width, depth]` in feet.\n    floor: Every square inside the location; the rest is wall.\n    movement_blocked: Floor squares a feature blocks movement on.\n    sight_blocked: Floor squares a feature blocks sight on.\n    cover: The cover on each covered square.",
+  "properties": {
+    "bounds": {
+      "maxItems": 4,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "title": "Bounds",
+      "type": "array"
+    },
+    "cover": {
+      "items": {
+        "$ref": "#/$defs/CoverSquare"
+      },
+      "title": "Cover",
+      "type": "array"
+    },
+    "floor": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Floor",
+      "type": "array"
+    },
+    "location": {
+      "title": "Location",
+      "type": "string"
+    },
+    "movement_blocked": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Movement Blocked",
+      "type": "array"
+    },
+    "sight_blocked": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Sight Blocked",
+      "type": "array"
+    }
+  },
+  "required": [
+    "location",
+    "bounds",
+    "floor",
+    "movement_blocked",
+    "sight_blocked",
+    "cover"
+  ],
+  "title": "Location",
+  "type": "object"
+}

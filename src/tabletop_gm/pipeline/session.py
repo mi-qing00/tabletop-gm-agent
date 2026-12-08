@@ -11,13 +11,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tabletop_gm.core.dice import Dice
-from tabletop_gm.core.space.grid import Grid
 from tabletop_gm.core.state import GameState
 from tabletop_gm.engine import CommandResult, Engine
 from tabletop_gm.observe.clock import SYSTEM_CLOCK, Clock
 from tabletop_gm.observe.observer import NullObserver, Observer
 from tabletop_gm.observe.protocol import Hello
 from tabletop_gm.pipeline.frames import (
+    GridWatch,
     command_result_frame,
     location_frame,
     player_of,
@@ -50,7 +50,7 @@ class Session:
         log_prompts: Whether call log lines include prompts (ADR 0040).
         clock: Where times come from.
         messages: How many messages have been numbered.
-        last_grid: The player's location grid as last sent.
+        grids: The player's location grid as last sent.
     """
 
     id: str
@@ -64,7 +64,11 @@ class Session:
     log_prompts: bool = False
     clock: Clock = SYSTEM_CLOCK
     messages: int = 0
-    last_grid: Grid | None = field(default=None)
+    grids: GridWatch = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Starts watching the player's grid; nothing is sent yet."""
+        self.grids = GridWatch(self.player)
 
     @property
     def event_log(self) -> Path:
@@ -93,11 +97,6 @@ class Session:
             self.state = result.state
         with self.event_log.open("a", encoding="utf-8") as log:
             log.writelines(lines)
-
-    def player_grid(self) -> Grid | None:
-        """The grid of the player's location now; None if it has none."""
-        location = self.state.location_of(self.player)
-        return None if location is None else Grid.build(self.state, location)
 
 
 def start_session(
@@ -162,9 +161,9 @@ def start_session(
             started_at=clock.now(),
         )
     )
-    session.last_grid = session.player_grid()
-    if session.last_grid is not None:
-        session.observer.emit(location_frame(session.last_grid))
+    grid = session.grids.changed(session.state)
+    if grid is not None:
+        session.observer.emit(location_frame(grid))
     session.observer.emit(command_result_frame("begin", began))
     return session
 

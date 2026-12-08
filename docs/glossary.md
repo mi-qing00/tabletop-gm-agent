@@ -211,6 +211,9 @@ accepted ADRs written earlier still use them.
 | **perspective provider** | What answers `perceive`, `known_facts` and `self_knowledge`; the knowledge module registers one, and "see as" and briefings look it up | `ruleset/perspective.py`, `PERSPECTIVES` | see as |
 | **see as** | The world from one character's perspective: what `perceive`, `known_facts` and `self_knowledge` return for it | `see_as` frame | sight |
 | **frame** | One JSON object between the console's server and browser, in the envelope `{type, seq, message_id?, payload}` | `observe/protocol.py` | message, event |
+| **envelope** | A frame's wrapping: `type`, `seq`, `message_id` and the payload; numbered only by `Fanout` | `Envelope` | frame |
+| **output** | Where `Fanout` sends envelopes: the trace file, the live stream (M4), LangSmith; one that raises is switched off with an `output_failed` error | `Output`, `TraceFile` | observer |
+| **run key** | Our name for a run, unique in a session (a message id, `<m>/workflow`, a call id, `<m>/call<n>`); the run id is `uuid5(session id, run key)` | `Fanout.run_id` | run id |
 | **snapshot** | The full game state carried by one `command_result` frame | | save |
 | **trace file** | A session's frames, one per line, opened by the console as a recording | `sessions/<session id>/trace.jsonl` | event log, call log |
 | **recording** | A trace file opened in the console, read-only; shows what happened, not a re-run | | replay |

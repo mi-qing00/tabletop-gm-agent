@@ -13,6 +13,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCANNED = ("src", "tests", "content", "schemas", "README.md", "CLAUDE.md")
 SUFFIXES = {".py", ".yaml", ".yml", ".json", ".jsonl", ".md", ".toml"}
+# Generated from observe/protocol.py, whose field names are fixed by
+# docs/console/protocol.md (ADR 0040): its `turn` is a turn view and its
+# `kind` an input's kind, not the retired state field and entity kind.
+UNSCANNED = (Path("schemas/console"),)
 
 RETIRED = {
     "GameState.turn": r"\bstate\.turn\b|\"turn\":",
@@ -101,6 +105,9 @@ def scanned_files() -> list[Path]:
             if p.suffix in SUFFIXES
             and p.resolve() != Path(__file__).resolve()
             and "__pycache__" not in p.parts
+            and not any(
+                p.relative_to(ROOT).is_relative_to(skip) for skip in UNSCANNED
+            )
         )
     return sorted(found)
 
