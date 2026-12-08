@@ -80,7 +80,9 @@ def test_ruleset_mismatch():
 
 
 def test_player_controlled_entity():
-    npc = character("npc.odo", controller="gm_agent", menu=[])
+    npc = character(
+        "npc.odo", controller="gm_agent", menu=[], persona="odo.md"
+    )
 
     [problem] = problems_in(ruleset(), world(npc))
 
@@ -120,6 +122,7 @@ def test_unknown_menu_commands():
     npc = character(
         "npc.odo",
         controller="gm_agent",
+        persona="odo.md",
         menu=["haggle"],
         reacts_to={"addressed": "shrug", "harmful_in_view": "join_combat"},
     )

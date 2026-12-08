@@ -170,7 +170,7 @@ accepted ADRs written earlier still use them.
 | **collapse** | How `in_view` fits its budget without dropping anything: alike unknown things share a line, then far unknown items shrink to a line of handles; characters never collapse | `_fit_in_view` | cut |
 | **happened** | One command of a message as the narrator is told it: actor, command, arguments as handles, refusal, result | `Happened` | event |
 | **form** | A role's structured reply, a Pydantic model sent as a function-calling schema | `Interpretation`, ... | |
-| **persona** | A GM character's personality notes, for its roleplay briefing | `persona` | |
+| **persona** | A GM character's persona card: Markdown with the sections Who, Voice, Wants, Fears and Relationships, for its roleplay briefing; never secrets, which are `never` facts | `persona:`, `ruleset/persona.py`, `<world>/personas/` | notes |
 | **knows** | What a GM character knows, for its roleplay briefing | `knows` | |
 | **story outline** | A world's secret objective, threats, arc stages and NPC motivations; read in parts by roles | | task plan |
 | **call log** | One JSON line per model call, separate from the event log: call id, message id, role, prompt version, provider, model, briefing hash, every attempt's reply, validity, attempts, latency, tokens; the prompt too with `--log-prompts` | `agents/call.py`, `sessions/<session id>/calls.jsonl` | event log |

@@ -188,6 +188,8 @@ class Controller(StrEnum):
     """
 
     PLAYER = "player"
+    GM_AGENT = "gm_agent"
+    """A GM character a model plays; it needs a persona card (M3)."""
 
 
 class Provenance(StrEnum):
@@ -277,6 +279,8 @@ class Entity(BaseModel):
         attributes: Numbers and labels such as hp, str and attitude.
         tags: Named effects on it.
         notes: Free text read by agents, never by rules.
+        persona: For characters: the persona card's path, relative to the
+            world folder, e.g. `personas/odo.md` (M3 plan, T11).
         relations: Named links to other entities, such as location.
         inventory: Ids of the items a character carries (ADR 0022).
         exits: For locations: ways out, by direction (ADR 0023).
@@ -316,6 +320,7 @@ class Entity(BaseModel):
     attributes: Attributes = Field(default_factory=_no_entries)
     tags: tuple[Tag, ...] = ()
     notes: tuple[str, ...] = ()
+    persona: str | None = None
     relations: Relations = Field(default_factory=_no_entries)
     inventory: tuple[EntityRef, ...] = ()
     exits: Exits = Field(default_factory=_no_entries)
@@ -339,6 +344,8 @@ class Entity(BaseModel):
             raise ValueError("a location has a size, not a position")
         if self.type != EntityType.LOCATION and self.layout:
             raise ValueError("only locations have a layout")
+        if self.type != EntityType.CHARACTER and self.persona is not None:
+            raise ValueError("only characters have a persona")
         if self.layout and self.size is None:
             raise ValueError("a location with a layout needs a size")
         if self.type in (EntityType.CHARACTER, EntityType.ITEM) and (

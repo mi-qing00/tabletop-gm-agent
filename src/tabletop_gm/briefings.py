@@ -38,6 +38,7 @@ from tabletop_gm.pipeline.stub_agent import gm_controllers
 from tabletop_gm.pipeline.transcript import Entry, Step, present_at
 from tabletop_gm.ruleset.commands import ACTOR
 from tabletop_gm.ruleset.content import Ruleset, initial_state
+from tabletop_gm.ruleset.persona import load_persona
 from tabletop_gm.ruleset.translate import Translator
 from tabletop_gm.ruleset.yaml_loader import load_yaml
 
@@ -338,6 +339,7 @@ def brief_moment(
         player, or that reacted in the last message.
     """
     ruleset = session.engine.ruleset
+    world = session.engine.world
     tr = Translator(ruleset)
     player = session.player
     state = states[count]
@@ -391,7 +393,12 @@ def brief_moment(
                 ROLEPLAY,
                 actor,
                 f"a GM character ({state.get(actor).noun})",
-                sources(actor, at, happened=done),
+                sources(
+                    actor,
+                    at,
+                    happened=done,
+                    persona=load_persona(world, state.get(actor)),
+                ),
             )
         )
     before = perspective_of(last.before, player, tr) if last else None

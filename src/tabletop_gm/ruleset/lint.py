@@ -44,6 +44,7 @@ from tabletop_gm.ruleset.lint_registry import (
     LintRule,
     lint_rule,
 )
+from tabletop_gm.ruleset.persona import persona_path, persona_problems
 from tabletop_gm.ruleset.stats import LEVEL
 
 __all__ = ["LINT_RULES", "WARNING", "LintRule", "lint_rule"]
@@ -211,6 +212,35 @@ def check_menu_commands(ruleset: Ruleset, world: World) -> list[str]:
             for name in named
             if name not in ruleset.commands
         ]
+    return found
+
+
+@lint_rule("gm_agent_persona")
+def check_gm_agent_personas(ruleset: Ruleset, world: World) -> list[str]:
+    """Reports a `gm_agent` character without a well-formed persona card.
+
+    Design: a model plays such a character from its card (M3 plan, T11).
+    """
+    del ruleset
+    found: list[str] = []
+    for loaded in [*world.entities, *world.templates.values()]:
+        entity = loaded.entity
+        if entity.controller != Controller.GM_AGENT:
+            continue
+        path = persona_path(world, entity)
+        if entity.persona is None:
+            found.append(
+                f"{loaded.path}: '{entity.id}' is played by gm_agent and "
+                "needs a `persona` card"
+            )
+        elif path is not None and not path.is_file():
+            found.append(
+                f"{loaded.path}: persona card '{entity.persona}' of "
+                f"'{entity.id}' does not exist"
+            )
+        elif path is not None:
+            text = path.read_text(encoding="utf-8")
+            found += [f"{path}: {p}" for p in persona_problems(text)]
     return found
 
 

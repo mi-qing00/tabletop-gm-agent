@@ -10,10 +10,11 @@ from enum import Enum
 from typing import Final, Literal, Protocol
 
 from tabletop_gm.behaviours import BEHAVIOURS, CommandChoice
+from tabletop_gm.core.entity import Controller as ControlledBy
 from tabletop_gm.core.state import GameState
 from tabletop_gm.ruleset.content import Ruleset
 
-GM_AGENT = "gm_agent"
+GM_AGENT = ControlledBy.GM_AGENT
 """The reserved controller name of a model-driven GM character (M3)."""
 AGENT_NAMES = frozenset({GM_AGENT})
 """Controller names that are agents, not behaviours (ADR 0033)."""

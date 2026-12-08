@@ -459,7 +459,10 @@ def _choice_labels(sources: Sources) -> str:
 
 
 def _persona(sources: Sources) -> str:
-    return sources.persona or ""
+    card = sources.persona or {}
+    return "\n".join(
+        f"{section}: {' '.join(text.split())}" for section, text in card.items()
+    )
 
 
 def _refusal_story(sources: Sources, cause: Cause) -> str | None:

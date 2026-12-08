@@ -7,7 +7,7 @@ block reads the result (ADR 0040). Transcript entries are read through
 the pipeline, above this layer.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -220,7 +220,7 @@ class Sources:
         view: The actor's perspective.
         player_words: The player's message, for the interpreter.
         recent: Transcript entries the actor witnessed, oldest first.
-        persona: The actor's persona card, for roleplay (T11).
+        persona: The actor's persona card, section to text, for roleplay.
         turn: Whose turn it is and what is left, as `TurnView`.
         happened: This message's commands, in order.
         before_view: The actor's perspective before this message, for
@@ -238,7 +238,7 @@ class Sources:
     view: Perspective
     player_words: str | None = None
     recent: Sequence[Witnessed] = ()
-    persona: str | None = None
+    persona: Mapping[str, str] | None = None
     turn: TurnView | None = None
     happened: Sequence[Happened] = ()
     before_view: Perspective | None = None

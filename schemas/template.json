@@ -1063,6 +1063,18 @@
       "default": null,
       "title": "Noun"
     },
+    "persona": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Persona"
+    },
     "policies": {
       "additionalProperties": {
         "enum": [

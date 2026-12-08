@@ -3,6 +3,8 @@ type: character
 name: Odo
 noun: trader
 controller: gm_agent
+# How the roleplay agent plays him (M3 plan, T11).
+persona: personas/odo.md
 menu: [talk, tell, refuse]
 reacts_to: {addressed: agent}
 attributes: {hp: 8, max_hp: 8, ac: 10, str: 9, dex: 11, con: 10, int: 12, wis: 13, cha: 14, level: 1, coins: 0, attitude: friendly}

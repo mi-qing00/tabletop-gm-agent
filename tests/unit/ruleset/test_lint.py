@@ -70,3 +70,27 @@ def test_a_command_offered_in_an_unknown_mode_is_reported(tmp_path):
     dash.write_text(dash.read_text().replace("[combat]", "[combta]"))
     [problem] = lint(content)
     assert "dash.yaml" in problem and "mode 'combta'" in problem
+
+
+def test_a_gm_agent_without_a_persona_is_reported(tmp_path):
+    content = copy_content(tmp_path)
+    odo = content / "worlds/thornfield/entities/odo.yaml"
+    odo.write_text(odo.read_text().replace("persona: personas/odo.md\n", ""))
+    [problem] = lint(content)
+    assert "odo.yaml" in problem and "needs a `persona` card" in problem
+
+
+def test_a_missing_persona_card_is_reported(tmp_path):
+    content = copy_content(tmp_path)
+    (content / "worlds/thornfield/personas/odo.md").unlink()
+    [problem] = lint(content)
+    assert "'personas/odo.md'" in problem and "does not exist" in problem
+
+
+def test_a_persona_card_missing_a_section_is_reported(tmp_path):
+    content = copy_content(tmp_path)
+    card = content / "worlds/thornfield/personas/odo.md"
+    card.write_text(card.read_text().replace("## Fears", "## Worries"))
+    problems = lint(content)
+    assert any("section 'Fears' is missing" in p for p in problems)
+    assert all("odo.md" in p for p in problems)

@@ -423,6 +423,8 @@ class World(BaseModel):
         policies: World default policies from the optional policies.yaml.
         module_state: Each listed module's starting state, by module name,
             as its `load_state` read it (ADR 0038 amendment).
+        folder: The folder it was loaded from, for files its entities
+            name, such as persona cards; None if built in code.
     """
 
     info: WorldInfo
@@ -434,6 +436,7 @@ class World(BaseModel):
         default_factory=dict[str, PolicyValue]
     )
     module_state: StateModuleData = Field(default_factory=dict[str, BaseModel])
+    folder: Path | None = None
 
 
 # Design: each content file is validated by one model, and that model is the
@@ -578,6 +581,7 @@ def load_world(folder: Path) -> World:
             "entities": apply_layouts(files, templates),
             "templates": templates,
             "policies": _load_optional(folder / "policies.yaml", {}),
+            "folder": folder,
             "module_state": {
                 module.name: module.load_state(folder)
                 for module in modules
