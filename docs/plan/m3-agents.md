@@ -49,7 +49,7 @@ modules       ...
 
 | Priority | Tasks |
 | --- | --- |
-| P0 | T1 to T17 |
+| P0 | T1 to T17, including T10a |
 | P1 | T18 evaluation set |
 | P2 | T19 latency and cost report |
 
@@ -68,7 +68,8 @@ modules       ...
 | T9 prompt builder | T7 |
 | T10 briefing renderers and snapshots | T5, T6, T9 |
 | **review stop** | |
-| T11 persona cards | T10 |
+| T10a briefing review fixes | T10 |
+| T11 persona cards | T10a |
 | T12 interpreter and routes | T10 |
 | T13 fast path | T6 |
 | T14 message handling and workflows | T12, T13 |
@@ -289,6 +290,52 @@ author ids or mechanics numbers:
 - Before Odo tells the price, no briefing for the traveler contains it.
 
 **Review stop:** commit, then report with the snapshots and the size report.
+
+---
+
+## T10a. Briefing review fixes
+
+From the review of the T10 snapshots.
+
+**Build**
+
+- **Catalogues by relevance, not by cutting.** Commands gain `for: player | gm | any` (default
+  `any`; `refuse` and `flee` are `gm`) and an optional `modes:` list (`dash`, `end_turn`:
+  `[combat]`). A catalogue lists only the commands the actor may use in the current mode. No
+  targets are pre-filled (ADR 0035 amendment).
+- **Choice labels per role:** a role's YAML names the label sets it may choose; the interpreter
+  gets `circumstance` only (attitude and difficulty belong to M3b's roles).
+- **`in_view` cut rule:** characters first, then items and features, nearest first; entities
+  with the same noun and no distinguishing known facts share one line (`basket, basket_2,
+  basket_3: a basket, near`); if still over budget, far items with nothing known collapse to one
+  line that keeps their handles (`also far: lantern_3, rope_3, bucket_3, sack_3`). Characters are
+  never collapsed.
+- **The actor's own carried items** appear only in `self`, not in its `in_view`.
+- **One way to name things:** a single function gives how an actor refers to an entity or place
+  (known name, else noun or handle), used by `here`, exits, `in_view` and `known_elsewhere`, so a
+  place known by name is named the same everywhere.
+- **What a character reacts to names its cause:** a trigger records the event that caused it;
+  `reacting_to` describes that event in story terms, including a refused attempt and its reason
+  ("The traveler asked to buy your sword without knowing its price").
+- **Fact handles:** every fact or disclosed attribute shown in a briefing carries a short handle
+  (`sword.price`, `lair`) that an agent can pass as `tell`'s `fact`; `resolve_fact_handle` maps it
+  back, refusing one the teller does not know.
+- **Self-knowledge grouped:** "How others see you" (sight facts), "What you know" and "Your
+  secrets" (`never` facts), instead of one mixed list.
+- Rename the glossary's "briefing snapshot" to **briefing sample**, to keep "snapshot" for a
+  full state.
+- Add the LangSmith SDK as an optional dependency (`tracing` extra).
+- Regenerate the samples and the size report.
+
+**Acceptance**
+
+- The traveler's catalogue in freeform lists neither `refuse`, `flee`, `dash` nor `end_turn`, and is
+  under budget at every moment.
+- The stress room's `in_view` is under budget for every role, and every entity's handle still
+  appears.
+- At the odo moment, Odo's `reacting_to` names the refused buy and the unknown price, and his
+  briefing offers `sword.price` as a fact handle.
+- A place whose name the traveler knows is named the same in `here`, exits and `known_elsewhere`.
 
 ---
 

@@ -93,3 +93,12 @@ budget, chosen per session. Adding a style is adding data.
 - **Briefings reach knowledge through the perspective provider** (`ruleset/perspective.py`), which
   the knowledge module registers; without it they fall back to plain sight.
 - **Over-budget blocks only warn** until cut rules are chosen from the size report.
+
+## Amendment (2026-12-08): from the first briefing samples
+
+- **Catalogues list what applies:** commands declare who may use them (`for: player | gm | any`)
+  and in which modes; nothing is pre-filled. Cutting commands to fit a budget is never the fix.
+- **`in_view` collapses before it cuts:** characters first, same-noun entities share a line,
+  far unknown items collapse to a line of handles; characters are never collapsed.
+- **Facts carry handles** in briefings, so agents can name what they tell.
+- **A reaction names its cause** in story terms, including refused attempts.
