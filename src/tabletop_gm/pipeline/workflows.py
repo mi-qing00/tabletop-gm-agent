@@ -24,6 +24,7 @@ from tabletop_gm.pipeline.controllers import (
     behaviour_controllers,
 )
 from tabletop_gm.pipeline.loop import Attempt, Ran, run
+from tabletop_gm.pipeline.narration import tell
 from tabletop_gm.pipeline.routes import (
     NOT_SUPPORTED_YET,
     MessageContext,
@@ -331,7 +332,7 @@ def action_result(done: ActionRun) -> MessageResult:
 
 @route(ACTION)
 def run_action(ctx: MessageContext) -> MessageResult:
-    """Runs the steps, then the turns they lead to (ADR 0034).
+    """Runs the steps, the turns they lead to, then the narrator.
 
     Args:
         ctx: The message.
@@ -339,7 +340,10 @@ def run_action(ctx: MessageContext) -> MessageResult:
     Returns:
         What ran and what did not.
     """
-    return action_result(run_steps(ctx))
+    done = run_steps(ctx)
+    result = action_result(done)
+    tell(ctx, done.before, done.attempts, result)
+    return result
 
 
 @route(META)

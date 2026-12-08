@@ -96,7 +96,8 @@ def test_an_unmatched_step_is_refused_and_stops_the_rest(tmp_path):
     )
     observer = Watched()
     session = thornfield(tmp_path, observer)
-    caller, _ = scripted(juggle, session=session)
+    told = form(text="The torches stay where they are. What do you do?")
+    caller, _ = scripted(juggle, told, session=session)
     session.caller = caller
 
     result = handle_message(session, "I juggle torches, then walk over")

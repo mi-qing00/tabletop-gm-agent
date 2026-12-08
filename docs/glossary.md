@@ -158,6 +158,9 @@ accepted ADRs written earlier still use them.
 | **line** | Words a GM character says aloud, chosen by roleplay with its command; kept in the transcript and quoted verbatim by the narrator | `Line`, `Spoken`, `RoleplayReply.line` | narration, GM aside |
 | **narrator** | The creative role that portrays what happened, in a narration style; the in-fiction voice | `agents/narrator.py` | director |
 | **GM aside** | The out-of-fiction voice: the interpreter's question or note about the player's input, shown as is | `clarify` route | narrator |
+| **aside mode** | The narrator answering a `question` route out of character, from what the player could know; spoken as a GM aside with `reason: question` | `answer_aside`, `narrator/v1/aside.yaml` | narration |
+| **faithfulness check** | The checks on a narration or aside, each retried once: no mechanics numbers, every line quoted verbatim, no name or handle the player does not know | `narration_problem` | validation |
+| **fallback** | The in-fiction line said when an agent fails twice (hook 8) | `fallback` in `styles.yaml` | GM aside |
 | **interruption** | Why a message's steps stopped early: refused, stopped short, mode changed, unmatched | `MessageResult` | refusal |
 | **narration style** | A preset of instruction blocks and a length budget: `simple`, `immersive` | `content/agents/styles.yaml` | |
 | **instruction block** | A versioned, static part of a role's system message | `content/agents/prompts/<role>/<version>/` | briefing block |

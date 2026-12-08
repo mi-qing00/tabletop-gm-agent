@@ -1,9 +1,11 @@
-# The narrator's prompt, version v1 (ADR 0035).
-# Instruction blocks are written from M3 T11, after the briefing review.
-instructions: []
+# The narrator's prompt, version v1 (ADR 0035). The session's narration
+# style adds its instruction blocks after these, and its length as the task
+# (content/agents/styles.yaml).
+instructions: [role.md]
 rendering: prose
 briefing:
   - {block: here}
   - {block: in_view}
   - {block: results}
   - {block: recent}
+reminder: "Reply with the form: the narration as `text`."

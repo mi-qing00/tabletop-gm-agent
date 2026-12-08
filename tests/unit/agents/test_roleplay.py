@@ -13,15 +13,18 @@ TELL_PRICE = form(
 NOTHING = form()
 """Odo does nothing, e.g. when the sale itself addresses him."""
 OFF_MENU = form(command="attack", args={"target": "traveler"})
+TOLD = form(text='The trader leans on his stall. "Ten coins, friend."')
+"""The narrator, quoting Odo's line."""
+QUIET = form(text="The trader watches you.")
 
 
 def at_the_stall(tmp_path, *replies, observer=None):
     """A session at Odo's stall after a refused buy, roleplay scripted."""
     session = thornfield(tmp_path, observer)
-    caller, model = scripted(*replies, session=session)
-    session.caller = caller
     handle_message(session, "walk to the trader")
     handle_message(session, "buy the sword")  # refused: price unknown
+    caller, model = scripted(*replies, session=session)
+    session.caller = caller
     return session, model
 
 
@@ -30,7 +33,9 @@ def roleplay_calls(session):
 
 
 def test_odo_tells_the_price_and_the_next_buy_succeeds(tmp_path):
-    session, _ = at_the_stall(tmp_path, TELL_PRICE, NOTHING)
+    session, _ = at_the_stall(
+        tmp_path, TELL_PRICE, TOLD, NOTHING, form(text="You buy the sword.")
+    )
 
     talked = handle_message(session, "talk to the trader")
     bought = handle_message(session, "buy the sword")
@@ -47,22 +52,22 @@ def test_odo_tells_the_price_and_the_next_buy_succeeds(tmp_path):
 
 
 def test_a_command_off_odos_menu_is_retried(tmp_path):
-    session, model = at_the_stall(tmp_path, OFF_MENU, TELL_PRICE)
+    session, model = at_the_stall(tmp_path, OFF_MENU, TELL_PRICE, TOLD)
 
     handle_message(session, "talk to the trader")
 
     [call] = roleplay_calls(session)
     assert call.attempts == 2 and call.valid
-    retry = model.sent[-1][1][-1].content
+    retry = model.sent[1][1][-1].content
     assert "'attack' is not in your catalogue" in retry
 
 
 def test_odos_briefing_holds_only_what_odo_knows(tmp_path):
-    session, model = at_the_stall(tmp_path, TELL_PRICE)
+    session, model = at_the_stall(tmp_path, TELL_PRICE, TOLD)
 
     handle_message(session, "talk to the trader")
 
-    [(_, messages)] = model.sent
+    [(_, messages), _] = model.sent
     briefing = "\n".join(m.content for m in messages)
     assert "A wiry trader" in briefing  # his own persona
     assert "asked to buy your sword" in briefing
@@ -82,17 +87,19 @@ def test_words_spoken_to_odo_reach_his_briefing(tmp_path):
             }
         ],
     )
-    session, model = at_the_stall(tmp_path, talk, TELL_PRICE)
+    session, model = at_the_stall(tmp_path, talk, TELL_PRICE, TOLD)
 
     handle_message(session, "How much for the sword, friend?")
 
-    _, messages = model.sent[-1]
+    _, messages = model.sent[1]
     assert 'They said: "How much for the sword?"' in messages[-1].content
 
 
 def test_a_failed_roleplay_costs_odo_his_turn_only(tmp_path):
     observer = Watched()
-    session, _ = at_the_stall(tmp_path, OFF_MENU, OFF_MENU, observer=observer)
+    session, _ = at_the_stall(
+        tmp_path, OFF_MENU, OFF_MENU, QUIET, observer=observer
+    )
 
     result = handle_message(session, "talk to the trader")
 

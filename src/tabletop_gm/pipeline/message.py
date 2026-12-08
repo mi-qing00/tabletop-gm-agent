@@ -17,11 +17,12 @@ from tabletop_gm.observe.protocol import (
 )
 from tabletop_gm.pipeline.briefs import sources_for
 from tabletop_gm.pipeline.fast_path import fast_path
+from tabletop_gm.pipeline.narration import style_of
 from tabletop_gm.pipeline.routes import ROUTES, MessageContext, MessageResult
 from tabletop_gm.pipeline.session import Session
 from tabletop_gm.pipeline.transcript import Entry, present_at
 
-# Importing the workflows registers the action and meta routes.
+# Importing the workflows registers the action, meta and question routes.
 from tabletop_gm.pipeline.workflows import step_json
 
 
@@ -51,18 +52,6 @@ def choose_route(session: Session, message_id: str, text: str) -> Interpreted:
     if session.caller is None:
         raise NoAgents("the session has no roles to interpret with")
     return interpret(session.caller, sources, message_id)
-
-
-def style_of(session: Session) -> str:
-    """The session's narration style, or the default.
-
-    Args:
-        session: The session.
-
-    Returns:
-        A style name.
-    """
-    return session.style or load_styles().default
 
 
 def _handle(session: Session, message_id: str, text: str) -> MessageResult:

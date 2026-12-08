@@ -9,7 +9,7 @@ cut, until cut rules are chosen from the size report.
 """
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -94,6 +94,9 @@ def load_prompt(
     version: str,
     root: Path = PROMPTS_DIR,
     blocks: Registry[BriefingBlock] = BRIEFING_BLOCKS,
+    *,
+    file: str = PROMPT_FILE,
+    extra: Sequence[str] = (),
 ) -> PromptConfig:
     """Loads a role version's prompt files.
 
@@ -102,6 +105,10 @@ def load_prompt(
         version: The instruction blocks' version, from `roles.yaml`.
         root: The prompts folder.
         blocks: The registered briefing blocks.
+        file: The prompt file in the version folder: `prompt.yaml`, or a
+            mode's, such as the narrator's `aside.yaml`.
+        extra: Instruction block files added after the file's own, such
+            as a narration style's (ADR 0035).
 
     Returns:
         The config, with its instruction texts.
@@ -111,7 +118,7 @@ def load_prompt(
             not registered or an instruction file that is missing; the
             message names the file.
     """
-    path = root / role / version / PROMPT_FILE
+    path = root / role / version / file
     try:
         config = PromptConfig.model_validate(load_yaml(path))
     except (ValidationError, OSError) as error:
@@ -119,6 +126,9 @@ def load_prompt(
     unknown = [t.block for t in config.briefing if t.block not in blocks]
     if unknown:
         raise BadPrompt(f"{path}: unknown briefing blocks {unknown}")
+    config = config.model_copy(
+        update={"instructions": [*config.instructions, *extra]}
+    )
     texts: list[str] = []
     for name in config.instructions:
         try:
